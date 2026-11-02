@@ -5,3 +5,12 @@ build/
 dist/
 *.egg-info/
 *.wav
+
+.env
+.zcode/
+.kilo/
+PLANS/
+*.exe
+*.test
+*.out
+/podcastd
