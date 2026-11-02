@@ -5,10 +5,19 @@ description = "Multi-provider TTS inference (chatterbox, kokoro) selected via en
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git",
+    "chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git@5de7a54aa4e5e2baadb0182dde554908b48b85c2",
     "kokoro==0.9.4",
     "soundfile>=0.12",
+    "torch==2.6.0",
 ]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
 
 [build-system]
 requires = ["hatchling"]
