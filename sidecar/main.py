@@ -1,5 +1,6 @@
 import soundfile as sf
 
+from paasiv.config import Settings
 from paasiv.tts import TTSFactory
 
 TEXT = (
@@ -9,11 +10,13 @@ TEXT = (
 
 
 def main() -> None:
-    model = TTSFactory.create()
-    print(f"Synthesizing with {model.name} ...")
+    model = TTSFactory.create(Settings.from_env())
+    print(f"Synthesizing with {model.name} (voice {model.default_voice}) ...")
     result = model.synthesize(TEXT)
     sf.write("output.wav", result.audio, result.sample_rate)
-    print(f"Wrote output.wav ({result.sample_rate} Hz, {len(result.audio) / result.sample_rate:.1f}s)")
+    print(
+        f"Wrote output.wav ({result.sample_rate} Hz, {len(result.audio) / result.sample_rate:.1f}s)"
+    )
 
 
 if __name__ == "__main__":
