@@ -36,7 +36,7 @@ Both write `output.wav` next to the script.
 
 ```bash
 docker build -t paasiv-sidecar .
-docker run --rm -p 8000:8000 -v paasiv-hf:/data/hf -e TTS_PROVIDER=kokoro paasiv-sidecar
+docker run --rm -p 8000:8000 -v paasiv-hf:/data/hf -e TTS_PROVIDER=kokoro -e OMP_NUM_THREADS=4 paasiv-sidecar
 ```
 
 `HF_HOME` points at `/data/hf`, declared as a `VOLUME`, so engine weights

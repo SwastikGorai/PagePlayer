@@ -1,6 +1,7 @@
 
 x-app-env: &app-env
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+  AUDIO_BASE_URL: ${AUDIO_BASE_URL:-}
   DATABASE_URL: postgres://${POSTGRES_USER:-pageplayer}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (copy .env.example)}@postgres:5432/${POSTGRES_DB:-pageplayer}?sslmode=disable
   S3_ENDPOINT: http://garage:3900
   S3_REGION: ${S3_REGION:-garage}
@@ -11,6 +12,11 @@ x-app-env: &app-env
   TTS_THREADS: ${TTS_THREADS:-4}
   ALLOW_PRIVATE_FETCH: ${ALLOW_PRIVATE_FETCH:-false}
   PLAYBACK_MODE: ${PLAYBACK_MODE:-auto}
+  QUEUE_POLL_INTERVAL: ${QUEUE_POLL_INTERVAL:-}
+  REVALIDATE_TTL: ${REVALIDATE_TTL:-}
+  MAX_NEW_POSTS_PER_SITE_PER_DAY: ${MAX_NEW_POSTS_PER_SITE_PER_DAY:-}
+  MIN_ARTICLE_WORDS: ${MIN_ARTICLE_WORDS:-}
+  RETENTION_DAYS: ${RETENTION_DAYS:-}
   ADMIN_TOKEN: ${ADMIN_TOKEN:-}
 
 x-garage-env: &garage-env

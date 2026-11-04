@@ -58,7 +58,7 @@ def error(
 
 
 def fingerprint(engine: str, model: str, voice: str) -> str:
-    return hashlib.sha256(f"{engine}:{model}:{voice}:speed=1.0".encode()).hexdigest()
+    return hashlib.sha256(f"{engine}:{model}:{voice}".encode()).hexdigest()
 
 
 def synthesize_until_cancelled(
@@ -97,7 +97,7 @@ class SpeechServer:
             host="0.0.0.0",
             port=8000,
             workers=1,
-            timeout_graceful_shutdown=600,
+            timeout_graceful_shutdown=110,
         )
 
     @asynccontextmanager

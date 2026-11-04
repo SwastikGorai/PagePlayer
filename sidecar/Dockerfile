@@ -30,10 +30,7 @@ ENV HF_HOME=/data/hf
 VOLUME ["/data/hf"]
 
 # OpenAI-compatible speech server, one uvicorn worker.
-# OMP_NUM_THREADS is required by the server; 4 is only a default, and compose
-# should set it so replicas x threads <= physical cores.
-ENV OMP_NUM_THREADS=4 \
-    PYTHONUNBUFFERED=1
+ENV PYTHONUNBUFFERED=1
 EXPOSE 8000
 STOPSIGNAL SIGTERM
 CMD [".venv/bin/paasiv"]
