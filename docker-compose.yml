@@ -1,0 +1,139 @@
+
+x-app-env: &app-env
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+  DATABASE_URL: postgres://${POSTGRES_USER:-pageplayer}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (copy .env.example)}@postgres:5432/${POSTGRES_DB:-pageplayer}?sslmode=disable
+  S3_ENDPOINT: http://garage:3900
+  S3_REGION: ${S3_REGION:-garage}
+  S3_BUCKET: ${S3_BUCKET:-audio}
+  S3_FORCE_PATH_STYLE: "true"
+  S3_CREDENTIALS_FILE: /run/pageplayer/s3-credentials
+  TTS_ENDPOINTS: ${TTS_ENDPOINTS:-http://tts:8000|kokoro|1}
+  TTS_THREADS: ${TTS_THREADS:-4}
+  ALLOW_PRIVATE_FETCH: ${ALLOW_PRIVATE_FETCH:-false}
+  PLAYBACK_MODE: ${PLAYBACK_MODE:-auto}
+  ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+
+x-garage-env: &garage-env
+  GARAGE_CONFIG_FILE: /etc/garage/garage.toml
+
+x-sidecar: &sidecar
+  build: ./sidecar
+  image: pageplayer-sidecar:dev
+  volumes:
+    - hf-cache:/data/hf
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://localhost:8000/health', timeout=3).status != 200)"]
+    interval: 10s
+    timeout: 5s
+    retries: 3
+    start_period: 600s
+  stop_grace_period: 120s
+  restart: unless-stopped
+
+services:
+  app:
+    build: .
+    image: pageplayer-app:dev
+    environment: *app-env
+    ports:
+      - "8080:8080"
+    volumes:
+      - pageplayer-creds:/run/pageplayer:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      garage-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pageplayer}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (copy .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:-pageplayer}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  garage-config:
+    build: ./deploy/garage
+    image: pageplayer-garage-tools:dev
+    command: ["config.sh"]
+    environment:
+      S3_REGION: ${S3_REGION:-garage}
+    volumes:
+      - garage-config:/etc/garage
+    restart: "no"
+
+  garage:
+    image: dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5
+    environment: *garage-env
+    volumes:
+      - garage-config:/etc/garage:ro
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    depends_on:
+      garage-config:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  garage-init:
+    image: pageplayer-garage-tools:dev
+    command: ["init.sh"]
+    environment:
+      <<: *garage-env
+      S3_BUCKET: ${S3_BUCKET:-audio}
+      CREDS_FILE: /run/pageplayer/s3-credentials
+      APP_UID: "10001"
+    volumes:
+      - garage-config:/etc/garage:ro
+      - garage-meta:/var/lib/garage/meta:ro
+      - pageplayer-creds:/run/pageplayer
+    depends_on:
+      garage:
+        condition: service_healthy
+    restart: "no"
+
+  tts:
+    <<: *sidecar
+    environment:
+      TTS_PROVIDER: kokoro
+      OMP_NUM_THREADS: ${TTS_THREADS:-4}
+
+  chatterbox:
+    <<: *sidecar
+    profiles: ["chatterbox"]
+    environment:
+      TTS_PROVIDER: chatterbox
+      OMP_NUM_THREADS: ${TTS_THREADS:-4}
+
+  blobcheck:
+    image: pageplayer-app:dev
+    profiles: ["tools"]
+    entrypoint: ["blobcheck"]
+    environment: *app-env
+    volumes:
+      - pageplayer-creds:/run/pageplayer:ro
+    depends_on:
+      garage-init:
+        condition: service_completed_successfully
+
+volumes:
+  pg-data:
+  garage-config:
+  garage-meta:
+  garage-data:
+  pageplayer-creds:
+  hf-cache:

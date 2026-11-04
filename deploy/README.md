@@ -1,1 +1,1 @@
-Compose files and deployment examples land here in P0.3.
+Deployment assets. `garage/` holds the Garage bootstrap image and scripts used by the root `docker-compose.yml`.

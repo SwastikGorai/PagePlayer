@@ -1,1 +1,1 @@
-The embeddable badge script lands here in Phase 7.
+The embeddable badge script will live here.
