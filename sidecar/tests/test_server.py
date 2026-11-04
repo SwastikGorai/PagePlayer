@@ -99,7 +99,7 @@ def test_not_ready_until_load_and_warmup_finish(start_server):
         r = speech(c)
         assert r.status_code == 503 and "Retry-After" in r.headers
     srv.wait_until(lambda: srv.client().get("/health").status_code == 200, timeout=10)
-    assert srv.model.chunks_emitted >= 1  # the warmup synthesis ran before ready
+    assert srv.model.chunks_emitted >= 1
 
 
 def test_flood_gets_503_with_retry_after_not_a_hang(start_server):
@@ -109,7 +109,7 @@ def test_flood_gets_503_with_retry_after_not_a_hang(start_server):
     codes = [r.status_code for r in results]
     assert codes.count(200) == 3 and codes.count(503) == 5, (
         codes
-    )  # 1 running + 2 queued
+    )
     assert all(r.headers["Retry-After"] for r in results if r.status_code == 503)
 
 
@@ -126,7 +126,7 @@ def test_health_stays_responsive_during_synthesis(start_server):
 
 def test_client_disconnect_stops_synthesis_and_frees_slot(start_server):
     srv = start_server(chunk_delay=0.2)
-    body = ('{"input": "%s"}' % sentences(30)).encode()  # ~6 s if it ran to completion
+    body = ('{"input": "%s"}' % sentences(30)).encode()
     sock = socket.create_connection(("127.0.0.1", srv.port))
     sock.sendall(
         b"POST /v1/audio/speech HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"
@@ -141,7 +141,7 @@ def test_client_disconnect_stops_synthesis_and_frees_slot(start_server):
         "synthesis kept running after the disconnect"
     )
     with srv.client() as c:
-        assert speech(c).status_code == 200  # the slot is usable again
+        assert speech(c).status_code == 200
 
 
 def test_sigterm_finishes_in_flight_then_exits(start_server):
@@ -149,7 +149,7 @@ def test_sigterm_finishes_in_flight_then_exits(start_server):
     with srv.client() as c, ThreadPoolExecutor(1) as pool:
         fut = pool.submit(speech, c, sentences(4))
         srv.wait_until(lambda: srv.in_flight() == 1)
-        srv.server.handle_exit(15, None)  # what uvicorn's SIGTERM handler calls
+        srv.server.handle_exit(15, None)
         assert fut.result(timeout=10).status_code == 200
     srv.thread.join(timeout=10)
     assert not srv.thread.is_alive()

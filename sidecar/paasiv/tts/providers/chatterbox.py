@@ -21,13 +21,10 @@ class ChatterboxTTS(TTSModel):
         return self._name
 
     def voices(self) -> list[str]:
-        return [
-            "default"
-        ]  # built-in conditionals only; reference-clip voices are not supported yet
+        return ["default"]
 
     def iter_synthesize(
         self, text: str, voice: str, speed: float
     ) -> Iterator[np.ndarray]:
-        # One generate() call: a request cannot be cancelled midway, so the Go side keeps requests short.
-        wav = self._model.generate(text)  # torch float32, shape (1, samples)
+        wav = self._model.generate(text)
         yield wav.squeeze(0).numpy()

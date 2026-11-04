@@ -14,8 +14,6 @@ from paasiv.tts.base import TTSModel
 
 
 class FakeTTS(TTSModel):
-    """Model-free engine: a quiet tone per sentence, optionally slowed to exercise concurrency."""
-
     engine = "fake"
     sample_rate = 24000
     max_chars_per_request = 1000
@@ -83,7 +81,6 @@ def start_server():
             return holder["model"]
 
         app = SpeechServer(Settings(threads=1, **limits), factory).app
-        # 5 s: on Windows a proactor connection_lost bug (WinError 10022) can leave a dead connection to wait out.
         server = uvicorn.Server(
             uvicorn.Config(
                 app,

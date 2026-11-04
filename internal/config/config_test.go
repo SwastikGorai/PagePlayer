@@ -62,7 +62,7 @@ func TestDefaults(t *testing.T) {
 	if c.TTSThreads != 4 || c.MaxNewPostsPerSitePerDay != 200 || c.MinArticleWords != 150 || c.RetentionDays != 30 {
 		t.Errorf("ints: %+v", c)
 	}
-	want := TTSEndpoint{URL: "http://tts:8000", VoiceProfile: "kokoro", Concurrency: 1}
+	want := TTSEndpoint{URL: "http://tts:8000", Engine: "kokoro", Concurrency: 1}
 	if len(c.TTSEndpoints) != 1 || c.TTSEndpoints[0] != want {
 		t.Errorf("TTS_ENDPOINTS = %+v", c.TTSEndpoints)
 	}
@@ -129,7 +129,7 @@ func TestMultipleTTSEndpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.TTSEndpoints) != 2 || c.TTSEndpoints[1].VoiceProfile != "chatterbox" {
+	if len(c.TTSEndpoints) != 2 || c.TTSEndpoints[1].Engine != "chatterbox" {
 		t.Errorf("got %+v", c.TTSEndpoints)
 	}
 }

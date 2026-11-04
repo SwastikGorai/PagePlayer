@@ -7,15 +7,11 @@ import numpy as np
 
 @dataclass(frozen=True)
 class SynthesisResult:
-    """Mono float32 audio in [-1, 1] plus its sample rate."""
-
     audio: np.ndarray
     sample_rate: int
 
 
 class TTSModel(ABC):
-    """One loaded engine. Voice and speed are per request."""
-
     engine: str
     sample_rate: int
     max_chars_per_request: int
@@ -26,8 +22,7 @@ class TTSModel(ABC):
     def name(self) -> str: ...
 
     @abstractmethod
-    def voices(self) -> list[str]:
-        """Accepted voices; the first is the default."""
+    def voices(self) -> list[str]: ...
 
     @property
     def default_voice(self) -> str:
@@ -36,8 +31,7 @@ class TTSModel(ABC):
     @abstractmethod
     def iter_synthesize(
         self, text: str, voice: str, speed: float
-    ) -> Iterator[np.ndarray]:
-        """Yield mono float32 chunks; callers cancel by stopping between yields."""
+    ) -> Iterator[np.ndarray]: ...
 
     def synthesize(
         self, text: str, voice: str | None = None, speed: float = 1.0

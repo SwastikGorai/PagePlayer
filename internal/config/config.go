@@ -20,9 +20,9 @@ const (
 )
 
 type TTSEndpoint struct {
-	URL          string
-	VoiceProfile string
-	Concurrency  int
+	URL         string
+	Engine      string
+	Concurrency int
 }
 
 type Secret string
@@ -119,7 +119,7 @@ func (c *Config) Redacted() string {
 	w("S3_ACCESS_KEY_ID", c.S3AccessKeyID)
 	w("S3_SECRET_ACCESS_KEY", c.S3SecretAccessKey)
 	for i, e := range c.TTSEndpoints {
-		w(fmt.Sprintf("TTS_ENDPOINTS[%d]", i), fmt.Sprintf("%s profile=%s concurrency=%d", e.URL, e.VoiceProfile, e.Concurrency))
+		w(fmt.Sprintf("TTS_ENDPOINTS[%d]", i), fmt.Sprintf("%s engine=%s concurrency=%d", e.URL, e.Engine, e.Concurrency))
 	}
 	w("TTS_THREADS", c.TTSThreads)
 	w("ALLOW_PRIVATE_FETCH", c.AllowPrivateFetch)
@@ -302,7 +302,7 @@ func parseKeyValues(s string) map[string]string {
 func (l *loader) ttsEndpoints(key string) []TTSEndpoint {
 	v, ok := l.get(key)
 	if !ok {
-		l.fail(key, "is required (entries of URL|VOICE_PROFILE|CONCURRENCY, comma-separated)")
+		l.fail(key, "is required (entries of URL|ENGINE|CONCURRENCY, comma-separated)")
 		return nil
 	}
 	var out []TTSEndpoint
@@ -310,7 +310,7 @@ func (l *loader) ttsEndpoints(key string) []TTSEndpoint {
 		raw = strings.TrimSpace(raw)
 		parts := strings.Split(raw, "|")
 		if len(parts) != 3 {
-			l.fail(key, fmt.Sprintf("entry %d %q must be URL|VOICE_PROFILE|CONCURRENCY", i, raw))
+			l.fail(key, fmt.Sprintf("entry %d %q must be URL|ENGINE|CONCURRENCY", i, raw))
 			continue
 		}
 		u, err := url.Parse(strings.TrimSpace(parts[0]))
@@ -318,9 +318,9 @@ func (l *loader) ttsEndpoints(key string) []TTSEndpoint {
 			l.fail(key, fmt.Sprintf("entry %d has an invalid URL %q", i, parts[0]))
 			continue
 		}
-		profile := strings.TrimSpace(parts[1])
-		if profile == "" {
-			l.fail(key, fmt.Sprintf("entry %d has an empty voice profile", i))
+		engine := strings.TrimSpace(parts[1])
+		if engine == "" {
+			l.fail(key, fmt.Sprintf("entry %d has an empty engine", i))
 			continue
 		}
 		n, err := strconv.Atoi(strings.TrimSpace(parts[2]))
@@ -328,7 +328,7 @@ func (l *loader) ttsEndpoints(key string) []TTSEndpoint {
 			l.fail(key, fmt.Sprintf("entry %d concurrency must be a positive integer, got %q", i, parts[2]))
 			continue
 		}
-		out = append(out, TTSEndpoint{URL: u.String(), VoiceProfile: profile, Concurrency: n})
+		out = append(out, TTSEndpoint{URL: u.String(), Engine: engine, Concurrency: n})
 	}
 	return out
 }

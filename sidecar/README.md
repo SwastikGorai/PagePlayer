@@ -58,7 +58,7 @@ curl -s localhost:8000/v1/audio/speech -H 'content-type: application/json' \
 | Endpoint | Behaviour |
 | --- | --- |
 | `GET /health` | `200` only after the model is loaded **and** one warmup synthesis finished; `503` while `loading` or `failed`. Body: `status, engine, model, in_flight, queue_depth, threads, max_chars_per_request, sample_rate, error`. |
-| `GET /v1/voices` | `[{name, fingerprint}]`; the fingerprint is sha256 over engine, model, voice and default speed (Kokoro's language code is the voice's first letter). |
+| `GET /v1/voices` | `[{name, fingerprint}]`; the fingerprint is sha256 over engine, model and voice (Kokoro's language code is the voice's first letter). Speed is not part of it. |
 | `POST /v1/audio/speech` | Body subset: `input` (required), `model`, `voice`, `response_format` (`wav` only), `speed` (0.25–4.0). Any other field is a `400`. Returns 16-bit PCM WAV, mono, at the engine's rate (24 kHz). |
 
 Errors use OpenAI's shape `{"error": {message, type, param, code}}`: unknown
@@ -88,8 +88,8 @@ Behaviour notes:
   code over one shared model. Chatterbox serves only its built-in `default`
   voice and rejects `speed != 1.0`.
 - SIGTERM (uvicorn's graceful shutdown) stops accepting connections and waits
-  up to 600 s for in-flight syntheses before exiting; give the container a
-  matching `stop_grace_period`.
+  up to 110 s for in-flight syntheses before exiting; keep the container's
+  `stop_grace_period` above that (compose uses 120 s).
 
 Tests use a fake engine (`tests/conftest.py`) and need no model download:
 
