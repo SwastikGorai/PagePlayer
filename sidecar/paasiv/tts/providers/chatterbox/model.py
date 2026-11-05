@@ -1,7 +1,9 @@
 from collections.abc import Iterator
+from pathlib import Path
 
 import numpy as np
-from chatterbox.tts_turbo import ChatterboxTurboTTS
+from chatterbox.tts_turbo import NANO_REPO_ID, REPO_ID, ChatterboxTurboTTS
+from huggingface_hub import snapshot_download
 
 from paasiv.tts.base import TTSModel
 
@@ -15,6 +17,9 @@ class ChatterboxTTS(TTSModel):
         self._model = ChatterboxTurboTTS.from_pretrained(device=device, nano=nano)
         self._name = f"chatterbox-{'nano' if nano else 'turbo'}"
         self.sample_rate = self._model.sr
+        repo = NANO_REPO_ID if nano else REPO_ID
+        path = snapshot_download(repo, local_files_only=True, allow_patterns="*.json")
+        self.weights_commit = Path(path).name
 
     @property
     def name(self) -> str:
@@ -22,6 +27,9 @@ class ChatterboxTTS(TTSModel):
 
     def voices(self) -> list[str]:
         return ["default"]
+
+    def voice_digest(self, voice: str) -> str:
+        return "default"
 
     def iter_synthesize(
         self, text: str, voice: str, speed: float

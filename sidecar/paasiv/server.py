@@ -57,8 +57,9 @@ def error(
     )
 
 
-def fingerprint(engine: str, model: str, voice: str) -> str:
-    return hashlib.sha256(f"{engine}:{model}:{voice}".encode()).hexdigest()
+def fingerprint(model: TTSModel, voice: str) -> str:
+    key = f"{model.engine}:{model.name}:{model.weights_commit}:{model.voice_digest(voice)}"
+    return hashlib.sha256(key.encode()).hexdigest()
 
 
 def synthesize_until_cancelled(
@@ -151,7 +152,7 @@ class SpeechServer:
             return error(503, f"model is {self.status}")
         return JSONResponse(
             [
-                {"name": v, "fingerprint": fingerprint(model.engine, model.name, v)}
+                {"name": v, "fingerprint": fingerprint(model, v)}
                 for v in model.voices()
             ]
         )

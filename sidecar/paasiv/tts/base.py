@@ -16,6 +16,7 @@ class TTSModel(ABC):
     sample_rate: int
     max_chars_per_request: int
     supports_speed = True
+    weights_commit: str
 
     @property
     @abstractmethod
@@ -23,6 +24,9 @@ class TTSModel(ABC):
 
     @abstractmethod
     def voices(self) -> list[str]: ...
+
+    @abstractmethod
+    def voice_digest(self, voice: str) -> str: ...
 
     @property
     def default_voice(self) -> str:

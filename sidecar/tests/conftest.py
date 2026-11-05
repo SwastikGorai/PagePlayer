@@ -1,3 +1,4 @@
+import hashlib
 import re
 import socket
 import threading
@@ -17,9 +18,13 @@ class FakeTTS(TTSModel):
     engine = "fake"
     sample_rate = 24000
     max_chars_per_request = 1000
+    weights_commit = "fake"
 
-    def __init__(self, load_delay: float = 0.0, chunk_delay: float = 0.0) -> None:
+    def __init__(
+        self, load_delay: float = 0.0, chunk_delay: float = 0.0, voices=None
+    ) -> None:
         time.sleep(load_delay)
+        self._voices = voices or ["fake_a", "fake_b"]
         self.chunk_delay = chunk_delay
         self.chunks_emitted = 0
 
@@ -28,7 +33,10 @@ class FakeTTS(TTSModel):
         return "fake-tone"
 
     def voices(self) -> list[str]:
-        return ["fake_a", "fake_b"]
+        return self._voices
+
+    def voice_digest(self, voice: str) -> str:
+        return hashlib.sha256(voice.encode()).hexdigest()
 
     def iter_synthesize(self, text, voice, speed):
         for _ in re.findall(r"[^.!?]+[.!?]*", text):
@@ -70,14 +78,23 @@ class Running:
 def start_server():
     started = []
 
-    def _start(load_delay=0.0, chunk_delay=0.0, wait_ready=True, **limits) -> Running:
+    def _start(
+        load_delay=0.0,
+        chunk_delay=0.0,
+        wait_ready=True,
+        voices=None,
+        fail_load=None,
+        **limits,
+    ) -> Running:
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         holder = {}
 
         def factory():
-            holder["model"] = FakeTTS(load_delay, chunk_delay)
+            if fail_load is not None:
+                raise fail_load
+            holder["model"] = FakeTTS(load_delay, chunk_delay, voices)
             return holder["model"]
 
         app = SpeechServer(Settings(threads=1, **limits), factory).app

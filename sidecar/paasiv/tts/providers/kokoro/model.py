@@ -1,12 +1,14 @@
+import hashlib
 import threading
 from collections.abc import Iterator
+from pathlib import Path
 
 import numpy as np
+from huggingface_hub import try_to_load_from_cache
 from kokoro import KModel, KPipeline
 
 from paasiv.tts.base import TTSModel
-
-REPO_ID = "hexgrad/Kokoro-82M"
+from paasiv.tts.providers.kokoro.fetch import REPO_ID, WEIGHTS_FILE
 
 
 class KokoroTTS(TTSModel):
@@ -15,8 +17,16 @@ class KokoroTTS(TTSModel):
     max_chars_per_request = 1000
 
     def __init__(self, voices: list[str]) -> None:
-        self._voices = voices
+        self._digests = {}
+        for v in voices:
+            path = try_to_load_from_cache(REPO_ID, f"voices/{v}.pt")
+            if isinstance(path, str):
+                self._digests[v] = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+        if not self._digests:
+            raise RuntimeError("no cached voices; run paasiv-fetch")
+        self._voices = list(self._digests)
         self._model = KModel(repo_id=REPO_ID).to("cpu").eval()
+        self.weights_commit = Path(try_to_load_from_cache(REPO_ID, WEIGHTS_FILE)).parent.name
         self._pipelines: dict[str, KPipeline] = {}
         self._lock = threading.Lock()
 
@@ -26,6 +36,9 @@ class KokoroTTS(TTSModel):
 
     def voices(self) -> list[str]:
         return self._voices
+
+    def voice_digest(self, voice: str) -> str:
+        return self._digests[voice]
 
     def iter_synthesize(
         self, text: str, voice: str, speed: float

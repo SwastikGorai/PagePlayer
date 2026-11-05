@@ -445,6 +445,14 @@ wheels = [
 ]
 
 [[package]]
+name = "en-core-web-sm"
+version = "3.8.0"
+source = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
+wheels = [
+    { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl", hash = "sha256:1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85" },
+]
+
+[[package]]
 name = "espeakng-loader"
 version = "0.2.4"
 source = { registry = "https://pypi.org/simple" }
@@ -1102,7 +1110,9 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "chatterbox-tts" },
+    { name = "en-core-web-sm" },
     { name = "fastapi" },
+    { name = "huggingface-hub" },
     { name = "kokoro" },
     { name = "soundfile" },
     { name = "torch", version = "2.6.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin'" },
@@ -1119,7 +1129,9 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "chatterbox-tts", git = "https://github.com/resemble-ai/chatterbox.git?rev=5de7a54aa4e5e2baadb0182dde554908b48b85c2" },
+    { name = "en-core-web-sm", url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" },
     { name = "fastapi", specifier = "==0.162.0" },
+    { name = "huggingface-hub", specifier = "==1.33.0" },
     { name = "kokoro", specifier = "==0.9.4" },
     { name = "soundfile", specifier = ">=0.12" },
     { name = "torch", specifier = "==2.6.0", index = "https://download.pytorch.org/whl/cpu" },

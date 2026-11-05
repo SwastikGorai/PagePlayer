@@ -1,3 +1,4 @@
+name: pageplayer
 
 x-app-env: &app-env
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
@@ -27,12 +28,6 @@ x-sidecar: &sidecar
   image: pageplayer-sidecar:dev
   volumes:
     - hf-cache:/data/hf
-  healthcheck:
-    test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://localhost:8000/health', timeout=3).status != 200)"]
-    interval: 10s
-    timeout: 5s
-    retries: 3
-    start_period: 600s
   stop_grace_period: 120s
   restart: unless-stopped
 
@@ -112,11 +107,33 @@ services:
         condition: service_healthy
     restart: "no"
 
+  tts-fetch:
+    image: pageplayer-sidecar:dev
+    build: ./sidecar
+    command: [".venv/bin/paasiv-fetch"]
+    environment:
+      TTS_PROVIDER: kokoro
+      KOKORO_VOICES: ${KOKORO_VOICES:-}
+    volumes:
+      - hf-cache:/data/hf
+    restart: "no"
+
   tts:
     <<: *sidecar
     environment:
       TTS_PROVIDER: kokoro
       OMP_NUM_THREADS: ${TTS_THREADS:-4}
+      KOKORO_VOICES: ${KOKORO_VOICES:-}
+      HF_HUB_OFFLINE: "1"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://localhost:8000/health', timeout=3).status != 200)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    depends_on:
+      tts-fetch:
+        condition: service_completed_successfully
 
   chatterbox:
     <<: *sidecar
@@ -124,6 +141,12 @@ services:
     environment:
       TTS_PROVIDER: chatterbox
       OMP_NUM_THREADS: ${TTS_THREADS:-4}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://localhost:8000/health', timeout=3).status != 200)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 600s
 
   blobcheck:
     image: pageplayer-app:dev

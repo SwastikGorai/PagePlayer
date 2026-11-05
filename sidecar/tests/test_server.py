@@ -6,7 +6,9 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 import soundfile as sf
 
-from paasiv.config import Settings
+from paasiv.config import DEFAULT_KOKORO_VOICES, Settings
+from paasiv.server import fingerprint
+from tests.conftest import FakeTTS
 
 
 def sentences(n: int) -> str:
@@ -155,3 +157,37 @@ def test_sigterm_finishes_in_flight_then_exits(start_server):
     assert not srv.thread.is_alive()
     with pytest.raises(OSError):
         socket.create_connection(("127.0.0.1", srv.port), timeout=1).close()
+
+
+def test_empty_kokoro_voices_means_default_list(monkeypatch):
+    monkeypatch.setenv("OMP_NUM_THREADS", "2")
+    monkeypatch.setenv("KOKORO_VOICES", "")
+    monkeypatch.delenv("TTS_PROVIDER", raising=False)
+    s = Settings.from_env()
+    assert (s.provider, s.kokoro_voices) == ("kokoro", DEFAULT_KOKORO_VOICES)
+
+
+def test_only_listed_voices_are_served(start_server):
+    srv = start_server(voices=["fake_c"])
+    with srv.client() as c:
+        assert [v["name"] for v in c.get("/v1/voices").json()] == ["fake_c"]
+        r = speech(c, voice="fake_a")
+    assert r.status_code == 400 and r.json()["error"]["code"] == "voice_not_found"
+
+
+def test_load_failure_reports_failed_with_message(start_server):
+    srv = start_server(
+        fail_load=RuntimeError("no cached voices; run paasiv-fetch"), wait_ready=False
+    )
+    srv.wait_until(lambda: srv.client().get("/health").json()["status"] == "failed")
+    with srv.client() as c:
+        r = c.get("/health")
+    assert r.status_code == 503
+    assert "no cached voices; run paasiv-fetch" in r.json()["error"]
+
+
+def test_fingerprint_changes_with_voice_digest(monkeypatch):
+    model = FakeTTS()
+    before = fingerprint(model, "fake_a")
+    monkeypatch.setattr(model, "voice_digest", lambda v: "changed")
+    assert fingerprint(model, "fake_a") != before

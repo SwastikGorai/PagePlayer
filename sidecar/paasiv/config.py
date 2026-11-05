@@ -10,7 +10,7 @@ DEFAULT_KOKORO_VOICES = ("af_heart", "af_bella", "am_michael", "bf_emma", "bm_ge
 @dataclass(frozen=True)
 class Settings:
     threads: int
-    provider: str = "chatterbox"
+    provider: str = "kokoro"
     max_concurrency: int = 1
     queue_size: int = 2
     max_chars: int | None = None
@@ -26,23 +26,13 @@ class Settings:
                 "OMP_NUM_THREADS must be set; keep replicas x threads <= physical cores"
             )
 
-        provider = os.getenv("TTS_PROVIDER", "chatterbox").strip().lower()
+        provider = os.getenv("TTS_PROVIDER", "kokoro").strip().lower()
         if provider not in PROVIDERS:
             raise SystemExit(
                 f"TTS_PROVIDER must be one of {sorted(PROVIDERS)}, got {provider!r}"
             )
 
-        voices = tuple(
-            v.strip()
-            for v in os.getenv("KOKORO_VOICES", ",".join(DEFAULT_KOKORO_VOICES)).split(
-                ","
-            )
-            if v.strip()
-        )
-        if not voices or any(v[0] not in "ab" for v in voices):
-            raise SystemExit(
-                f"KOKORO_VOICES must list English (a*/b*) voices, got {list(voices)}"
-            )
+        voices = kokoro_voices_from_env()
 
         return cls(
             threads=threads,
@@ -55,6 +45,16 @@ class Settings:
             chatterbox_nano=os.getenv("CHATTERBOX_NANO", "true").strip().lower()
             in _TRUE_VALUES,
         )
+
+
+def kokoro_voices_from_env() -> tuple[str, ...]:
+    raw = os.getenv("KOKORO_VOICES") or ",".join(DEFAULT_KOKORO_VOICES)
+    voices = tuple(v.strip() for v in raw.split(",") if v.strip())
+    if not voices or any(v[0] not in "ab" for v in voices):
+        raise SystemExit(
+            f"KOKORO_VOICES must list English (a*/b*) voices, got {list(voices)}"
+        )
+    return voices
 
 
 def _int(name: str, default: int | None, minimum: int) -> int | None:
