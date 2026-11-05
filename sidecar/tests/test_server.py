@@ -7,6 +7,7 @@ import pytest
 import soundfile as sf
 
 from paasiv.config import DEFAULT_KOKORO_VOICES, Settings
+from paasiv.errors import ErrorCode
 from paasiv.server import fingerprint
 from tests.conftest import FakeTTS
 
@@ -100,6 +101,9 @@ def test_not_ready_until_load_and_warmup_finish(start_server):
         assert c.get("/health").json()["status"] == "loading"
         r = speech(c)
         assert r.status_code == 503 and "Retry-After" in r.headers
+        assert r.json()["error"]["code"] == "not_ready"
+        v = c.get("/v1/voices")
+        assert v.status_code == 503 and v.json()["error"]["code"] == "not_ready"
     srv.wait_until(lambda: srv.client().get("/health").status_code == 200, timeout=10)
     assert srv.model.chunks_emitted >= 1
 
@@ -191,3 +195,12 @@ def test_fingerprint_changes_with_voice_digest(monkeypatch):
     before = fingerprint(model, "fake_a")
     monkeypatch.setattr(model, "voice_digest", lambda v: "changed")
     assert fingerprint(model, "fake_a") != before
+
+
+def test_error_codes_on_the_wire():
+    assert {c.name: str(c) for c in ErrorCode} == {
+        "NOT_READY": "not_ready",
+        "OVERLOADED": "overloaded",
+        "VOICE_NOT_FOUND": "voice_not_found",
+        "INPUT_TOO_LONG": "input_too_long",
+    }

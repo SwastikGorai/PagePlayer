@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from paasiv.config import Settings
+from paasiv.errors import ErrorCode, ErrorType
 from paasiv.tts import TTSFactory, TTSModel
 
 log = logging.getLogger("paasiv.server")
@@ -41,13 +42,13 @@ class _Cancelled(Exception):
 
 
 def error(
-    status: int, message: str, param: str | None = None, code: str | None = None
+    status: int, message: str, param: str | None = None, code: ErrorCode | None = None
 ) -> JSONResponse:
     return JSONResponse(
         {
             "error": {
                 "message": message,
-                "type": "invalid_request_error" if status < 500 else "server_error",
+                "type": ErrorType.INVALID_REQUEST if status < 500 else ErrorType.SERVER,
                 "param": param,
                 "code": code,
             }
@@ -149,7 +150,7 @@ class SpeechServer:
     async def voices(self) -> JSONResponse:
         model = self.model
         if model is None:
-            return error(503, f"model is {self.status}")
+            return error(503, f"model is {self.status}", code=ErrorCode.NOT_READY)
         return JSONResponse(
             [
                 {"name": v, "fingerprint": fingerprint(model, v)}
@@ -160,7 +161,7 @@ class SpeechServer:
     async def speech(self, body: SpeechRequest, request: Request) -> Response:
         model = self.model
         if model is None:
-            return error(503, f"model is {self.status}", code="not_ready")
+            return error(503, f"model is {self.status}", code=ErrorCode.NOT_READY)
         if body.model is not None and body.model not in (model.engine, model.name):
             return error(
                 400,
@@ -173,7 +174,7 @@ class SpeechServer:
                 400,
                 f"unknown voice {voice!r}; available: {model.voices()}",
                 "voice",
-                "voice_not_found",
+                ErrorCode.VOICE_NOT_FOUND,
             )
         if not body.input.strip():
             return error(400, "input is empty", "input")
@@ -182,7 +183,7 @@ class SpeechServer:
                 400,
                 f"input is {len(body.input)} characters; the limit is {self._limit(model)}",
                 "input",
-                "input_too_long",
+                ErrorCode.INPUT_TOO_LONG,
             )
         if body.speed != 1.0 and not model.supports_speed:
             return error(400, f"{model.engine} does not support speed != 1.0", "speed")
@@ -194,7 +195,7 @@ class SpeechServer:
             return error(
                 503,
                 "all synthesis slots and the wait queue are full",
-                code="overloaded",
+                code=ErrorCode.OVERLOADED,
             )
         self.waiting += 1
         try:
