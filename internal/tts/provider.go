@@ -21,17 +21,17 @@ type Info struct {
 }
 
 type Health struct {
-	Status     string
-	Engine     string
-	Error      string
-	InFlight   int
-	QueueDepth int
-	Threads    int
+	Status     string `json:"status"`
+	Engine     string `json:"engine"`
+	Error      string `json:"error"`
+	InFlight   int    `json:"in_flight"`
+	QueueDepth int    `json:"queue_depth"`
+	Threads    int    `json:"threads"`
 }
 
 type Voice struct {
-	Name        string
-	Fingerprint string
+	Name        string `json:"name"`
+	Fingerprint string `json:"fingerprint"`
 }
 
 type SynthesizeRequest struct {
