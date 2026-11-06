@@ -19,6 +19,13 @@ const (
 	PlaybackBackground  PlaybackMode = "background"
 )
 
+func PlaybackModeFor(engine string) PlaybackMode {
+	if engine == "kokoro" {
+		return PlaybackProgressive
+	}
+	return PlaybackBackground
+}
+
 type TTSEndpoint struct {
 	URL         string
 	Engine      string

@@ -68,6 +68,19 @@ def test_health_and_voices_when_ready(start_server):
     assert voices[0]["fingerprint"] != voices[1]["fingerprint"]
 
 
+def test_health_reports_limits_and_peak_rss(start_server):
+    srv = start_server()
+    with srv.client() as c:
+        h = c.get("/health").json()
+    assert h["max_concurrency"] == 1 and h["queue_size"] == 2
+    assert h["peak_rss_mb"] is None or h["peak_rss_mb"] > 0
+
+    srv = start_server(max_concurrency=2, queue_size=0)
+    with srv.client() as c:
+        h = c.get("/health").json()
+    assert (h["max_concurrency"], h["queue_size"]) == (2, 0)
+
+
 @pytest.mark.parametrize(
     "body, param",
     [

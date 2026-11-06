@@ -123,6 +123,7 @@ services:
     environment:
       TTS_PROVIDER: kokoro
       OMP_NUM_THREADS: ${TTS_THREADS:-4}
+      TTS_MAX_CONCURRENCY: ${TTS_MAX_CONCURRENCY:-1}
       KOKORO_VOICES: ${KOKORO_VOICES:-}
       HF_HUB_OFFLINE: "1"
     healthcheck:

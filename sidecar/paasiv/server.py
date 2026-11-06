@@ -76,6 +76,14 @@ def synthesize_until_cancelled(
     return np.concatenate(chunks)
 
 
+def _peak_rss_mb() -> float | None:
+    try:
+        import resource
+    except ImportError:
+        return None
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+
+
 class SpeechServer:
     def __init__(
         self, settings: Settings, model_factory: Callable[[], TTSModel] | None = None
@@ -140,6 +148,9 @@ class SpeechServer:
                 "in_flight": self.in_flight,
                 "queue_depth": self.waiting,
                 "threads": self.settings.threads,
+                "max_concurrency": self.settings.max_concurrency,
+                "queue_size": self.settings.queue_size,
+                "peak_rss_mb": _peak_rss_mb(),
                 "max_chars_per_request": model and self._limit(model),
                 "sample_rate": model and model.sample_rate,
                 "error": self.error,

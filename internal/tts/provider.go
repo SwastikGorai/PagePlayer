@@ -21,12 +21,15 @@ type Info struct {
 }
 
 type Health struct {
-	Status     string `json:"status"`
-	Engine     string `json:"engine"`
-	Error      string `json:"error"`
-	InFlight   int    `json:"in_flight"`
-	QueueDepth int    `json:"queue_depth"`
-	Threads    int    `json:"threads"`
+	Status         string   `json:"status"`
+	Engine         string   `json:"engine"`
+	Error          string   `json:"error"`
+	InFlight       int      `json:"in_flight"`
+	QueueDepth     int      `json:"queue_depth"`
+	Threads        int      `json:"threads"`
+	MaxConcurrency int      `json:"max_concurrency"`
+	QueueSize      int      `json:"queue_size"`
+	PeakRSSMB      *float64 `json:"peak_rss_mb"`
 }
 
 type Voice struct {

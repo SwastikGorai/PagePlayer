@@ -256,3 +256,17 @@ func TestSecretZeroValue(t *testing.T) {
 		t.Errorf("empty secret prints %q", s.String())
 	}
 }
+
+func TestPlaybackModeFor(t *testing.T) {
+	cases := map[string]PlaybackMode{
+		"kokoro":     PlaybackProgressive,
+		"chatterbox": PlaybackBackground,
+		"fake":       PlaybackBackground,
+		"":           PlaybackBackground,
+	}
+	for engine, want := range cases {
+		if got := PlaybackModeFor(engine); got != want {
+			t.Errorf("PlaybackModeFor(%q) = %q, want %q", engine, got, want)
+		}
+	}
+}
