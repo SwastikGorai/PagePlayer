@@ -9,7 +9,7 @@ import (
 )
 
 func TestUnknownSubcommandGetsUsageAndExitTwo(t *testing.T) {
-	for _, name := range []string{"bogus", "synth"} {
+	for _, name := range []string{"bogus", "frobnicate"} {
 		t.Run(name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := run([]string{name}, &stdout, &stderr); code != 2 {
