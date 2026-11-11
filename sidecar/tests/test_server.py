@@ -163,6 +163,34 @@ def test_client_disconnect_stops_synthesis_and_frees_slot(start_server):
         assert speech(c).status_code == 200
 
 
+def test_request_abandoned_in_the_queue_is_never_synthesized(start_server):
+    srv = start_server(chunk_delay=0.3)
+    body = ('{"input": "%s"}' % sentences(5)).encode()
+    before = srv.model.chunks_emitted
+    with srv.client() as c, ThreadPoolExecutor(1) as pool:
+        fut = pool.submit(speech, c, sentences(3))
+        srv.wait_until(lambda: srv.in_flight() == 1)
+        sock = socket.create_connection(("127.0.0.1", srv.port))
+        sock.sendall(
+            b"POST /v1/audio/speech HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"
+            + f"Content-Length: {len(body)}\r\n\r\n".encode()
+            + body
+        )
+        srv.wait_until(lambda: c.get("/health").json()["queue_depth"] == 1)
+        sock.close()
+        assert fut.result().status_code == 200
+    srv.wait_until(lambda: srv.in_flight() == 0)
+    time.sleep(0.5)
+    assert srv.model.chunks_emitted - before == 3
+
+
+def test_drain_seconds_comes_from_env(monkeypatch):
+    monkeypatch.setenv("OMP_NUM_THREADS", "2")
+    assert Settings.from_env().drain_seconds == 110
+    monkeypatch.setenv("TTS_DRAIN_SECONDS", "300")
+    assert Settings.from_env().drain_seconds == 300
+
+
 def test_sigterm_finishes_in_flight_then_exits(start_server):
     srv = start_server(chunk_delay=0.3)
     with srv.client() as c, ThreadPoolExecutor(1) as pool:

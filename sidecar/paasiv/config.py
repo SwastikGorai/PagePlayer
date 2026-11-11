@@ -14,6 +14,7 @@ class Settings:
     max_concurrency: int = 1
     queue_size: int = 2
     max_chars: int | None = None
+    drain_seconds: int = 110
     kokoro_voices: tuple[str, ...] = DEFAULT_KOKORO_VOICES
     chatterbox_device: str = "cpu"
     chatterbox_nano: bool = True
@@ -40,6 +41,7 @@ class Settings:
             max_concurrency=_int("TTS_MAX_CONCURRENCY", 1, 1),
             queue_size=_int("TTS_QUEUE_SIZE", 2, 0),
             max_chars=_int("TTS_MAX_CHARS", None, 1),
+            drain_seconds=_int("TTS_DRAIN_SECONDS", 110, 1),
             kokoro_voices=voices,
             chatterbox_device=os.getenv("CHATTERBOX_DEVICE", "cpu"),
             chatterbox_nano=os.getenv("CHATTERBOX_NANO", "true").strip().lower()

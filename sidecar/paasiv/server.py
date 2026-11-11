@@ -107,7 +107,7 @@ class SpeechServer:
             host="0.0.0.0",
             port=8000,
             workers=1,
-            timeout_graceful_shutdown=110,
+            timeout_graceful_shutdown=self.settings.drain_seconds,
         )
 
     @asynccontextmanager
@@ -216,6 +216,8 @@ class SpeechServer:
         self.in_flight += 1
         cancel = threading.Event()
         try:
+            if await request.is_disconnected():
+                return Response(status_code=CLIENT_CLOSED)
             task = asyncio.create_task(
                 asyncio.to_thread(
                     synthesize_until_cancelled,

@@ -127,6 +127,7 @@ services:
       TTS_PROVIDER: kokoro
       OMP_NUM_THREADS: ${TTS_THREADS:-4}
       TTS_MAX_CONCURRENCY: ${TTS_MAX_CONCURRENCY:-1}
+      TTS_DRAIN_SECONDS: ${TTS_DRAIN_SECONDS:-}
       KOKORO_VOICES: ${KOKORO_VOICES:-}
       HF_HUB_OFFLINE: "1"
     healthcheck:
@@ -145,6 +146,7 @@ services:
     environment:
       TTS_PROVIDER: chatterbox
       OMP_NUM_THREADS: ${TTS_THREADS:-4}
+      TTS_DRAIN_SECONDS: ${TTS_DRAIN_SECONDS:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://localhost:8000/health', timeout=3).status != 200)"]
       interval: 10s
