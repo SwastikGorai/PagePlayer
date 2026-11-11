@@ -34,6 +34,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return benchmarkCmd(args[1:], stdout, stderr)
 	case "synth":
 		return synthCmd(args[1:], stdout, stderr)
+	case "extract":
+		return extractCmd(args[1:], stdout, stderr)
 	default:
 		usage(stderr)
 		return 2
@@ -48,5 +50,6 @@ commands:
   healthcheck  exit 0 when a local server answers GET /healthz, 1 otherwise
   benchmark    measure a TTS sidecar's speed, RTF and concurrency limits
   synth        turn a text file into one stitched MP3 in the blob store
+  extract      fetch a URL and print its article text
 `)
 }
