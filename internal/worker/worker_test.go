@@ -466,3 +466,52 @@ func TestPoolRoutesAroundBusyAndOverloadedEndpoints(t *testing.T) {
 		t.Fatal("an engine with no endpoint must fail at once")
 	}
 }
+
+func TestPrewarmQueuesNewAndChangedPosts(t *testing.T) {
+	e := setup(t)
+	sitemapDelay = time.Millisecond
+	e.page("/old", article("River town", paragraph(1)))
+	old, _ := e.enqueue("/old", queue.KindGenerate, 0)
+	e.enqueue("/edited", queue.KindGenerate, 0)
+	e.page("/edited", article("Edited later", paragraph(2)))
+	e.drain()
+	calls := e.tts.count()
+
+	e.page("/sitemap.xml", `<sitemapindex><sitemap><loc>`+e.srv.URL+`/posts.xml</loc></sitemap></sitemapindex>`)
+	e.page("/posts.xml", `<urlset>
+		<url><loc>`+e.srv.URL+`/old</loc><lastmod>2001-01-01</lastmod></url>
+		<url><loc>`+e.srv.URL+`/edited</loc><lastmod>`+time.Now().Add(time.Hour).Format(time.RFC3339)+`</lastmod></url>
+		<url><loc>`+e.srv.URL+`/new?utm_source=sitemap</loc></url>
+		<url><loc>https://other.example.net/x</loc></url>
+		<url><loc>::bad::</loc></url></urlset>`)
+	e.site.SitemapURL = e.srv.URL + "/sitemap.xml"
+
+	res, err := Prewarm(e.ctx, e.w.Submit, e.w.Fetcher, e.site)
+	if err != nil || res.Queued != 2 || res.Skipped != 1 || res.Rejected != 2 || res.CapReached {
+		t.Fatalf("prewarm = %+v, %v", res, err)
+	}
+	if res.Estimate(1) != 10*time.Minute || res.Estimate(2) != 5*time.Minute {
+		t.Fatalf("estimate = %v", res.Estimate(1))
+	}
+	queued := 0
+	jobs, _ := e.q.ListBySite(e.ctx, e.site.ID, 100)
+	for _, j := range jobs {
+		if j.Status == queue.StatusQueued {
+			queued++
+			if j.Priority != queue.PriorityPrewarm || j.PostID == old.ID {
+				t.Fatalf("prewarm job = %+v", j)
+			}
+		}
+	}
+	if queued != 2 || e.tts.count() != calls {
+		t.Fatalf("%d queued jobs", queued)
+	}
+	if again, _ := Prewarm(e.ctx, e.w.Submit, e.w.Fetcher, e.site); again.Queued != 1 || again.Skipped != 2 || len(jobsOf(e)) != len(jobs) {
+		t.Fatalf("a second crawl duplicated jobs: %+v", again)
+	}
+}
+
+func jobsOf(e *env) []queue.Job {
+	jobs, _ := e.q.ListBySite(e.ctx, e.site.ID, 100)
+	return jobs
+}

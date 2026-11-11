@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/png"
 	"io"
 	"log/slog"
 	"net/http"
@@ -12,7 +14,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SwastikGorai/PagePlayer/internal/extract"
 	"github.com/SwastikGorai/PagePlayer/internal/queue"
+	"github.com/SwastikGorai/PagePlayer/internal/service"
 	"github.com/SwastikGorai/PagePlayer/internal/store"
 	"github.com/SwastikGorai/PagePlayer/internal/store/storetest"
 	"github.com/SwastikGorai/PagePlayer/internal/worker"
@@ -22,7 +26,7 @@ var ctx = context.Background()
 
 type env struct {
 	t    *testing.T
-	s    *Server
+	s    *service.Service
 	srv  *httptest.Server
 	site store.Site
 	blob *store.Mem
@@ -32,12 +36,13 @@ func setup(t *testing.T) *env {
 	db, _ := storetest.Open(t)
 	q := queue.New(db.Pool)
 	blobs := store.NewMem()
-	s := &Server{
+	s := &service.Service{
 		DB: db, Queue: q, Blobs: blobs, Submit: &worker.Submitter{DB: db, Queue: q, DefaultCap: 3},
-		Cfg: Config{AudioBaseURL: "http://audio.test/audio", PlaybackMode: "auto", RevalidateTTL: time.Hour, AdminToken: "admin-token", Version: "test"},
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Fetcher: &extract.Fetcher{AllowPrivate: true},
+		Cfg: service.Config{PublicBaseURL: "http://pod.test", AudioBaseURL: "http://audio.test/audio", PlaybackMode: "auto",
+			RevalidateTTL: time.Hour, Version: "test"},
 	}
-	e := &env{t: t, s: s, srv: httptest.NewServer(s.Handler()), blob: blobs}
+	e := &env{t: t, s: s, srv: httptest.NewServer(router(s, "admin-token")), blob: blobs}
 	t.Cleanup(e.srv.Close)
 	status, body := e.call("POST", "/admin/sites", "admin-token", `{"slug":"blog","name":"Blog","domains":["blog.test"],"engine":"kokoro"}`)
 	if status != http.StatusCreated {
@@ -45,6 +50,11 @@ func setup(t *testing.T) *env {
 	}
 	e.site, _ = db.SiteBySlug(ctx, "blog")
 	return e
+}
+
+func router(s *service.Service, adminToken string) http.Handler {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	return NewRouter(NewHandlers(s, log), RouterConfig{AdminToken: adminToken}, log)
 }
 
 func (e *env) request(method, path, token, body string, headers ...string) *http.Response {
@@ -344,10 +354,13 @@ func TestAdminAndRevalidateHook(t *testing.T) {
 		t.Fatal(status)
 	}
 
-	e.s.Cfg.AdminToken = ""
-	if status, _ := e.call("GET", "/admin/sites", "", ""); status != http.StatusNotFound {
-		t.Fatalf("admin API without ADMIN_TOKEN = %d", status)
+	disabled := httptest.NewServer(router(e.s, ""))
+	defer disabled.Close()
+	resp, err := http.Get(disabled.URL + "/admin/sites")
+	if err != nil || resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("admin API without ADMIN_TOKEN = %v, %v", resp, err)
 	}
+	resp.Body.Close()
 }
 
 func TestAudioStreaming(t *testing.T) {
@@ -412,5 +425,82 @@ func TestHealthz(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusNotModified {
 		t.Fatalf("badge.js with a matching ETag = %d", resp.StatusCode)
+	}
+}
+
+func TestFeedAndFeedSettings(t *testing.T) {
+	e := setup(t)
+	_, body := e.resolve("https://blog.test/post")
+	rev := e.finish(body["job_id"].(string), 3)
+
+	fetch := func(headers ...string) (*http.Response, string) {
+		resp := e.request("GET", "/feed/blog.xml", "", "", headers...)
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp, string(b)
+	}
+	resp, xml := fetch()
+	for _, want := range []string{
+		`<guid isPermaLink="false">` + rev.PostID + `</guid>`,
+		`<enclosure url="http://audio.test/audio/rev/` + e.site.ID + `/` + rev.ID + `.mp3" length="10" type="audio/mpeg">`,
+		`<itunes:duration>3</itunes:duration>`, `AI-narrated`, `<title>Hello</title>`,
+		`<atom:link href="http://pod.test/feed/blog.xml" rel="self"`,
+	} {
+		if !strings.Contains(xml, want) {
+			t.Errorf("feed lacks %s", want)
+		}
+	}
+	etag := resp.Header.Get("ETag")
+	if resp.StatusCode != 200 || etag == "" || resp.Header.Get("Last-Modified") == "" || t.Failed() {
+		t.Fatalf("feed = %d %v\n%s", resp.StatusCode, resp.Header, xml)
+	}
+	if again, _ := fetch(); again.Header.Get("ETag") != etag {
+		t.Fatal("the feed's ETag is not stable")
+	}
+
+	post := "/admin/sites/" + e.site.ID + "/posts/" + rev.PostID
+	if status, _ := e.call("PATCH", post, "admin-token", `{}`); status != http.StatusBadRequest {
+		t.Fatalf("patch without in_feed = %d", status)
+	}
+	if status, body := e.call("PATCH", post, "admin-token", `{"in_feed":false}`); status != 200 || body["in_feed"] != false {
+		t.Fatal(status, body)
+	}
+	if resp, xml := fetch(); strings.Contains(xml, "<item>") || resp.Header.Get("ETag") == etag {
+		t.Fatalf("a post taken out of the feed is still listed:\n%s", xml)
+	}
+	if status, _ := e.call("GET", "/feed/missing.xml", "", ""); status != http.StatusNotFound {
+		t.Fatalf("unknown feed = %d", status)
+	}
+
+	images := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		side := 1400
+		if r.URL.Path == "/small.png" {
+			side = 300
+		}
+		png.Encode(w, image.NewGray(image.Rect(0, 0, side, side)))
+	}))
+	defer images.Close()
+	site := "/admin/sites/" + e.site.ID
+	rejected := []string{
+		`{"feed_image_url":"` + images.URL + `/small.png"}`,
+		`{"feed_owner_email":"not an email"}`,
+		`{"sitemap_url":"https://elsewhere.test/sitemap.xml"}`,
+	}
+	for _, body := range rejected {
+		if status, _ := e.call("PATCH", site, "admin-token", body); status != http.StatusBadRequest {
+			t.Errorf("%s = %d", body, status)
+		}
+	}
+	status, body := e.call("PATCH", site, "admin-token", `{"feed_image_url":"`+images.URL+`/cover.png","feed_owner_email":"a@blog.test",
+		"feed_title":"Blog Radio","feed_category":"Technology","feed_explicit":true,"sitemap_url":"https://blog.test/sitemap.xml"}`)
+	if status != 200 || body["feed_title"] != "Blog Radio" {
+		t.Fatal(status, body)
+	}
+	_, xml = fetch()
+	for _, want := range []string{`<title>Blog Radio</title>`, `<itunes:category text="Technology">`, `<itunes:explicit>true</itunes:explicit>`,
+		`<itunes:email>a@blog.test</itunes:email>`, `<itunes:image href="` + images.URL + `/cover.png">`} {
+		if !strings.Contains(xml, want) {
+			t.Errorf("feed lacks %s:\n%s", want, xml)
+		}
 	}
 }

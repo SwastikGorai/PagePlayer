@@ -12,6 +12,7 @@ import (
 	"github.com/SwastikGorai/PagePlayer/internal/config"
 	"github.com/SwastikGorai/PagePlayer/internal/extract"
 	"github.com/SwastikGorai/PagePlayer/internal/queue"
+	"github.com/SwastikGorai/PagePlayer/internal/service"
 	"github.com/SwastikGorai/PagePlayer/internal/store"
 	"github.com/SwastikGorai/PagePlayer/internal/worker"
 )
@@ -49,6 +50,17 @@ func openApp(ctx context.Context) (*app, error) {
 	q := queue.New(db.Pool)
 	return &app{cfg: cfg, db: db, queue: q, blobs: blobs,
 		submit: &worker.Submitter{DB: db, Queue: q, DefaultCap: cfg.MaxNewPostsPerSitePerDay}}, nil
+}
+
+func (a *app) service(pool *worker.Pool) *service.Service {
+	return &service.Service{
+		DB: a.db, Queue: a.queue, Blobs: a.blobs, Submit: a.submit, Pool: pool,
+		Fetcher: &extract.Fetcher{AllowPrivate: a.cfg.AllowPrivateFetch},
+		Cfg: service.Config{
+			PublicBaseURL: a.cfg.PublicBaseURL, AudioBaseURL: a.cfg.AudioBaseURL, PlaybackMode: a.cfg.PlaybackMode,
+			RevalidateTTL: a.cfg.RevalidateTTL, Version: version,
+		},
+	}
 }
 
 func (a *app) retention() time.Duration {

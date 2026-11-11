@@ -7,7 +7,6 @@ import (
 	"io"
 	"strings"
 
-	"github.com/SwastikGorai/PagePlayer/internal/api"
 	"github.com/SwastikGorai/PagePlayer/internal/extract"
 	"github.com/SwastikGorai/PagePlayer/internal/queue"
 	"github.com/SwastikGorai/PagePlayer/internal/worker"
@@ -127,7 +126,7 @@ func prewarmCmd(args []string, stdout, stderr io.Writer) int {
 
 func doctorCmd(stdout, stderr io.Writer) int {
 	return withApp(stderr, "doctor", func(ctx context.Context, a *app) error {
-		h := api.Check(ctx, a.db, a.blobs, a.pool(ctx), version)
+		h := a.service(a.pool(ctx)).Health(ctx)
 		fmt.Fprintf(stdout, "database:   %s\nblob store: %s\nffmpeg:     %s\n", h.Database, h.BlobStore, h.FFmpeg)
 		for _, e := range h.TTS {
 			state := "ok"

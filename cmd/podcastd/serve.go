@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/SwastikGorai/PagePlayer/internal/api"
-	"github.com/SwastikGorai/PagePlayer/internal/extract"
 	"github.com/SwastikGorai/PagePlayer/internal/queue"
 )
 
@@ -46,15 +45,8 @@ func serve(out io.Writer) error {
 		a.worker(pool, log).Run(ctx, queue.Listen(ctx, a.cfg.DatabaseURL.Reveal()))
 	}()
 
-	handler := (&api.Server{
-		DB: a.db, Queue: a.queue, Blobs: a.blobs, Submit: a.submit, Pool: pool, Log: log,
-		Fetcher: &extract.Fetcher{AllowPrivate: a.cfg.AllowPrivateFetch},
-		Cfg: api.Config{
-			PublicBaseURL: a.cfg.PublicBaseURL,
-			AudioBaseURL:  a.cfg.AudioBaseURL, PlaybackMode: a.cfg.PlaybackMode, RevalidateTTL: a.cfg.RevalidateTTL,
-			AdminToken: a.cfg.AdminToken.Reveal(), TrustProxy: a.cfg.TrustProxyHeaders, Version: version,
-		},
-	}).Handler()
+	handler := api.NewRouter(api.NewHandlers(a.service(pool), log),
+		api.RouterConfig{AdminToken: a.cfg.AdminToken.Reveal(), TrustProxy: a.cfg.TrustProxyHeaders}, log)
 	srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
