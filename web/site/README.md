@@ -35,9 +35,8 @@ assets/icons.js             inlined Lucide icons (ISC licence)
 audio/                      Kokoro recordings used by the landing page
 ```
 
-Lists of repeated items (pipeline stops, roadmap phases, principles, questions) are data
-arrays at the top of their section in `assets/landing.js`. Update the roadmap there when
-a phase changes state.
+Lists of repeated items (pipeline stops, principles, questions) are data arrays at the
+top of their section in `assets/landing.js`.
 
 ## Audio
 

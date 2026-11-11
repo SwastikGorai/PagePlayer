@@ -185,9 +185,9 @@ function hero() {
 
 const WAY_HEIGHTS = [10, 16, 22, 14, 26, 18, 12, 20, 24, 15, 9, 19, 23, 13];
 const WAYS = [
-  ['Readers listen.', 'One badge on every article. Keyboard-accessible, loads async, about 3 KB gzipped.', 'Built · phone testing open', 'iiiiiirmmmmmmm'],
-  ['Podcast apps subscribe.', 'A real RSS feed with exact enclosure lengths, durations and stable GUIDs.', 'Built · validators not run yet', 'iiiiiiiiiiiiii'],
-  ['You pay for TTS once.', 'Same article, same voice: zero TTS calls on repeat.', 'Built · Phase 2', 'tttttttttttttt'],
+  ['Readers listen.', 'One badge on every article. Keyboard-accessible, loads async, about 3 KB gzipped.', 'Early: untested on phones', 'iiiiiirmmmmmmm'],
+  ['Podcast apps subscribe.', 'A real RSS feed with exact enclosure lengths, durations and stable GUIDs.', 'Early: podcast validators not run yet', 'iiiiiiiiiiiiii'],
+  ['You pay for TTS once.', 'Same article, same voice: zero TTS calls on repeat.', 'Early development', 'tttttttttttttt'],
 ];
 
 function ways() {
@@ -198,21 +198,21 @@ function ways() {
 
 const STOPS = [
   ['Badge', 'browser', 'Sends only {site_key, url}. About 3 KB gzipped, loaded async, never blocks the host page.', ['mouse-pointer-click']],
-  ['Go API', 'podcastd serve', 'Answers POST /v1/resolve and serves /audio/*. One Go binary runs the API and the worker in the same process.', ['server']],
-  ['Postgres', 'state + queue', 'The only datastore, and the queue. A claim is one short transaction; after that only a lease guards the job.', ['database']],
-  ['Go Worker', 'same process', 'Claims jobs with FOR UPDATE SKIP LOCKED. Makes the short first chunk before anything else, and lets visitor jobs jump ahead of pre-warm work.', ['hard-hat']],
+  ['Go API', 'one process', 'Answers POST /v1/resolve and serves /audio/*. One Go binary runs the API and the worker in the same process.', ['server']],
+  ['Database', 'state + queue', 'The only datastore, and the queue. A claim is one short transaction; after that only a lease guards the job.', ['database']],
+  ['Worker', 'same process', 'Claims jobs with FOR UPDATE SKIP LOCKED. Makes the short first chunk before anything else, and lets visitor jobs jump ahead of pre-warm work.', ['hard-hat']],
   ['Fetcher', 'SSRF guard', 'Only your registered domains. Private, loopback and metadata IPs blocked, re-checked on every redirect.', ['shield-check']],
   ['Extractor', 'readability-style', 'Pulls the article out of the page, honours rel=canonical, and refuses to spend TTS on non-articles.', ['scan-text']],
   ['Normalizer', 'clean text', 'Turns extracted HTML into plain, speakable text the same way every time, so an unchanged article hashes the same.', ['pilcrow']],
   ['Chunker', '¶ → chunks', 'Paragraphs first, then chunks. Each chunk is keyed by hash(chunk text) + voice profile, and depends only on its own paragraph.', ['scissors']],
   ['Provider pool', 'concurrency', 'The single concurrency authority. Routes to the least-loaded ready sidecar; 503 with Retry-After means "wait", not "fail".', ['network']],
-  ['TTS sidecar', 'Kokoro | Chatterbox', 'OpenAI-compatible /v1/audio/speech. One engine per process. Weights fetched once, then runs fully offline.', ['audio-lines']],
-  ['ffmpeg', 'encode + stitch', 'Encodes each chunk as MP3. The chunks are then joined into one MP3 per article revision.', ['git-merge']],
-  ['Garage', 'S3-compatible', 'Stores the audio. Garage runs locally by default; R2, MinIO or S3 are a configuration change.', ['hard-drive']],
+  ['Speech engine', 'Kokoro · Chatterbox', 'OpenAI-compatible /v1/audio/speech. One engine per process. Weights fetched once, then runs fully offline.', ['audio-lines']],
+  ['Encoder', 'MP3 · stitch', 'Encodes each chunk as MP3. The chunks are then joined into one MP3 per article revision.', ['git-merge']],
+  ['Storage', 'S3-compatible', 'Holds the audio. Garage runs locally by default; R2, MinIO or S3 are a configuration change.', ['hard-drive']],
   ['/audio/*', 'immutable URLs', 'CDN-friendly URLs that never change once published.', ['globe', 'music']],
   ['Badge', 'plays', 'The visitor hears the article. Playback can start on chunk 0 while the rest is still being made.', ['circle-play']],
   ['/feed/{slug}.xml', 'RSS', 'Exact enclosure lengths, itunes:duration, stable GUIDs, episodes labelled AI-narrated.', ['rss']],
-  ['Podcast apps', 'subscribe', 'Apple Podcasts, Spotify or any podcast app. Your articles, as a show.', ['podcast']],
+  ['Podcast apps', 'subscribe', 'Any podcast app. Your articles, as a show.', ['podcast']],
 ];
 const FEED = 14;
 const R = 29, X0 = 22, X1 = 226, RUN = X1 - X0, ROW = RUN + Math.PI * R, ROWS = 9;
@@ -406,41 +406,29 @@ function terminal() {
 
 const PRINCIPLE_HEIGHTS = [12, 18, 24, 15, 21, 26, 14];
 const PRINCIPLES = [
-  ['Zero TTS calls on repeat', 'ttttttt', 2],
-  ['Edits regenerate only what changed', 'tttittt', 2],
-  ['Visitors jump ahead of background work', 'rgggggg', 5],
-  ["Crash-safe: dead workers' jobs are recovered, finished chunks reused", 'tttxggg', 5],
-  ['SSRF-guarded fetching', 'iiixiii', 3],
-  ['No TTS spent on non-articles or duplicate URLs (rel=canonical, tracking params stripped)', 'iiixxxx', 3],
-  ['Per-site quotas and daily new-post caps', 'iiiiigg', 6],
-  ['Immutable, CDN-friendly audio URLs that never change once published', 'iiiiiii', 6],
+  ['Zero TTS calls on repeat', 'ttttttt'],
+  ['Edits regenerate only what changed', 'tttittt'],
+  ['Visitors jump ahead of background work', 'rgggggg'],
+  ["Crash-safe: dead workers' jobs are recovered, finished chunks reused", 'tttxggg'],
+  ['SSRF-guarded fetching', 'iiixiii'],
+  ['No TTS spent on non-articles or duplicate URLs (rel=canonical, tracking params stripped)', 'iiixxxx'],
+  ['Per-site quotas and daily new-post caps', 'iiiiigg'],
+  ['Immutable, CDN-friendly audio URLs that never change once published', 'iiiiiii'],
 ];
 
 function principles() {
-  $('#pp-princ').innerHTML = PRINCIPLES.map(([text, pattern, phase]) => `<li>${blocks(pattern, PRINCIPLE_HEIGHTS)}<b>${text}</b><small>Built · Phase ${phase}</small></li>`).join('');
+  $('#pp-princ').innerHTML = PRINCIPLES.map(([text, pattern]) => `<li>${blocks(pattern, PRINCIPLE_HEIGHTS)}<b>${text}</b></li>`).join('');
 }
 
-/* ---------- 8 roadmap, 9 faq ---------- */
+/* ---------- 8 faq ---------- */
 
-const STATUS = { done: 'Done', progress: 'In progress', built: 'Built · checks open', planned: 'Planned' };
-const PHASES = [
-  ['Repo', 'docker compose up starts app, Postgres, Garage and TTS.', 'done', ['Repo and Docker Compose stack', 'Fresh-clone run verified (about 6.5 minutes with --build)']],
-  ['TTS engine', 'Text in, speech out, measured on the target box.', 'progress', ['Done: TTS sidecar with Kokoro and Chatterbox', 'Done: offline weights', 'Done: voice cloning accepted on Chatterbox nano', 'Done: Go client for the sidecar', 'Open: benchmark on the target box', 'Open: ONNX runtime comparison']],
-  ['Audio pipeline', 'A long text becomes one stitched MP3; a rerun makes zero TTS calls.', 'built', ['Open: listening test for the seams between chunks']],
-  ['Fetch & extract', 'A URL becomes clean article text, fetched safely.', 'built', ['Tested against saved pages and live articles']],
-  ['Postgres & queue', 'State survives restarts; jobs claimed safely.', 'built', []],
-  ['Worker', 'The whole backend works from the command line.', 'built', ['Run end to end on a development machine with real articles']],
-  ['HTTP API', 'POST /v1/resolve, jobs, admin, /audio/*.', 'built', []],
-  ['Badge & player', 'A visitor on a real page hears the article.', 'built', ['Open: real browsers and phones, including iOS Safari', 'The badge that ships today is a plain button; the design on the badge page is next']],
-  ['Feed & pre-warm', 'Podcast apps can subscribe; new posts ready before visits.', 'built', ["Open: Apple's and Spotify's validators, and a real podcast app"]],
-];
 const FAQ = [
-  ['Does it send my articles to a cloud AI?', 'No. TTS runs on your machine; no telemetry.'],
+  ['Does it send my articles to a cloud AI?', 'No. TTS runs on your own server, and nothing leaves it. No telemetry.'],
   ['Do I need a GPU?', 'No. CPU-only is the baseline; a GPU endpoint is optional.'],
   ['What languages?', 'English only for now.'],
   ["Can visitors' browsers inject text?", 'No. The server fetches and extracts the page itself; the badge only sends the URL.'],
   ['What happens when I edit a post?', 'Only the changed paragraphs are re-synthesized; the feed GUID stays the same.'],
-  ['Is it production-ready?', 'Not yet. See the roadmap.'],
+  ['Is it production-ready?', 'Not yet — early development.'],
   ['License?', 'Apache-2.0.'],
 ];
 
@@ -453,20 +441,6 @@ function accordion(container) {
     button.setAttribute('aria-expanded', String(!body.hidden));
     button.querySelector('.sign').textContent = body.hidden ? '+' : '−';
   });
-}
-
-function roadmap() {
-  const list = $('#pp-phases');
-  list.innerHTML = PHASES.map(([name, outcome, status, notes], n) => {
-    const open = status === 'progress';
-    return `<li class="${status}">
-      <button type="button" aria-expanded="${open}" aria-controls="pp-ph-${n}"><span class="n">${n}</span><span class="name">${name}</span><span class="leader" aria-hidden="true"></span><span class="status">${STATUS[status]}</span><span class="sign" aria-hidden="true">${open ? '−' : '+'}</span></button>
-      <div class="body" id="pp-ph-${n}"${open ? '' : ' hidden'}><p>${outcome}</p>
-        ${status === 'progress' ? '<div class="bar"><span role="img" aria-label="Most of Phase 1 is done"><i></i></span>Most of Phase 1 done</div>' : ''}
-        ${notes.length ? `<ul>${notes.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
-      </div></li>`;
-  }).join('');
-  accordion(list);
 }
 
 function faq() {
@@ -482,5 +456,4 @@ how();
 voices();
 terminal();
 principles();
-roadmap();
 faq();

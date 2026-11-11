@@ -31,6 +31,8 @@ code { font-family: var(--mono); font-size: .92em; }
 .theme i { font-style: normal; }
 .theme .on { background: var(--ink); color: var(--paper); }
 .menu-btn { display: none; min-height: 44px; min-width: 44px; border: 0; background: transparent; cursor: pointer; font-size: 14px; font-weight: 600; padding: 0 4px; }
+.soon { display: inline-block; margin-left: 7px; padding: 2px 7px; font-family: var(--mono); font-size: 9.5px; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-2); border: 1px dashed var(--ink-3); border-radius: 999px; white-space: nowrap; vertical-align: middle; }
+@media (max-width: 1099px) { .nav-links .soon { display: none; } }
 .nav-menu { border-top: 1px solid var(--rule); padding: 8px var(--gutter) 16px; display: flex; flex-direction: column; font-size: 16px; }
 .nav-menu a { padding: 10px 0; border-bottom: 1px solid var(--rule); }
 .nav-menu a:last-child { border-bottom: 0; }
@@ -189,11 +191,11 @@ code { font-family: var(--mono); font-size: .92em; }
 .ibox svg { display: block; width: 16px; height: 16px; }
 .ibox.two svg { width: 11px; height: 11px; }
 .stop-btn .ibox { position: absolute; inset: 0; }
-.stop-btn em { position: absolute; top: 33px; font-style: normal; font-size: 11px; line-height: 1.1; font-weight: 500; color: var(--ink-2); white-space: nowrap; transition: color .25s; }
+.stop-btn em { position: absolute; top: 35px; font-style: normal; font-size: 11px; line-height: 1.1; font-weight: 500; color: var(--ink-2); white-space: nowrap; transition: color .25s; }
 .branch-stop .ibox { border-color: var(--teal); }
 .visited .ibox, .visited.branch-stop .ibox { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .active .ibox, .active.branch-stop .ibox { background: var(--accent); border-color: var(--accent); color: var(--paper); }
-.stop-btn.active .ibox { transform: scale(1.18); box-shadow: 0 0 0 4px var(--accent-wash); }
+.stop-btn.active .ibox { transform: scale(1.08); box-shadow: 0 0 0 3px var(--accent-wash); }
 .stop-btn.active em { font-weight: 700; color: var(--ink); }
 .stop-btn.visited em { color: var(--ink); }
 .strip { display: none; position: sticky; top: 60px; z-index: 5; flex: 1 1 100%; background: var(--paper); padding: 10px 0; border-bottom: 1px solid var(--rule); }
@@ -278,31 +280,6 @@ code { font-family: var(--mono); font-size: .92em; }
 .princ .blocks { align-items: flex-end; height: 26px; }
 .princ .blocks span { width: 9px; }
 .princ b { font-family: var(--serif); font-size: 20px; line-height: 1.25; font-weight: 500; text-wrap: pretty; }
-.princ small { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
-
-/* roadmap */
-.phases { list-style: none; margin: 0; padding: 0; max-width: 980px; }
-.phases li { border-bottom: 1px solid var(--rule); }
-.phases button { width: 100%; display: flex; align-items: baseline; gap: clamp(12px, 2.5vw, 24px); padding: 14px 0 12px; border: 0; background: transparent; cursor: pointer; text-align: left; }
-.phases .n { flex: none; width: clamp(36px, 6vw, 64px); font-family: var(--serif); font-size: clamp(38px, 6vw, 58px); font-weight: 600; line-height: .9; }
-.phases .planned .n { color: transparent; -webkit-text-stroke: 1px var(--ink-2); }
-.phases .name { font-family: var(--serif); font-size: clamp(20px, 2.6vw, 27px); font-weight: 500; letter-spacing: -.01em; white-space: nowrap; }
-.phases .leader { flex: 1 1 20px; min-width: 16px; border-bottom: 2px dotted var(--ink-3); transform: translateY(-5px); }
-.phases .status { flex: none; display: flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; padding: 4px 9px; border: 1px solid var(--ink); color: var(--ink); white-space: nowrap; }
-.phases .done .status { background: var(--ink); color: var(--paper); }
-.phases .progress .status { border-color: var(--accent-ink); color: var(--accent-ink); }
-.phases .progress .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pp-onair 1.8s ease-out infinite; }
-.phases .planned .status { border-color: var(--ink-3); color: var(--ink-2); }
-.phases .sign { flex: none; width: 14px; font-family: var(--mono); color: var(--ink-3); }
-.phases .body { padding: 0 0 18px clamp(48px, 8.5vw, 88px); display: flex; flex-direction: column; gap: 10px; }
-.phases .body p { margin: 0; text-wrap: pretty; }
-.phases .body ul { margin: 0; padding-left: 18px; font-size: 14.5px; color: var(--ink-2); }
-.phases .body li { border: 0; padding: 2px 0; }
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); }
-.bar span { display: block; width: 200px; height: 6px; background: var(--pending); }
-.bar span i { display: block; width: 75%; height: 100%; background: var(--accent); }
-.aside-note { margin: 22px 0 0; max-width: 62ch; font-family: var(--serif); font-style: italic; font-size: 17px; color: var(--ink-2); }
-@media (max-width: 559px) { .phases .leader { display: none; } .phases .name { flex: 1; white-space: normal; } }
 
 /* faq */
 .faq { max-width: 820px; border-top: 1px solid var(--ink); }
