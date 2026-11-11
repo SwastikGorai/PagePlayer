@@ -6,6 +6,7 @@ RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 COPY web ./web
+COPY migrations ./migrations
 ARG VERSION=dev
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/podcastd ./cmd/podcastd \
  && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/blobcheck ./cmd/blobcheck

@@ -1,3 +1,4 @@
+-- +goose Up
 CREATE TABLE sites (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     slug text NOT NULL UNIQUE,
@@ -97,3 +98,12 @@ CREATE TABLE jobs (
 CREATE UNIQUE INDEX jobs_active ON jobs (post_id, voice_profile) WHERE status IN ('queued', 'running');
 CREATE INDEX jobs_queued ON jobs (priority, created_at) WHERE status = 'queued';
 CREATE INDEX jobs_site_created ON jobs (site_id, created_at);
+
+-- +goose Down
+ALTER TABLE posts DROP CONSTRAINT posts_current_revision_fk;
+DROP TABLE jobs;
+DROP TABLE usage;
+DROP TABLE segments;
+DROP TABLE revisions;
+DROP TABLE posts;
+DROP TABLE sites;
