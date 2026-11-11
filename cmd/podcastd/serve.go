@@ -4,14 +4,12 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
-	"os"
 	"os/exec"
-	"os/signal"
 	"strings"
-	"syscall"
 
-	"github.com/SwastikGorai/PagePlayer/internal/config"
+	"github.com/SwastikGorai/PagePlayer/internal/queue"
 )
 
 const addr = ":8080"
@@ -25,19 +23,28 @@ func serve(out io.Writer) error {
 	line, _, _ := strings.Cut(string(v), "\n")
 	fmt.Fprintln(out, "ffmpeg:", line)
 
-	cfg, err := config.Load()
+	ctx, stop := signalContext()
+	defer stop()
+	a, err := openApp(ctx)
 	if err != nil {
-		return fmt.Errorf("invalid configuration:\n%w", err)
+		return err
 	}
-	fmt.Fprint(out, "config:\n"+cfg.Redacted())
+	defer a.db.Close()
+	fmt.Fprint(out, "config:\n"+a.cfg.Redacted())
 
-	http.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+	log := slog.New(slog.NewJSONHandler(out, nil))
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		a.worker(a.pool(ctx), log).Run(ctx, queue.Listen(ctx, a.cfg.DatabaseURL.Reveal()))
+	}()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprint(w, "ok")
 	})
-	srv := &http.Server{Addr: addr}
+	srv := &http.Server{Addr: addr, Handler: mux}
 	go func() {
-		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer stop()
 		<-ctx.Done()
 		srv.Shutdown(context.Background())
 	}()
@@ -45,6 +52,7 @@ func serve(out io.Writer) error {
 	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
 		return err
 	}
+	<-workerDone
 	return nil
 }
 

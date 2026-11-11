@@ -1,0 +1,79 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/SwastikGorai/PagePlayer/internal/config"
+	"github.com/SwastikGorai/PagePlayer/internal/extract"
+	"github.com/SwastikGorai/PagePlayer/internal/queue"
+	"github.com/SwastikGorai/PagePlayer/internal/store"
+	"github.com/SwastikGorai/PagePlayer/internal/worker"
+)
+
+type app struct {
+	cfg    *config.Config
+	db     *store.DB
+	queue  *queue.Queue
+	blobs  *store.S3
+	submit *worker.Submitter
+}
+
+func signalContext() (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+}
+
+func openApp(ctx context.Context) (*app, error) {
+	cfg, err := config.Load()
+	if err != nil {
+		return nil, fmt.Errorf("invalid configuration:\n%w", err)
+	}
+	db, err := store.Open(ctx, cfg.DatabaseURL.Reveal())
+	if err != nil {
+		return nil, err
+	}
+	if err := db.Migrate(ctx); err != nil {
+		db.Close()
+		return nil, err
+	}
+	blobs, err := store.NewS3(cfg)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	q := queue.New(db.Pool)
+	return &app{cfg: cfg, db: db, queue: q, blobs: blobs,
+		submit: &worker.Submitter{DB: db, Queue: q, DefaultCap: cfg.MaxNewPostsPerSitePerDay}}, nil
+}
+
+func (a *app) retention() time.Duration {
+	return time.Duration(a.cfg.RetentionDays) * 24 * time.Hour
+}
+
+func (a *app) pool(ctx context.Context) *worker.Pool {
+	endpoints := make([]worker.Endpoint, len(a.cfg.TTSEndpoints))
+	for i, e := range a.cfg.TTSEndpoints {
+		endpoints[i] = worker.Endpoint{URL: e.URL, Engine: e.Engine, Limit: e.Concurrency}
+	}
+	return worker.NewPool(ctx, endpoints)
+}
+
+func (a *app) worker(pool *worker.Pool, log *slog.Logger) *worker.Worker {
+	host, _ := os.Hostname()
+	return &worker.Worker{
+		ID: fmt.Sprintf("%s-%d", host, os.Getpid()), DB: a.db, Queue: a.queue, Blobs: a.blobs, Pool: pool,
+		Fetcher:   &extract.Fetcher{AllowPrivate: a.cfg.AllowPrivateFetch},
+		Extractor: extract.Readability{},
+		Submit:    a.submit,
+		Cfg: worker.Config{
+			MinWords: a.cfg.MinArticleWords, Lease: 2 * time.Minute, PollInterval: a.cfg.QueuePollInterval,
+			MaxAttempts: 3, RetryBackoff: 30 * time.Second, Retention: a.retention(), SweepInterval: 6 * time.Hour,
+		},
+		Log: log,
+	}
+}

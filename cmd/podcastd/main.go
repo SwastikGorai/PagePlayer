@@ -36,6 +36,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return synthCmd(args[1:], stdout, stderr)
 	case "extract":
 		return extractCmd(args[1:], stdout, stderr)
+	case "enqueue":
+		return enqueueCmd(args[1:], stdout, stderr)
+	case "status":
+		return statusCmd(args[1:], stdout, stderr)
+	case "sweep":
+		return sweepCmd(stdout, stderr)
 	default:
 		usage(stderr)
 		return 2
@@ -46,10 +52,13 @@ func usage(w io.Writer) {
 	fmt.Fprint(w, `usage: podcastd <command>
 
 commands:
-  serve        run the API server and its /healthz endpoint (default)
+  serve        run the API server and the worker (default)
   healthcheck  exit 0 when a local server answers GET /healthz, 1 otherwise
   benchmark    measure a TTS sidecar's speed, RTF and concurrency limits
   synth        turn a text file into one stitched MP3 in the blob store
   extract      fetch a URL and print its article text
+  enqueue      queue a job for a URL of a registered site
+  status       show a job, its post and its revision
+  sweep        delete expired jobs, revisions and segments once
 `)
 }
