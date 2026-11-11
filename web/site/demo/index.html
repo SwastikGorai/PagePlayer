@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PagePlayer — playground</title>
+<meta name="description" content="Edit a paragraph and watch which audio chunks PagePlayer would regenerate.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap">
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="module">
+  import '../assets/site.js';
+  import { mountPlayground } from '../assets/playground.js';
+  mountPlayground(document.getElementById('pp-playground'));
+</script>
+</head>
+<body>
+<nav class="nav ruled" aria-label="Main">
+  <div class="wrap wide nav-row">
+    <a class="wordmark" href="../"><span><span class="p">P</span>agePlayer</span><small>/ DEMO</small></a>
+    <button type="button" class="theme"><span>Day</span><span>Night</span></button>
+  </div>
+</nav>
+
+<main class="wrap wide">
+  <section aria-labelledby="d1" style="padding:32px 0 96px">
+    <div class="masthead"><span>Playground</span><span>Runs entirely in your browser · no TTS calls are made</span></div>
+    <h1 class="page-h1" id="d1">Edit a paragraph. Watch what regenerates.</h1>
+    <p class="lede" style="max-width:62ch;margin-bottom:36px">Each chunk is keyed by its text and the voice profile. Keys you have seen before stay in the cache for this session, so undoing an edit costs nothing. Switching voice changes every key.</p>
+    <div id="pp-playground"></div>
+  </section>
+
+  <section class="section" aria-labelledby="d2">
+    <div class="kicker"><span>The other half</span><span class="dashed-chip" style="padding:2px 8px">Mock app · the feed is built, validators not run yet</span></div>
+    <h2 class="h2" id="d2" style="font-size:clamp(36px,5vw,60px)">The same audio, in a podcast app</h2>
+    <p class="lede" style="margin-bottom:40px">Every article becomes an episode in <code>/feed/{slug}.xml</code>. The feed is built. The app, the show and the episodes shown here are a mock.</p>
+    <div class="pod-cols">
+      <div class="phone-col">
+        <div class="phone" role="img" aria-label="Mock podcast app showing the PagePlayer feed">
+          <div class="screen">
+            <div class="statusbar"><span>9:41</span><i></i><span class="mono">100%</span></div>
+            <div class="app">
+              <p class="back">‹ Library</p>
+              <div class="show">
+                <div class="cover"><small>READ ALOUD</small><b>Your<br>Site</b>
+                  <div class="blocks"><span style="height:6px;background:#F5F1E8"></span><span style="height:10px;background:#F5F1E8"></span><span style="height:12px;background:#E8462A"></span><span style="height:8px"></span><span style="height:11px"></span><span style="height:7px"></span><span style="height:9px"></span></div>
+                </div>
+                <div><h4>Your Site, Read Aloud</h4><p>your-host · AI-narrated</p><span class="sub-btn">Subscribe</span></div>
+              </div>
+              <p class="eps">EPISODES</p>
+              <div class="ep"><small>MOCK · TODAY</small><b>Every article you publish is already a podcast episode</b><span><i>AI-NARRATED</i>4 min</span></div>
+              <div class="ep"><small>MOCK · 3 DAYS AGO</small><b>Edit one paragraph, regenerate one paragraph</b><span><i>AI-NARRATED</i>6 min</span></div>
+              <div class="ep"><small>MOCK · LAST WEEK</small><b>First chunk first</b><span><i>AI-NARRATED</i>3 min</span></div>
+              <div class="ep"><small>MOCK · 2 WEEKS AGO</small><b>Visitors jump the queue</b><span><i>AI-NARRATED</i>5 min</span></div>
+            </div>
+            <div class="now">
+              <span class="art"></span>
+              <span class="mid"><b>Every article you publish is already a podcast episode</b>
+                <span class="prog"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              </span>
+              <span class="pause"><i></i><i></i></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pod-facts">
+        <h3 class="h3">What each episode carries</h3>
+        <ul class="facts">
+          <li><code>&lt;enclosure length&gt;</code><span>The exact byte size of the MP3, not an estimate.</span></li>
+          <li><code>&lt;itunes:duration&gt;</code><span>Computed from the stitched file, in seconds.</span></li>
+          <li><code>&lt;guid&gt;</code><span>Stable per article. Editing a post re-synthesizes the changed paragraphs and keeps the GUID.</span></li>
+          <li><code>AI-narrated</code><span>Every episode is labelled as AI-narrated.</span></li>
+          <li><code>Pre-warm</code><span>New posts from your sitemap are synthesized before anyone visits.</span></li>
+        </ul>
+        <p style="margin:0 0 8px"><span class="dashed-chip">Preview — feed format not final</span></p>
+        <pre class="codeblock" style="font-size:12.5px">&lt;item&gt;
+  &lt;title&gt;Every article you publish is already a podcast episode&lt;/title&gt;
+  &lt;guid isPermaLink="false"&gt;<span class="t">post id</span>&lt;/guid&gt;
+  &lt;enclosure url="https://your-host/audio/rev/…/….mp3"
+             length="<span class="t">exact byte count</span>" type="audio/mpeg"/&gt;
+  &lt;itunes:duration&gt;252&lt;/itunes:duration&gt;
+  &lt;description&gt;AI-narrated audio version of "…". Read the article: …&lt;/description&gt;
+&lt;/item&gt;</pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="subfoot links">
+  <a href="../">← Back to PagePlayer</a>
+  <a href="../badge/">Badge spec</a>
+  <a href="https://github.com/SwastikGorai/PagePlayer">GitHub</a>
+</footer>
+</body>
+</html>

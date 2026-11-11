@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PagePlayer — badge spec and tokens</title>
+<meta name="description" content="The PagePlayer badge in every state, with its measurements, keyboard behaviour and design tokens.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap">
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="module" src="../assets/badge-spec.js"></script>
+</head>
+<body>
+<nav class="nav ruled" aria-label="Main">
+  <div class="wrap wide nav-row">
+    <a class="wordmark" href="../"><span><span class="p">P</span>agePlayer</span><small>/ BADGE</small></a>
+    <button type="button" class="theme"><span>Day</span><span>Night</span></button>
+  </div>
+</nav>
+
+<main class="wrap wide" style="padding-bottom:96px">
+  <header class="page-head">
+    <div class="masthead"><span>Component spec</span><span>Design target · the shipped badge is still a plain button</span></div>
+    <h1 class="page-h1">The badge</h1>
+    <p class="lede" style="max-width:62ch;margin-bottom:28px">A small pill that sits inside someone else's blog. Neutral by default, themable with one accent colour and light or dark. Every state below is the same component with different props. The <code>badge.js</code> that ships today has this behaviour with a plain button; this look is the next step.</p>
+    <div class="try panel">
+      <span>Try it</span>
+      <span id="pp-try"></span>
+      <span>Tab to focus · Space/Enter toggles · ← → seek 10 s</span>
+    </div>
+  </header>
+
+  <section class="sub-section" aria-labelledby="s-states">
+    <div class="states-head">
+      <h2 class="h2s" id="s-states">States</h2>
+      <label><input type="checkbox" id="pp-focus" checked>Show focus rings</label>
+    </div>
+    <div id="pp-states"></div>
+    <p class="foot-note" style="margin-top:12px;font-size:11.5px">Each panel: desktop (40 px) then touch (44 px, voice label hidden below 480 px viewport).</p>
+  </section>
+
+  <section class="sub-section" aria-labelledby="s-anat">
+    <h2 class="h2s" id="s-anat">Anatomy and measurements</h2>
+    <div class="kv" id="pp-anatomy"></div>
+  </section>
+
+  <section class="sub-section" aria-labelledby="s-a11y">
+    <h2 class="h2s" id="s-a11y">Keyboard and ARIA</h2>
+    <div class="kv a11y" id="pp-a11y"></div>
+  </section>
+
+  <section aria-labelledby="s-tok" style="padding-bottom:40px">
+    <h2 class="h2s" id="s-tok" style="margin-bottom:8px">Design tokens</h2>
+    <p style="margin:0 0 24px;font-size:15px;color:var(--ink-2)">Defined as CSS variables in <a href="../assets/tokens.css"><code>tokens.css</code></a> for <code>[data-theme="day"]</code> and <code>[data-theme="night"]</code>, with <code>prefers-color-scheme</code> as the default.</p>
+    <span class="label" style="display:block;margin-bottom:10px">Colour</span>
+    <div class="swatches" id="pp-colors"></div>
+    <div class="tok-cols">
+      <div>
+        <span class="label">Type scale</span>
+        <div class="scale">
+          <div><span style="font-family:var(--serif);font-size:44px;font-weight:600;line-height:1;letter-spacing:-.025em">Display</span><code>Newsreader 600 · 42–86 · lh .96</code></div>
+          <div><span style="font-family:var(--serif);font-size:32px;font-weight:600;line-height:1.05;letter-spacing:-.02em">Section</span><code>Newsreader 600 · 36–64 · lh 1</code></div>
+          <div><span style="font-family:var(--serif);font-size:19px">Article body</span><code>Newsreader 400 · 19 · lh 1.6</code></div>
+          <div><span>Interface</span><code>Geist 400–600 · 13–17</code></div>
+          <div><span class="mono" style="font-size:12px;letter-spacing:.08em">LABEL · CODE</span><code>Geist Mono 400–600 · 10.5–13.5</code></div>
+        </div>
+      </div>
+      <div>
+        <span class="label">Spacing</span>
+        <div class="spacing" id="pp-spacing"></div>
+        <span class="label">Radii</span>
+        <div class="radii">
+          <div><i style="border-radius:2px"></i><code>2 · blocks</code></div>
+          <div><i style="border-radius:8px"></i><code>8 · terminal</code></div>
+          <div><i style="border-radius:999px"></i><code>999 · pill</code></div>
+          <div><i style="width:40px;border-radius:50%"></i><code>50% · button</code></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="subfoot links">
+  <a href="../">← Back to PagePlayer</a>
+  <a href="../demo/">Playground</a>
+  <a href="https://github.com/SwastikGorai/PagePlayer">GitHub</a>
+</footer>
+</body>
+</html>

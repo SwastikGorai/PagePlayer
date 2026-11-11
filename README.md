@@ -101,6 +101,7 @@ internal/tts      sidecar client
 migrations        goose SQL migrations, applied at startup
 sidecar           Python TTS server
 web/badge         the badge
+web/site          the project website (static, no build step)
 ```
 
 Tests need ffmpeg and a Postgres to run completely; without them those tests skip.

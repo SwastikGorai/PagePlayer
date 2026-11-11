@@ -12,3 +12,4 @@ deploy
 *.test
 *.out
 /podcastd
+web/site
