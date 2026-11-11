@@ -23,6 +23,7 @@ import (
 	"github.com/SwastikGorai/PagePlayer/internal/queue"
 	"github.com/SwastikGorai/PagePlayer/internal/store"
 	"github.com/SwastikGorai/PagePlayer/internal/worker"
+	"github.com/SwastikGorai/PagePlayer/web/badge"
 )
 
 //go:embed openapi.yaml
@@ -72,6 +73,7 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("Content-Type", "application/yaml")
 		w.Write(openAPI)
 	})
+	mux.HandleFunc("GET /badge.js", serveBadge)
 	mux.HandleFunc("OPTIONS /v1/", preflight)
 	mux.HandleFunc("POST /v1/resolve", s.resolve)
 	mux.HandleFunc("GET /v1/jobs/{id}", s.job)
@@ -115,6 +117,18 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 		}()
 		next.ServeHTTP(sw, r)
 	})
+}
+
+func serveBadge(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("Content-Type", "text/javascript; charset=utf-8")
+	h.Set("Cache-Control", "public, max-age=3600")
+	h.Set("ETag", badge.ETag)
+	if r.Header.Get("If-None-Match") == badge.ETag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Write(badge.JS)
 }
 
 func randomHex(n int) string {

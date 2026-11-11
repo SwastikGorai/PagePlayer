@@ -1,1 +1,61 @@
-The embeddable badge script will live here.
+# Badge
+
+`badge.js` is the embeddable player: one dependency-free script, about 3 KB gzipped
+(CI fails above 25 KB). The server embeds it and serves it at `/badge.js`.
+
+## Embed
+
+```html
+<script async src="https://audio.example.com/badge.js" data-site-key="pk_..."></script>
+```
+
+| Attribute | Meaning |
+|---|---|
+| `data-site-key` | The site's public key (required). |
+| `data-target` | CSS selector of the element to mount in. Default: where the script tag is, or the top of `<article>`/`<main>` when the tag is in `<head>`. |
+| `data-label` | Button text. Default: "Listen to this article". |
+| `data-api` | API base URL. Default: the origin the script was loaded from. |
+
+The badge sends the page's `<link rel="canonical">` URL, or the address without its
+fragment. It never sends page text. Nothing is fetched until the visitor clicks.
+
+The page's host must be one of the site's registered domains, or the API answers 403.
+
+## Styling
+
+The player is a `div.pageplayer` holding a `button` and a status `span`. It inherits the
+page's font and colour, and exposes its state as `data-state` (`idle`, `preparing`,
+`waiting`, `playing`, `paused`, `buffering`, `blocked`, `error`) for CSS.
+
+## Content-Security-Policy
+
+With `https://audio.example.com` as the PagePlayer host:
+
+```
+script-src  https://audio.example.com
+connect-src https://audio.example.com
+media-src   https://audio.example.com blob:
+```
+
+`blob:` is for the short silent clip the badge plays on the click, which keeps later
+playback allowed on browsers that require a user gesture. If `AUDIO_BASE_URL` points at
+a CDN or bucket, add that host to `media-src`. The badge sets styles through the DOM, so
+`style-src` needs no `unsafe-inline`.
+
+## Playback
+
+- **Progressive** (Kokoro by default): segments play in order as they are stored, with
+  the next one preloaded in a second audio element; at a segment boundary the player
+  moves to the finished file at the matching offset.
+- **Background** (slower engines): the badge says the audio is being prepared and offers
+  it once the finished file exists.
+
+While nothing is playable the badge polls once a second; after the first segment it
+backs off to five seconds.
+
+## Tests
+
+```
+node --test web/badge/badge.test.mjs
+go test ./web/badge
+```

@@ -401,4 +401,16 @@ func TestHealthz(t *testing.T) {
 	if status, _ := e.call("GET", "/openapi.yaml", "", ""); status != 200 {
 		t.Fatal(status)
 	}
+	resp := e.request("GET", "/badge.js", "", "")
+	js, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	etag := resp.Header.Get("ETag")
+	if resp.StatusCode != 200 || !bytes.Contains(js, []byte("/v1/resolve")) || etag == "" || !strings.Contains(resp.Header.Get("Cache-Control"), "max-age") {
+		t.Fatalf("badge.js = %d %v", resp.StatusCode, resp.Header)
+	}
+	resp = e.request("GET", "/badge.js?v=1", "", "", "If-None-Match", etag)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotModified {
+		t.Fatalf("badge.js with a matching ETag = %d", resp.StatusCode)
+	}
 }

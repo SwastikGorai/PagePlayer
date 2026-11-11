@@ -7,7 +7,6 @@
 PLANS
 sidecar
 deploy
-web
 /testdata
 *.exe
 *.test
