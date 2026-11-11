@@ -61,6 +61,7 @@ type Config struct {
 	TTSThreads   int
 
 	AllowPrivateFetch        bool
+	TrustProxyHeaders        bool
 	PlaybackMode             PlaybackMode
 	QueuePollInterval        time.Duration
 	RevalidateTTL            time.Duration
@@ -99,6 +100,7 @@ func LoadFrom(lookup LookupFunc, readFile ReadFileFunc) (*Config, error) {
 	c.TTSThreads = l.positiveInt("TTS_THREADS", 4)
 
 	c.AllowPrivateFetch = l.boolean("ALLOW_PRIVATE_FETCH", false)
+	c.TrustProxyHeaders = l.boolean("TRUST_PROXY_HEADERS", false)
 	c.PlaybackMode = l.playbackMode("PLAYBACK_MODE")
 	c.QueuePollInterval = l.duration("QUEUE_POLL_INTERVAL", 5*time.Second)
 	c.RevalidateTTL = l.duration("REVALIDATE_TTL", 6*time.Hour)
@@ -130,6 +132,7 @@ func (c *Config) Redacted() string {
 	}
 	w("TTS_THREADS", c.TTSThreads)
 	w("ALLOW_PRIVATE_FETCH", c.AllowPrivateFetch)
+	w("TRUST_PROXY_HEADERS", c.TrustProxyHeaders)
 	w("PLAYBACK_MODE", c.PlaybackMode)
 	w("QUEUE_POLL_INTERVAL", c.QueuePollInterval)
 	w("REVALIDATE_TTL", c.RevalidateTTL)

@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"os/exec"
 	"strings"
+	"time"
 
+	"github.com/SwastikGorai/PagePlayer/internal/api"
 	"github.com/SwastikGorai/PagePlayer/internal/queue"
 )
 
@@ -33,17 +35,24 @@ func serve(out io.Writer) error {
 	fmt.Fprint(out, "config:\n"+a.cfg.Redacted())
 
 	log := slog.New(slog.NewJSONHandler(out, nil))
+	if a.cfg.AdminToken == "" {
+		fmt.Fprintln(out, "ADMIN_TOKEN is not set: the admin API is disabled")
+	}
+	pool := a.pool(ctx)
 	workerDone := make(chan struct{})
 	go func() {
 		defer close(workerDone)
-		a.worker(a.pool(ctx), log).Run(ctx, queue.Listen(ctx, a.cfg.DatabaseURL.Reveal()))
+		a.worker(pool, log).Run(ctx, queue.Listen(ctx, a.cfg.DatabaseURL.Reveal()))
 	}()
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprint(w, "ok")
-	})
-	srv := &http.Server{Addr: addr, Handler: mux}
+	handler := (&api.Server{
+		DB: a.db, Queue: a.queue, Blobs: a.blobs, Submit: a.submit, Pool: pool, Log: log,
+		Cfg: api.Config{
+			AudioBaseURL: a.cfg.AudioBaseURL, PlaybackMode: a.cfg.PlaybackMode, RevalidateTTL: a.cfg.RevalidateTTL,
+			AdminToken: a.cfg.AdminToken.Reveal(), TrustProxy: a.cfg.TrustProxyHeaders, Version: version,
+		},
+	}).Handler()
+	srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		srv.Shutdown(context.Background())

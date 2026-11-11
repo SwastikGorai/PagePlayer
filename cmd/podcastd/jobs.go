@@ -5,7 +5,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strings"
 
+	"github.com/SwastikGorai/PagePlayer/internal/api"
 	"github.com/SwastikGorai/PagePlayer/internal/queue"
 	"github.com/SwastikGorai/PagePlayer/internal/worker"
 )
@@ -88,6 +90,24 @@ func statusCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "revision: %s (%s) %d/%d segments\n", rev.ID, rev.Status, len(segments), len(rev.ChunkHashes))
 		if rev.AudioKey != "" {
 			fmt.Fprintf(stdout, "audio:    %s/%s (%d bytes, %.1fs)\n", a.cfg.AudioBaseURL, rev.AudioKey, rev.AudioBytes, float64(rev.DurationMS)/1000)
+		}
+		return nil
+	})
+}
+
+func doctorCmd(stdout, stderr io.Writer) int {
+	return withApp(stderr, "doctor", func(ctx context.Context, a *app) error {
+		h := api.Check(ctx, a.db, a.blobs, a.pool(ctx), version)
+		fmt.Fprintf(stdout, "database:   %s\nblob store: %s\nffmpeg:     %s\n", h.Database, h.BlobStore, h.FFmpeg)
+		for _, e := range h.TTS {
+			state := "ok"
+			if !e.Ready {
+				state = e.Error
+			}
+			fmt.Fprintf(stdout, "tts %s (%s): %s\n", e.URL, e.Engine, state)
+		}
+		if failing := h.Failing(); len(failing) > 0 {
+			return fmt.Errorf("%d failing: %s", len(failing), strings.Join(failing, "; "))
 		}
 		return nil
 	})
