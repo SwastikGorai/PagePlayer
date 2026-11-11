@@ -194,3 +194,13 @@ func attr(n *html.Node, key string) string {
 	}
 	return ""
 }
+
+func CheckSelector(selector string) error {
+	if selector == "" {
+		return nil
+	}
+	if _, err := cascadia.Compile(selector); err != nil {
+		return fmt.Errorf("invalid CSS selector %q: %v", selector, err)
+	}
+	return nil
+}

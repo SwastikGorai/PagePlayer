@@ -16,8 +16,9 @@ import (
 )
 
 var (
-	ErrBlocked  = errors.New("extract: address not allowed")
-	ErrTooLarge = errors.New("extract: response too large")
+	ErrBlocked    = errors.New("extract: address not allowed")
+	ErrInvalidURL = errors.New("extract: invalid URL")
+	ErrTooLarge   = errors.New("extract: response too large")
 )
 
 const (
@@ -89,11 +90,11 @@ func AllowedHost(host string, domains []string) bool {
 func NormalizeURL(raw string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
-		return "", fmt.Errorf("extract: invalid URL %q", raw)
+		return "", fmt.Errorf("%w: %q", ErrInvalidURL, raw)
 	}
 	u.Scheme = strings.ToLower(u.Scheme)
 	if (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
-		return "", fmt.Errorf("extract: %q is not an absolute http(s) URL", raw)
+		return "", fmt.Errorf("%w: %q is not an absolute http(s) URL", ErrInvalidURL, raw)
 	}
 	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 	if p := u.Port(); p != "" && !(u.Scheme == "http" && p == "80") && !(u.Scheme == "https" && p == "443") {

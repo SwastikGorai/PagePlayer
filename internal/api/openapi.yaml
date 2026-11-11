@@ -1,0 +1,236 @@
+openapi: 3.0.3
+info:
+  title: PagePlayer API
+  version: "1"
+  description: >
+    Article-to-audio service. The badge calls /v1/resolve and /v1/jobs; a site's
+    publishing system calls the revalidate hook; operators use /admin with ADMIN_TOKEN.
+paths:
+  /healthz:
+    get:
+      summary: Liveness, with dependency states in the body
+      description: Always 200 while the process is up. The body names the database, blob store, ffmpeg and each TTS endpoint.
+      responses:
+        "200":
+          description: Dependency report
+  /v1/resolve:
+    post:
+      summary: Ask for the audio of one article
+      description: >
+        The site key is public. When an Origin header is present its host must be one of the
+        site's registered domains. Limited per IP and per site key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [site_key, url]
+              properties:
+                site_key: {type: string}
+                url: {type: string, description: The page's canonical URL}
+                v: {type: string, description: Badge version}
+      responses:
+        "200":
+          description: One of ready, ready with stale, preparing, failed, quota_exceeded
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Result"}
+        "400": {description: Invalid body or URL}
+        "401": {description: Unknown site key}
+        "403": {description: "Wrong origin, unregistered domain or suspended site"}
+        "429": {description: Rate limit exceeded}
+  /v1/jobs/{id}:
+    get:
+      summary: Poll a job
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: preparing with the ready segments, or the final result
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Result"}
+        "404": {description: Unknown job}
+  /v1/sites/{id}/revalidate:
+    post:
+      summary: Publish hook - mark a post dirty and queue a low-priority job
+      security: [{siteSecret: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: {type: string}
+      responses:
+        "202": {description: "Queued; returns job_id and post_id. An active job for the post is shared."}
+        "401": {description: Invalid site secret}
+        "403": {description: Unregistered domain or suspended site}
+        "429": {description: New-post cap reached}
+  /audio/{key}:
+    get:
+      summary: Stream a segment or a finished file
+      description: >
+        Supports Range and If-None-Match. Responses carry
+        Cache-Control public, max-age=31536000, immutable, an ETag and Accept-Ranges bytes.
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: The whole file}
+        "206": {description: The requested range}
+        "304": {description: Not modified}
+        "404": {description: Unknown key}
+  /feed/{slug}.xml:
+    get:
+      summary: The site's podcast RSS feed
+      parameters:
+        - {name: slug, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: RSS 2.0 with iTunes tags}
+        "304": {description: Not modified}
+  /badge.js:
+    get:
+      summary: The embeddable player script
+      responses:
+        "200": {description: JavaScript}
+  /admin/sites:
+    get:
+      summary: List sites
+      security: [{adminToken: []}]
+      responses:
+        "200": {description: Sites}
+    post:
+      summary: Create a site; the response carries the site secret once
+      security: [{adminToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SiteInput"}
+      responses:
+        "201": {description: Created}
+        "400": {description: Invalid field}
+        "409": {description: Slug taken}
+  /admin/sites/{id}:
+    get:
+      summary: Read a site
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Site}
+    patch:
+      summary: Update a site, including status active or suspended
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SiteInput"}
+      responses:
+        "200": {description: Updated}
+  /admin/sites/{id}/rotate-keys:
+    post:
+      summary: Replace the site key and the site secret
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Site with the new secret}
+  /admin/sites/{id}/jobs:
+    get:
+      summary: Latest jobs with their errors
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Jobs}
+  /admin/sites/{id}/revisions:
+    get:
+      summary: Latest revisions with their errors
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Revisions}
+  /admin/sites/{id}/posts/{post}:
+    patch:
+      summary: Include a post in the feed or leave it out
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: post, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [in_feed]
+              properties:
+                in_feed: {type: boolean}
+      responses:
+        "200": {description: Updated}
+  /admin/sites/{id}/prewarm:
+    post:
+      summary: Crawl the site's sitemap now and queue low-priority jobs
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Counts of queued and skipped URLs}
+components:
+  securitySchemes:
+    adminToken: {type: http, scheme: bearer, description: ADMIN_TOKEN}
+    siteSecret: {type: http, scheme: bearer, description: The site secret returned at creation or rotation}
+  schemas:
+    Result:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [ready, preparing, failed, quota_exceeded]}
+        mode: {type: string, enum: [progressive, background]}
+        audio_url: {type: string}
+        duration_ms: {type: integer}
+        title: {type: string}
+        stale: {type: boolean, description: Old audio is returned and a revalidate job is queued}
+        job_id: {type: string, format: uuid}
+        gap_ms: {type: integer, description: Silence between segments in the finished file}
+        segments:
+          type: array
+          items:
+            type: object
+            properties:
+              index: {type: integer}
+              url: {type: string}
+              duration_ms: {type: integer}
+        error: {type: string}
+    SiteInput:
+      type: object
+      properties:
+        slug: {type: string, description: Set at creation only}
+        name: {type: string}
+        domains: {type: array, items: {type: string}}
+        content_selector: {type: string}
+        exclude_selectors: {type: array, items: {type: string}}
+        engine: {type: string}
+        voice: {type: string}
+        speed: {type: number}
+        quota_chars_per_day: {type: integer, description: 0 means unlimited}
+        max_new_posts_per_day: {type: integer, description: 0 uses MAX_NEW_POSTS_PER_SITE_PER_DAY}
+        status: {type: string, enum: [active, suspended]}
+        sitemap_url: {type: string}
+        feed_title: {type: string}
+        feed_description: {type: string}
+        feed_author: {type: string}
+        feed_image_url: {type: string, description: "Square JPEG or PNG, 1400 to 3000 px"}
+        feed_category: {type: string}
+        feed_explicit: {type: boolean}
+        feed_owner_email: {type: string}

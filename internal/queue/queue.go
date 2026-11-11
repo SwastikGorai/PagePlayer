@@ -156,10 +156,10 @@ func (q *Queue) Get(ctx context.Context, id string) (Job, error) {
 	return q.one(ctx, `SELECT * FROM jobs WHERE id = $1`, id)
 }
 
-func (q *Queue) Active(ctx context.Context, siteID, postID string) (Job, error) {
+func (q *Queue) Latest(ctx context.Context, siteID, postID string) (Job, error) {
 	return q.one(ctx, `
-		SELECT * FROM jobs WHERE site_id = $1 AND post_id = $2 AND status IN ('queued', 'running')
-		ORDER BY priority, created_at LIMIT 1`, siteID, postID)
+		SELECT * FROM jobs WHERE site_id = $1 AND post_id = $2
+		ORDER BY (status IN ('queued', 'running')) DESC, created_at DESC LIMIT 1`, siteID, postID)
 }
 
 func (q *Queue) ListBySite(ctx context.Context, siteID string, limit int) ([]Job, error) {
