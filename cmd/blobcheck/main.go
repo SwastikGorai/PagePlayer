@@ -2,19 +2,17 @@ package main
 
 import (
 	"bytes"
-	"crypto/hmac"
+	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/SwastikGorai/PagePlayer/internal/config"
+	"github.com/SwastikGorai/PagePlayer/internal/store"
 )
 
 func main() {
@@ -30,110 +28,72 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("invalid configuration:\n%w", err)
 	}
-	s := &signer{
-		endpoint: strings.TrimRight(cfg.S3Endpoint, "/"),
-		region:   cfg.S3Region,
-		bucket:   cfg.S3Bucket,
-		keyID:    cfg.S3AccessKeyID,
-		secret:   cfg.S3SecretAccessKey.Reveal(),
+	s, err := store.NewS3(cfg)
+	if err != nil {
+		return err
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
 	nonce := make([]byte, 8)
 	_, _ = rand.Read(nonce)
 	key := "blobcheck/" + hex.EncodeToString(nonce) + ".txt"
 	body := []byte("pageplayer blobcheck " + time.Now().UTC().Format(time.RFC3339))
 
-	if code, msg, err := s.do(http.MethodPut, key, body, true); err != nil || code != 200 {
-		return fmt.Errorf("PUT %s with the app key: status %d %v %s", key, code, err, msg)
+	if err := s.Put(ctx, key, body, "text/plain"); err != nil {
+		return fmt.Errorf("PUT with the app key: %w", err)
 	}
 	fmt.Println("ok   PUT with the app key")
 
-	code, got, err := s.do(http.MethodGet, key, nil, true)
-	if err != nil || code != 200 || got != string(body) {
-		return fmt.Errorf("GET %s with the app key: status %d %v, body %q", key, code, err, got)
+	got, err := store.ReadAll(ctx, s, key)
+	if err != nil || !bytes.Equal(got, body) {
+		return fmt.Errorf("GET right after PUT: %v, body %q", err, got)
 	}
-	fmt.Println("ok   GET with the app key returns the same bytes")
+	fmt.Println("ok   GET right after PUT returns the same bytes")
 
-	code, _, err = s.do(http.MethodGet, key, nil, false)
-	if err != nil || code < 400 {
-		return fmt.Errorf("unsigned GET was not refused: status %d %v", code, err)
+	info, err := s.Head(ctx, key)
+	if err != nil || info.Size != int64(len(body)) {
+		return fmt.Errorf("HEAD: %v, size %d, want %d", err, info.Size, len(body))
 	}
-	fmt.Printf("ok   unsigned GET refused (%d)\n", code)
+	fmt.Println("ok   HEAD returns the size")
 
-	if code, msg, err := s.do(http.MethodDelete, key, nil, true); err != nil || code >= 300 {
-		return fmt.Errorf("DELETE %s: status %d %v %s", key, code, err, msg)
+	obj, err := s.Get(ctx, key, store.GetOptions{Range: "bytes=5-14"})
+	if err != nil {
+		return fmt.Errorf("ranged GET: %w", err)
+	}
+	part, _ := io.ReadAll(obj.Body)
+	obj.Body.Close()
+	if obj.Status != http.StatusPartialContent || !bytes.Equal(part, body[5:15]) {
+		return fmt.Errorf("ranged GET: status %d, body %q, want %q", obj.Status, part, body[5:15])
+	}
+	fmt.Println("ok   ranged GET returns exactly the requested bytes")
+
+	obj, err = s.Get(ctx, key, store.GetOptions{IfNoneMatch: info.ETag})
+	if err != nil {
+		return fmt.Errorf("conditional GET: %w", err)
+	}
+	obj.Body.Close()
+	if obj.Status != http.StatusNotModified {
+		return fmt.Errorf("conditional GET with the object's ETag: status %d, want 304", obj.Status)
+	}
+	fmt.Println("ok   GET with a matching If-None-Match returns 304")
+
+	resp, err := http.Get(s.URL(key))
+	if err != nil {
+		return fmt.Errorf("unsigned GET: %w", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode < 400 {
+		return fmt.Errorf("unsigned GET was not refused: status %d", resp.StatusCode)
+	}
+	fmt.Printf("ok   unsigned GET refused (%d)\n", resp.StatusCode)
+
+	if err := s.Delete(ctx, key); err != nil {
+		return fmt.Errorf("DELETE: %w", err)
+	}
+	if _, err := s.Head(ctx, key); err != store.ErrNotFound {
+		return fmt.Errorf("HEAD after DELETE: %v, want not found", err)
 	}
 	fmt.Println("ok   DELETE with the app key")
 	return nil
-}
-
-type signer struct {
-	endpoint, region, bucket, keyID, secret string
-}
-
-func (s *signer) do(method, key string, body []byte, sign bool) (int, string, error) {
-	u, err := url.Parse(s.endpoint + "/" + s.bucket + "/" + key)
-	if err != nil {
-		return 0, "", err
-	}
-	req, err := http.NewRequest(method, u.String(), bytes.NewReader(body))
-	if err != nil {
-		return 0, "", err
-	}
-	if sign {
-		s.sign(req, body, time.Now().UTC())
-	}
-	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
-	if err != nil {
-		return 0, "", err
-	}
-	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
-	return resp.StatusCode, string(b), nil
-}
-
-func (s *signer) sign(req *http.Request, body []byte, now time.Time) {
-	amzDate := now.Format("20060102T150405Z")
-	day := now.Format("20060102")
-	payloadHash := sha256Hex(body)
-
-	req.Header.Set("Host", req.URL.Host)
-	req.Header.Set("X-Amz-Date", amzDate)
-	req.Header.Set("X-Amz-Content-Sha256", payloadHash)
-
-	signedHeaders := "host;x-amz-content-sha256;x-amz-date"
-	canonicalHeaders := "host:" + req.URL.Host + "\n" +
-		"x-amz-content-sha256:" + payloadHash + "\n" +
-		"x-amz-date:" + amzDate + "\n"
-	canonicalRequest := strings.Join([]string{
-		req.Method,
-		req.URL.EscapedPath(),
-		req.URL.RawQuery,
-		canonicalHeaders,
-		signedHeaders,
-		payloadHash,
-	}, "\n")
-
-	scope := day + "/" + s.region + "/s3/aws4_request"
-	stringToSign := "AWS4-HMAC-SHA256\n" + amzDate + "\n" + scope + "\n" + sha256Hex([]byte(canonicalRequest))
-
-	k := hmacSHA256([]byte("AWS4"+s.secret), day)
-	k = hmacSHA256(k, s.region)
-	k = hmacSHA256(k, "s3")
-	k = hmacSHA256(k, "aws4_request")
-	signature := hex.EncodeToString(hmacSHA256(k, stringToSign))
-
-	req.Header.Set("Authorization", fmt.Sprintf(
-		"AWS4-HMAC-SHA256 Credential=%s/%s, SignedHeaders=%s, Signature=%s",
-		s.keyID, scope, signedHeaders, signature))
-}
-
-func sha256Hex(b []byte) string {
-	h := sha256.Sum256(b)
-	return hex.EncodeToString(h[:])
-}
-
-func hmacSHA256(key []byte, data string) []byte {
-	m := hmac.New(sha256.New, key)
-	m.Write([]byte(data))
-	return m.Sum(nil)
 }
