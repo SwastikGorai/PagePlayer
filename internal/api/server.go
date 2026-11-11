@@ -44,6 +44,7 @@ var (
 )
 
 type Config struct {
+	PublicBaseURL string
 	AudioBaseURL  string
 	PlaybackMode  config.PlaybackMode
 	RevalidateTTL time.Duration
@@ -53,13 +54,14 @@ type Config struct {
 }
 
 type Server struct {
-	DB     *store.DB
-	Queue  *queue.Queue
-	Blobs  store.BlobStore
-	Submit *worker.Submitter
-	Pool   *worker.Pool
-	Cfg    Config
-	Log    *slog.Logger
+	DB      *store.DB
+	Queue   *queue.Queue
+	Blobs   store.BlobStore
+	Submit  *worker.Submitter
+	Pool    *worker.Pool
+	Fetcher *extract.Fetcher
+	Cfg     Config
+	Log     *slog.Logger
 
 	mu     sync.Mutex
 	window int64
@@ -86,6 +88,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /admin/sites/{id}/rotate-keys", s.admin(s.rotateKeys))
 	mux.HandleFunc("GET /admin/sites/{id}/jobs", s.admin(s.listJobs))
 	mux.HandleFunc("GET /admin/sites/{id}/revisions", s.admin(s.listRevisions))
+	mux.HandleFunc("PATCH /admin/sites/{id}/posts/{post}", s.admin(s.patchPost))
+	mux.HandleFunc("POST /admin/sites/{id}/prewarm", s.admin(s.prewarm))
+	mux.HandleFunc("GET /feed/{file}", s.feed)
 	return s.wrap(mux)
 }
 

@@ -121,7 +121,28 @@ func (w *Worker) Run(ctx context.Context, wake <-chan struct{}) {
 			} else {
 				w.Log.Info("sweep", "jobs", res.Jobs, "revisions", res.Revisions, "segments", res.Segments)
 			}
+			w.prewarmAll(ctx)
 		}
+	}
+}
+
+func (w *Worker) prewarmAll(ctx context.Context) {
+	sites, err := w.DB.ListSites(ctx)
+	if err != nil {
+		w.Log.Error("prewarm", "error", err)
+		return
+	}
+	for _, site := range sites {
+		if site.SitemapURL == "" || site.Status != store.SiteActive {
+			continue
+		}
+		res, err := Prewarm(ctx, w.Submit, w.Fetcher, site)
+		attrs := []any{"site", site.Slug, "queued", res.Queued, "skipped", res.Skipped, "rejected", res.Rejected,
+			"cap_reached", res.CapReached, "estimated_minutes", int(res.Estimate(w.Pool.Capacity(site.Engine)).Minutes())}
+		if err != nil {
+			attrs = append(attrs, "error", err.Error())
+		}
+		w.Log.Info("prewarm", attrs...)
 	}
 }
 

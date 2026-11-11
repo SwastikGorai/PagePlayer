@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/SwastikGorai/PagePlayer/internal/api"
+	"github.com/SwastikGorai/PagePlayer/internal/extract"
 	"github.com/SwastikGorai/PagePlayer/internal/queue"
 )
 
@@ -47,8 +48,10 @@ func serve(out io.Writer) error {
 
 	handler := (&api.Server{
 		DB: a.db, Queue: a.queue, Blobs: a.blobs, Submit: a.submit, Pool: pool, Log: log,
+		Fetcher: &extract.Fetcher{AllowPrivate: a.cfg.AllowPrivateFetch},
 		Cfg: api.Config{
-			AudioBaseURL: a.cfg.AudioBaseURL, PlaybackMode: a.cfg.PlaybackMode, RevalidateTTL: a.cfg.RevalidateTTL,
+			PublicBaseURL: a.cfg.PublicBaseURL,
+			AudioBaseURL:  a.cfg.AudioBaseURL, PlaybackMode: a.cfg.PlaybackMode, RevalidateTTL: a.cfg.RevalidateTTL,
 			AdminToken: a.cfg.AdminToken.Reveal(), TrustProxy: a.cfg.TrustProxyHeaders, Version: version,
 		},
 	}).Handler()

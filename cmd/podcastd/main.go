@@ -42,6 +42,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return statusCmd(args[1:], stdout, stderr)
 	case "sweep":
 		return sweepCmd(stdout, stderr)
+	case "prewarm":
+		return prewarmCmd(args[1:], stdout, stderr)
 	case "doctor":
 		return doctorCmd(stdout, stderr)
 	default:
@@ -62,6 +64,7 @@ commands:
   enqueue      queue a job for a URL of a registered site
   status       show a job, its post and its revision
   sweep        delete expired jobs, revisions and segments once
+  prewarm      crawl a site's sitemap and queue low-priority jobs
   doctor       check the database, blob store, ffmpeg and TTS endpoints
 `)
 }

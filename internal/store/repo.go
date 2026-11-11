@@ -22,6 +22,25 @@ type Site struct {
 	MaxNewPostsPerDay int       `db:"max_new_posts_per_day" json:"max_new_posts_per_day"`
 	Status            string    `db:"status" json:"status"`
 	CreatedAt         time.Time `db:"created_at" json:"created_at"`
+	SitemapURL        string    `db:"sitemap_url" json:"sitemap_url"`
+	FeedTitle         string    `db:"feed_title" json:"feed_title"`
+	FeedDescription   string    `db:"feed_description" json:"feed_description"`
+	FeedAuthor        string    `db:"feed_author" json:"feed_author"`
+	FeedImageURL      string    `db:"feed_image_url" json:"feed_image_url"`
+	FeedCategory      string    `db:"feed_category" json:"feed_category"`
+	FeedExplicit      bool      `db:"feed_explicit" json:"feed_explicit"`
+	FeedOwnerEmail    string    `db:"feed_owner_email" json:"feed_owner_email"`
+}
+
+type FeedItem struct {
+	PostID      string     `db:"post_id"`
+	URL         string     `db:"url"`
+	Title       string     `db:"title"`
+	PublishedAt *time.Time `db:"published_at"`
+	ReadyAt     time.Time  `db:"ready_at"`
+	AudioKey    string     `db:"audio_key"`
+	AudioBytes  int64      `db:"audio_bytes"`
+	DurationMS  int        `db:"duration_ms"`
 }
 
 type Post struct {
@@ -91,20 +110,24 @@ const (
 func (db *DB) CreateSite(ctx context.Context, s Site) (Site, error) {
 	return one[Site](ctx, db, `
 		INSERT INTO sites (slug, name, site_key, secret_hash, domains, content_selector, exclude_selectors,
-			engine, voice, speed, quota_chars_per_day, max_new_posts_per_day)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
+			engine, voice, speed, quota_chars_per_day, max_new_posts_per_day, sitemap_url, feed_title,
+			feed_description, feed_author, feed_image_url, feed_category, feed_explicit, feed_owner_email)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) RETURNING *`,
 		s.Slug, s.Name, s.SiteKey, s.SecretHash, s.Domains, s.ContentSelector, orEmpty(s.ExcludeSelectors),
-		s.Engine, s.Voice, s.Speed, s.QuotaCharsPerDay, s.MaxNewPostsPerDay)
+		s.Engine, s.Voice, s.Speed, s.QuotaCharsPerDay, s.MaxNewPostsPerDay, s.SitemapURL, s.FeedTitle,
+		s.FeedDescription, s.FeedAuthor, s.FeedImageURL, s.FeedCategory, s.FeedExplicit, s.FeedOwnerEmail)
 }
 
 func (db *DB) UpdateSite(ctx context.Context, s Site) (Site, error) {
 	return one[Site](ctx, db, `
 		UPDATE sites SET name = $2, domains = $3, content_selector = $4, exclude_selectors = $5, engine = $6,
 			voice = $7, speed = $8, quota_chars_per_day = $9, max_new_posts_per_day = $10, status = $11,
-			site_key = $12, secret_hash = $13
+			site_key = $12, secret_hash = $13, sitemap_url = $14, feed_title = $15, feed_description = $16,
+			feed_author = $17, feed_image_url = $18, feed_category = $19, feed_explicit = $20, feed_owner_email = $21
 		WHERE id = $1 RETURNING *`,
 		s.ID, s.Name, s.Domains, s.ContentSelector, orEmpty(s.ExcludeSelectors), s.Engine,
-		s.Voice, s.Speed, s.QuotaCharsPerDay, s.MaxNewPostsPerDay, s.Status, s.SiteKey, s.SecretHash)
+		s.Voice, s.Speed, s.QuotaCharsPerDay, s.MaxNewPostsPerDay, s.Status, s.SiteKey, s.SecretHash,
+		s.SitemapURL, s.FeedTitle, s.FeedDescription, s.FeedAuthor, s.FeedImageURL, s.FeedCategory, s.FeedExplicit, s.FeedOwnerEmail)
 }
 
 func orEmpty(s []string) []string {
@@ -170,6 +193,14 @@ func (db *DB) MarkPostDirty(ctx context.Context, siteID, id string) error {
 
 func (db *DB) SetPostInFeed(ctx context.Context, siteID, id string, inFeed bool) error {
 	return db.exec(ctx, `UPDATE posts SET in_feed = $3 WHERE site_id = $1 AND id = $2`, siteID, id, inFeed)
+}
+
+func (db *DB) FeedItems(ctx context.Context, siteID string, limit int) ([]FeedItem, error) {
+	return many[FeedItem](ctx, db, `
+		SELECT p.id AS post_id, p.url, p.title, p.published_at, r.ready_at, r.audio_key, r.audio_bytes, r.duration_ms
+		FROM posts p JOIN revisions r ON r.id = p.current_revision_id
+		WHERE p.site_id = $1 AND p.in_feed AND r.status = 'ready'
+		ORDER BY COALESCE(p.published_at, r.ready_at) DESC LIMIT $2`, siteID, limit)
 }
 
 func (db *DB) FindOrCreateRevision(ctx context.Context, siteID, postID, contentHash, voiceProfile string) (Revision, error) {

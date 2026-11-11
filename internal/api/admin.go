@@ -28,6 +28,14 @@ type siteInput struct {
 	QuotaCharsPerDay  *int64    `json:"quota_chars_per_day"`
 	MaxNewPostsPerDay *int      `json:"max_new_posts_per_day"`
 	Status            *string   `json:"status"`
+	SitemapURL        *string   `json:"sitemap_url"`
+	FeedTitle         *string   `json:"feed_title"`
+	FeedDescription   *string   `json:"feed_description"`
+	FeedAuthor        *string   `json:"feed_author"`
+	FeedImageURL      *string   `json:"feed_image_url"`
+	FeedCategory      *string   `json:"feed_category"`
+	FeedExplicit      *bool     `json:"feed_explicit"`
+	FeedOwnerEmail    *string   `json:"feed_owner_email"`
 }
 
 func set[T any](dst *T, src *T) {
@@ -47,9 +55,24 @@ func (in siteInput) apply(site *store.Site) {
 	set(&site.QuotaCharsPerDay, in.QuotaCharsPerDay)
 	set(&site.MaxNewPostsPerDay, in.MaxNewPostsPerDay)
 	set(&site.Status, in.Status)
+	set(&site.SitemapURL, in.SitemapURL)
+	set(&site.FeedTitle, in.FeedTitle)
+	set(&site.FeedDescription, in.FeedDescription)
+	set(&site.FeedAuthor, in.FeedAuthor)
+	set(&site.FeedImageURL, in.FeedImageURL)
+	set(&site.FeedCategory, in.FeedCategory)
+	set(&site.FeedExplicit, in.FeedExplicit)
+	set(&site.FeedOwnerEmail, in.FeedOwnerEmail)
 }
 
-func (s *Server) validate(site *store.Site) error {
+func (s *Server) validate(r *http.Request, site *store.Site, before store.Site) error {
+	if err := s.validateSite(site); err != nil {
+		return err
+	}
+	return s.validateFeed(r, *site, before)
+}
+
+func (s *Server) validateSite(site *store.Site) error {
 	for i, d := range site.Domains {
 		site.Domains[i] = strings.ToLower(strings.TrimSpace(d))
 	}
@@ -120,7 +143,7 @@ func (s *Server) createSite(w http.ResponseWriter, r *http.Request) {
 	set(&site.Slug, in.Slug)
 	in.apply(&site)
 	site.Status = store.SiteActive
-	if err := s.validate(&site); err != nil {
+	if err := s.validate(r, &site, store.Site{}); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -169,8 +192,9 @@ func (s *Server) patchSite(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "slug cannot change: feed URLs depend on it")
 		return
 	}
+	before := site
 	in.apply(&site)
-	if err := s.validate(&site); err != nil {
+	if err := s.validate(r, &site, before); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}

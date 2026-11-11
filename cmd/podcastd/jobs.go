@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/SwastikGorai/PagePlayer/internal/api"
+	"github.com/SwastikGorai/PagePlayer/internal/extract"
 	"github.com/SwastikGorai/PagePlayer/internal/queue"
 	"github.com/SwastikGorai/PagePlayer/internal/worker"
 )
@@ -92,6 +93,35 @@ func statusCmd(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "audio:    %s/%s (%d bytes, %.1fs)\n", a.cfg.AudioBaseURL, rev.AudioKey, rev.AudioBytes, float64(rev.DurationMS)/1000)
 		}
 		return nil
+	})
+}
+
+func prewarmCmd(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("prewarm", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	slug := fs.String("site", "", "site slug (required)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() != 0 || *slug == "" {
+		fmt.Fprintln(stderr, "usage: podcastd prewarm --site SLUG")
+		return 2
+	}
+	return withApp(stderr, "prewarm", func(ctx context.Context, a *app) error {
+		site, err := a.db.SiteBySlug(ctx, *slug)
+		if err != nil {
+			return fmt.Errorf("site %q: %w", *slug, err)
+		}
+		res, err := worker.Prewarm(ctx, a.submit, &extract.Fetcher{AllowPrivate: a.cfg.AllowPrivateFetch}, site)
+		slots := 0
+		for _, e := range a.cfg.TTSEndpoints {
+			if e.Engine == site.Engine {
+				slots += e.Concurrency
+			}
+		}
+		fmt.Fprintf(stdout, "queued %d, skipped %d, rejected %d, cap reached: %v\nexpect about %v of synthesis on %d slot(s), assuming RTF 0.5 and 10-minute articles\n",
+			res.Queued, res.Skipped, res.Rejected, res.CapReached, res.Estimate(slots), max(slots, 1))
+		return err
 	})
 }
 
