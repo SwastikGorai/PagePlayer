@@ -1,6 +1,7 @@
 package audio
 
 import (
+	"bytes"
 	"context"
 	"os/exec"
 	"strings"
@@ -164,7 +165,17 @@ func TestSynthRerunMakesNoTTSCalls(t *testing.T) {
 	for _, c := range chunks {
 		want += utf8.RuneCountInString(c)*60 + GapMS
 	}
-	if got := DurationMS(size); got < want-GapMS || got > want+len(chunks)*200 {
+	want -= GapMS
+	if got := DurationMS(size); got < want || got > want+len(chunks)*100 {
 		t.Fatalf("duration from size = %d ms, want about %d ms", got, want)
+	}
+	if DurationMS(int64(len(silence))) != GapMS {
+		t.Fatalf("the gap is %d ms, want %d", DurationMS(int64(len(silence))), GapMS)
+	}
+	out, _ := store.ReadAll(ctx, s.Blobs, RevisionKey("cli", "out"))
+	probe := exec.Command("ffmpeg", "-v", "warning", "-xerror", "-i", "pipe:0", "-f", "null", "-")
+	probe.Stdin = bytes.NewReader(out)
+	if msg, err := probe.CombinedOutput(); err != nil || len(msg) > 0 {
+		t.Fatalf("the stitched file does not decode cleanly: %v %s", err, msg)
 	}
 }

@@ -82,10 +82,7 @@ func (s *Synth) Stitch(ctx context.Context, segments []Segment, key string) (int
 		}
 		parts[i] = b
 	}
-	out, err := Stitch(ctx, parts)
-	if err != nil {
-		return 0, err
-	}
+	out := Stitch(parts)
 	return int64(len(out)), s.Blobs.Put(ctx, key, out, ContentType)
 }
 
