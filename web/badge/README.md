@@ -59,3 +59,11 @@ backs off to five seconds.
 node --test web/badge/badge.test.mjs
 go test ./web/badge
 ```
+
+## Verifying a domain
+
+On an instance where site owners sign up themselves, a domain must be verified before the
+badge works on it. Put the badge tag in the HTML of one page on the domain, then press
+"Check my page" in the dashboard and give that page's address. The server fetches the page
+without running scripts, so a badge that a tag manager injects is not seen: for the check,
+place the tag directly in the HTML of one page.

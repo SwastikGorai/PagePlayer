@@ -60,6 +60,10 @@ The full description is served at `/openapi.yaml`
 | `GET /feed/{slug}.xml` | Podcast RSS feed |
 | `GET /badge.js` | The badge |
 | `/admin/sites...` | Sites, keys, quotas, feed settings, jobs and revisions (`ADMIN_TOKEN`) |
+| `/admin/plans...`, `/admin/accounts...` | Plans; approve, suspend and re-plan accounts (`ADMIN_TOKEN`) |
+| `GET /v1/plans` | The public plans and the signup mode |
+| `/v1/auth/...`, `/v1/me...` | Customer signup, login and their own sites (session cookie) |
+| `GET /app/` | The customer page: sign up, log in, add a site |
 | `GET /healthz` | Liveness, with dependency states in the body |
 
 ## Commands
@@ -85,6 +89,43 @@ Garage set `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and an empt
 `S3_CREDENTIALS_FILE`. Set `TRUST_PROXY_HEADERS=true` only behind a reverse proxy you
 control, so per-IP rate limits see the visitor's address.
 
+## Letting other people sign up
+
+Signups are off unless `SIGNUP_MODE` is set. With `approval`, a new account can log in but
+cannot add a site until it is activated. With `open`, it can add a site at once. Customers
+use `/app/`; they see only their own sites, and cannot set quotas. Sites made through
+`/admin/sites` belong to no account and behave as before.
+
+Every account has a plan. A plan caps the number of sites, the characters synthesized per
+calendar month across the account's sites, the new posts per day per site, and the TTS
+engines. `0` means no cap and an empty engine list means every engine. A new account gets
+the default plan; the first start creates one called `free` (1 site, 200,000 characters a
+month, 20 new posts a day, Kokoro only). Change it, add plans, approve or suspend accounts:
+
+```sh
+curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8080/admin/plans
+curl -X PATCH http://localhost:8080/admin/plans/$PLAN_ID \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"chars_per_month":1000000,"max_sites":3}'
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:8080/admin/accounts?status=pending"
+curl -X PATCH http://localhost:8080/admin/accounts/$ACCOUNT_ID \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"status":"active"}'
+```
+
+A customer's domain starts unverified, and the server fetches nothing from it. To verify,
+the customer puts the badge on a page of that domain and presses "Check my page" in `/app/`
+(`POST /v1/me/sites/{id}/verify-domain`): the server fetches that page and looks for the
+badge tag with the site's key. One domain can be verified for one site only. Sites made
+through `/admin/sites` skip this.
+
+Deleting a site (`DELETE /v1/me/sites/{id}` or `DELETE /admin/sites/{id}`) removes its
+audio files, posts, jobs and feed. Deleting an account deletes its sites the same way. The
+characters an account used this month are kept when a site is deleted.
+
+`approval` works without email. Do not use `open` on a public host yet: there is no email
+verification or password reset, and approving accounts still needs the curl calls above.
+
 ## Development
 
 ```
@@ -101,6 +142,7 @@ internal/tts      sidecar client
 migrations        goose SQL migrations, applied at startup
 sidecar           Python TTS server
 web/badge         the badge
+web/app           the customer page, served at /app/
 web/site          the project website (static, no build step)
 ```
 
@@ -109,7 +151,7 @@ Tests need ffmpeg and a Postgres to run completely; without them those tests ski
 ```sh
 docker run -d --name pp-test-pg -e POSTGRES_PASSWORD=test -p 54329:5432 postgres:17.6-bookworm
 TEST_DATABASE_URL="postgres://postgres:test@127.0.0.1:54329/postgres?sslmode=disable" go test ./...
-node --test web/badge/badge.test.mjs
+node --test web/badge/badge.test.mjs web/app/app.test.mjs
 ```
 
 Migrations are plain [goose](https://github.com/pressly/goose) files. Add
