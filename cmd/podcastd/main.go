@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -46,6 +47,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return prewarmCmd(args[1:], stdout, stderr)
 	case "doctor":
 		return doctorCmd(stdout, stderr)
+	case "migrate":
+		return withApp(stderr, "migrate", func(context.Context, *app) error { return nil })
 	default:
 		usage(stderr)
 		return 2
@@ -66,5 +69,6 @@ commands:
   sweep        delete expired jobs, revisions and segments once
   prewarm      crawl a site's sitemap and queue low-priority jobs
   doctor       check the database, blob store, ffmpeg and TTS endpoints
+  migrate      apply pending database migrations and exit
 `)
 }

@@ -161,6 +161,13 @@ services:
       retries: 3
       start_period: 600s
 
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate --url http://app:8080 --metrics 0.0.0.0:20241
+    ports:
+      - "127.0.0.1:20241:20241"
+
   blobcheck:
     image: pageplayer-app:dev
     profiles: ["tools"]

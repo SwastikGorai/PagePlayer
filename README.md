@@ -81,6 +81,7 @@ The full description is served at `/openapi.yaml`
 | `enqueue --site SLUG URL`, `status JOB_ID` | Queue and inspect jobs |
 | `prewarm --site SLUG` | Crawl the site's sitemap and queue low-priority jobs |
 | `sweep` | Delete expired jobs, revisions and segments |
+| `migrate` | Apply pending database migrations and exit (`serve` also does this at startup) |
 
 ## Configuration
 
@@ -169,6 +170,9 @@ docker run -d --name pp-test-pg -e POSTGRES_PASSWORD=test -p 54329:5432 postgres
 TEST_DATABASE_URL="postgres://postgres:test@127.0.0.1:54329/postgres?sslmode=disable" go test ./...
 node --test web/badge/badge.test.mjs web/shared/ui.test.mjs
 ```
+
+The `Makefile` wraps these: `make setup`, `make up`, `make test`, `make tunnel`; `make help`
+lists them all.
 
 Migrations are plain [goose](https://github.com/pressly/goose) files. Add
 `migrations/<timestamp>_<name>.sql` with `-- +goose Up` and `-- +goose Down` sections.
