@@ -132,6 +132,10 @@ func TestOperatorOverviewAndFilters(t *testing.T) {
 func TestPagesAreServedWithoutATokenButDataIsNot(t *testing.T) {
 	base := newPlainServer(t)
 	pages := map[string]string{
+		"/":                   `href="app/"`,
+		"/assets/landing.js":  "assets/audio/hero.mp3",
+		"/demo/":              `src="../assets/demo.js"`,
+		"/badge/":             "badge-spec.js",
 		"/app/":               `src="app.js"`,
 		"/app/app.js":         "/v1/me",
 		"/console/":           `src="console.js"`,

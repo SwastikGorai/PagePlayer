@@ -20,6 +20,9 @@ Opening `index.html` from disk does not work, because browsers block module scri
 Upload this folder as it is to any static host (GitHub Pages, Cloudflare Pages, an S3
 bucket, nginx). All links are relative, so it also works under a sub-path.
 
+`podcastd` also serves this folder at `/`, next to the customer page at `/app/`. The
+"Sign in" link in the nav points there, so on a static host it leads nowhere.
+
 ## Layout
 
 ```
@@ -31,8 +34,9 @@ assets/ppbadge.js           the badge as drawn in the design (a demo, not the sh
 assets/playground.js        the chunk-cache playground
 assets/landing.js           landing page sections and their copy
 assets/badge-spec.js        the badge spec page
+assets/demo.js              starts the playground page
 assets/icons.js             inlined Lucide icons (ISC licence)
-audio/                      Kokoro recordings used by the landing page
+assets/audio/               Kokoro recordings used by the landing page
 ```
 
 Lists of repeated items (pipeline stops, principles, questions) are data arrays at the
@@ -40,12 +44,12 @@ top of their section in `assets/landing.js`.
 
 ## Audio
 
-`audio/hero.mp3` is the three hero paragraphs read by Kokoro `af_heart`, one request per
-paragraph, joined. `audio/hero-timings.json` holds each paragraph's start and end in
+`assets/audio/hero.mp3` is the three hero paragraphs read by Kokoro `af_heart`, one request per
+paragraph, joined. `assets/audio/hero-timings.json` holds each paragraph's start and end in
 seconds and drives the read-along highlight. If the hero text changes, record it again
 and update the timings, or delete `hero.mp3` and the page falls back to silent timing.
 
-`audio/chatterbox-sample.mp3` is not recorded yet; its button says so when pressed.
+`assets/audio/chatterbox-sample.mp3` is not recorded yet; its button says so when pressed.
 
 ## Tests
 

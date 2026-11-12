@@ -5,7 +5,7 @@ import (
 	"io/fs"
 )
 
-//go:embed app console shared site/assets/tokens.css
+//go:embed app console shared site
 var files embed.FS
 
 func Dir(name string) fs.FS {

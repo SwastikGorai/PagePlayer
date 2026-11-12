@@ -96,7 +96,7 @@ control, so per-IP rate limits see the visitor's address.
 Signups are off unless `SIGNUP_MODE` is set. With `approval`, a new account can log in but
 cannot add a site until it is activated. With `open`, it can add a site as soon as its
 email address is confirmed; `open` needs `SMTP_URL`, and the server refuses to start
-without it. Customers use `/app/`; they see only their own sites, and cannot set quotas. Sites made through
+without it. The landing page at `/` has a "Sign in" link to `/app/`. Customers use `/app/`; they see only their own sites, and cannot set quotas. Sites made through
 `/admin/sites` belong to no account and behave as before.
 
 Every account has a plan. A plan caps the number of sites, the characters synthesized per
@@ -160,7 +160,7 @@ web/badge         the badge
 web/app           the customer dashboard, served at /app/
 web/console       the operator console, served at /console/
 web/shared        styles and helpers both pages use, served at /ui/
-web/site          the project website (static, no build step)
+web/site          the landing page, playground and badge spec, served at /
 ```
 
 Tests need ffmpeg and a Postgres to run completely; without them those tests skip.

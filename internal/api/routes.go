@@ -39,6 +39,11 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		static.StaticFS("/console", http.FS(web.Dir("console")))
 		static.StaticFS("/ui", http.FS(web.Dir("shared")))
 		static.StaticFileFS("/tokens.css", "tokens.css", http.FS(web.Dir("site/assets")))
+		site := static.Group("/", SiteHeaders)
+		site.GET("/", func(c *gin.Context) { c.FileFromFS("/", http.FS(web.Dir("site"))) })
+		for _, dir := range []string{"assets", "demo", "badge"} {
+			site.StaticFS("/"+dir, http.FS(web.Dir("site/"+dir)))
+		}
 	}
 
 	v1 := g.Group("/v1")

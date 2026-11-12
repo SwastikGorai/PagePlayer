@@ -26,6 +26,8 @@ code { font-family: var(--mono); font-size: .92em; }
 .nav-links a, .nav-menu a { text-decoration: none; }
 .nav-links .gh { display: flex; align-items: center; gap: 6px; }
 .nav-links .gh svg { width: 16px; height: 16px; }
+.nav-links .signin { padding: 6px 16px; border: 1.5px solid var(--accent); border-radius: 999px; background: var(--accent-wash); color: var(--accent-ink); font-weight: 600; transition: background .2s, color .2s; }
+.nav-links .signin:hover { background: var(--accent); color: var(--on-accent); }
 .theme { display: flex; border: 1px solid var(--ink); padding: 0; background: transparent; cursor: pointer; font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; line-height: 1; }
 .theme span { padding: 8px 8px 7px; color: var(--ink-2); }
 .theme i { font-style: normal; }
@@ -215,7 +217,8 @@ code { font-family: var(--mono); font-size: .92em; }
 .stops .active .num { color: var(--accent-ink); }
 .stops .fork-head { margin: 0 0 8px; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--teal); }
 .stops .head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-.stops .ibox { gap: 3px; padding: 6px; background: transparent; border-color: var(--ink); }
+.stops .ibox { gap: 3px; padding: 6px; }
+.stops li:not(.visited, .active) .ibox { background: transparent; }
 .stops .ibox svg, .stops .ibox.two svg { width: 20px; height: 20px; }
 .stops h3 { margin: 0; font-family: var(--serif); font-size: clamp(24px, 2.8vw, 30px); font-weight: 600; letter-spacing: -.015em; line-height: 1.1; }
 .stops .sub { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }

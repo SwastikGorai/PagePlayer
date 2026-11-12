@@ -288,6 +288,10 @@ func (h *Handlers) AllEngines(c *gin.Context) {
 	h.reply(c, http.StatusOK, h.svc.AllEngines(), nil)
 }
 
+func SiteHeaders(c *gin.Context) {
+	c.Header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+}
+
 func StaticHeaders(c *gin.Context) {
 	c.Header("Content-Security-Policy", "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 	c.Header("X-Content-Type-Options", "nosniff")
