@@ -1,25 +1,21 @@
 export TEST_DATABASE_URL ?= postgres://postgres:test@127.0.0.1:54329/postgres?sslmode=disable
 
 COMPOSE := docker compose
-METRICS := http://127.0.0.1:20241
-tunnel-url = https://$(patsubst {"hostname":"%"},%,$(shell curl -s $(METRICS)/quicktunnel))
+quick-url = https://$(patsubst {"hostname":"%"},%,$(shell curl -s http://127.0.0.1:$(1)/quicktunnel))
+tunnel-url = $(call quick-url,20241)
+console-url = $(call quick-url,20242)
 
-ifdef TUNNEL
-up frontend: tunnel
-up frontend: private export PUBLIC_BASE_URL = $(tunnel-url)
-up frontend: private export TRUST_PROXY_HEADERS = true
-endif
-
-.PHONY: help setup backend migrate frontend up down logs doctor url tunnel test test-db test-go test-web test-sidecar
+.PHONY: help setup backend migrate frontend frontend-tunnel up up-tunnel down logs doctor url tunnel test test-db test-go test-web test-sidecar
 
 help:
 	@echo make setup            first run: create .env, build the images, start the test database
 	@echo make up               start everything
-	@echo make up TUNNEL=1      the same, reachable from other devices through a Cloudflare quick tunnel
+	@echo make up-tunnel        the same, with two Cloudflare quick tunnels: the public site and the console
 	@echo make backend          start Postgres, storage and the TTS engine, then apply migrations
 	@echo make migrate          apply pending database migrations
 	@echo make frontend         rebuild and restart the app: API, /app/, the badge, and the console on port 8081
-	@echo make url              print the tunnel's public URL
+	@echo make frontend-tunnel  the same, keeping the app on the tunnel URLs
+	@echo make url              print the URLs of both tunnels: the public site and the console
 	@echo make down             stop everything, the tunnel included
 	@echo make logs             follow the app log
 	@echo make doctor           check the running configuration
@@ -42,18 +38,28 @@ migrate:
 
 frontend: .env
 	$(COMPOSE) up -d --build app
-	$(if $(TUNNEL),@echo Public URL: $(tunnel-url))
 
 up: .env
 	$(COMPOSE) up -d --build
-	$(if $(TUNNEL),@echo Public URL: $(tunnel-url))
+
+up-tunnel frontend-tunnel: private export PUBLIC_BASE_URL = $(tunnel-url)
+up-tunnel frontend-tunnel: private export TRUST_PROXY_HEADERS = true
+
+up-tunnel: .env tunnel
+	$(COMPOSE) up -d --build
+	@$(MAKE) -s url
+
+frontend-tunnel: .env tunnel
+	$(COMPOSE) up -d --build app
+	@$(MAKE) -s url
 
 tunnel:
-	$(COMPOSE) --profile tunnel up -d tunnel
-	curl -sf --retry 30 --retry-delay 1 --retry-all-errors $(METRICS)/ready
+	$(COMPOSE) --profile tunnel up -d tunnel tunnel-console
+	curl -sf --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:20241/ready http://127.0.0.1:20242/ready
 
 url:
-	@echo $(tunnel-url)
+	@echo Public URL:  $(tunnel-url)
+	@echo Console URL: $(console-url)/console/
 
 down:
 	$(COMPOSE) --profile tunnel down

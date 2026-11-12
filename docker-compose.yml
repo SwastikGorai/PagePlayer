@@ -169,6 +169,13 @@ services:
     ports:
       - "127.0.0.1:20241:20241"
 
+  tunnel-console:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate --url http://app:8081 --metrics 0.0.0.0:20242
+    ports:
+      - "127.0.0.1:20242:20242"
+
   blobcheck:
     image: pageplayer-app:dev
     profiles: ["tools"]

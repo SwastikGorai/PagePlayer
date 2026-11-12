@@ -111,7 +111,9 @@ The console and everything under `/admin/` are served on port 8081 only; port 80
 one you put on the internet, answers 404 for them. Compose publishes 8081 on `127.0.0.1`,
 so it is reachable from the server itself. To use it from elsewhere, forward the port over
 SSH (`ssh -L 8081:127.0.0.1:8081 server`) or put it behind a VPN or a separate admin
-domain. The same over the API:
+domain. For testing from other devices, `make up-tunnel` opens a second quick tunnel to
+8081 and prints its URL; anyone with that URL reaches the console's login, so the
+`ADMIN_TOKEN` is then the only thing guarding it. The same over the API:
 
 ```sh
 curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8081/admin/plans
@@ -177,7 +179,7 @@ TEST_DATABASE_URL="postgres://postgres:test@127.0.0.1:54329/postgres?sslmode=dis
 node --test web/badge/badge.test.mjs web/shared/ui.test.mjs
 ```
 
-The `Makefile` wraps these: `make setup`, `make up`, `make test`, `make tunnel`; `make help`
+The `Makefile` wraps these: `make setup`, `make up`, `make up-tunnel`, `make test`; `make help`
 lists them all.
 
 Migrations are plain [goose](https://github.com/pressly/goose) files. Add
