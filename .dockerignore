@@ -13,3 +13,4 @@ deploy
 *.out
 /podcastd
 web/site
+!web/site/assets/tokens.css
