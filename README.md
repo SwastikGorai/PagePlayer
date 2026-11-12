@@ -20,7 +20,7 @@ The first start downloads the Kokoro weights into a volume; later starts are off
 Create a site (the response shows the site secret once):
 
 ```sh
-curl -X POST http://localhost:8080/admin/sites \
+curl -X POST http://localhost:8081/admin/sites \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
   -d '{"slug":"blog","name":"My Blog","domains":["blog.example.com"]}'
 ```
@@ -59,12 +59,12 @@ The full description is served at `/openapi.yaml`
 | `GET /audio/*` | Audio with Range support and immutable cache headers |
 | `GET /feed/{slug}.xml` | Podcast RSS feed |
 | `GET /badge.js` | The badge |
-| `/admin/sites...` | Sites, keys, quotas, feed settings, jobs and revisions (`ADMIN_TOKEN`) |
-| `/admin/plans...`, `/admin/accounts...` | Plans; approve, suspend and re-plan accounts (`ADMIN_TOKEN`) |
+| `/admin/sites...` | Sites, keys, quotas, feed settings, jobs and revisions (`ADMIN_TOKEN`, port 8081) |
+| `/admin/plans...`, `/admin/accounts...` | Plans; approve, suspend and re-plan accounts (`ADMIN_TOKEN`, port 8081) |
 | `GET /v1/plans` | The public plans and the signup mode |
 | `/v1/auth/...`, `/v1/me...` | Customer signup, login, email confirmation, password reset and their own sites (session cookie) |
 | `GET /app/` | The customer dashboard: sign up, log in, sites, usage, account |
-| `GET /console/` | The operator console: accounts, plans, sites, queue and health (asks for `ADMIN_TOKEN`) |
+| `GET /console/` | The operator console: accounts, plans, sites, queue and health (asks for `ADMIN_TOKEN`, port 8081) |
 | `GET /healthz` | Liveness, with dependency states in the body |
 
 ## Commands
@@ -104,16 +104,22 @@ calendar month across the account's sites, the new posts per day per site, and t
 engines. `0` means no cap and an empty engine list means every engine. A new account gets
 the default plan; the first start creates one called `free` (1 site, 200,000 characters a
 month, 20 new posts a day, Kokoro only). Change it, add plans, approve or suspend accounts
-in the console at `/console/`. It asks for `ADMIN_TOKEN` and keeps it for the browser tab
-only. The same over the API:
+in the console at `http://localhost:8081/console/`. It asks for `ADMIN_TOKEN` and keeps it
+for the browser tab only.
+
+The console and everything under `/admin/` are served on port 8081 only; port 8080, the
+one you put on the internet, answers 404 for them. Compose publishes 8081 on `127.0.0.1`,
+so it is reachable from the server itself. To use it from elsewhere, forward the port over
+SSH (`ssh -L 8081:127.0.0.1:8081 server`) or put it behind a VPN or a separate admin
+domain. The same over the API:
 
 ```sh
-curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8080/admin/plans
-curl -X PATCH http://localhost:8080/admin/plans/$PLAN_ID \
+curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8081/admin/plans
+curl -X PATCH http://localhost:8081/admin/plans/$PLAN_ID \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
   -d '{"chars_per_month":1000000,"max_sites":3}'
-curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:8080/admin/accounts?status=pending"
-curl -X PATCH http://localhost:8080/admin/accounts/$ACCOUNT_ID \
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:8081/admin/accounts?status=pending"
+curl -X PATCH http://localhost:8081/admin/accounts/$ACCOUNT_ID \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
   -d '{"status":"active"}'
 ```
@@ -158,7 +164,7 @@ migrations        goose SQL migrations, applied at startup
 sidecar           Python TTS server
 web/badge         the badge
 web/app           the customer dashboard, served at /app/
-web/console       the operator console, served at /console/
+web/console       the operator console, served at /console/ on port 8081
 web/shared        styles and helpers both pages use, served at /ui/
 web/site          the landing page, playground and badge spec, served at /
 ```

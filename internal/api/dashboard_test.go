@@ -130,23 +130,31 @@ func TestOperatorOverviewAndFilters(t *testing.T) {
 }
 
 func TestPagesAreServedWithoutATokenButDataIsNot(t *testing.T) {
-	base := newPlainServer(t)
+	public, admin := newPlainServer(t)
 	pages := map[string]string{
-		"/":                   `href="app/"`,
-		"/assets/landing.js":  "assets/audio/hero.mp3",
-		"/demo/":              `src="../assets/demo.js"`,
-		"/badge/":             "badge-spec.js",
-		"/app/":               `src="app.js"`,
-		"/app/app.js":         "/v1/me",
-		"/console/":           `src="console.js"`,
-		"/console/console.js": "sessionStorage",
-		"/ui/ui.js":           "export function client",
-		"/ui/site.js":         "export function siteView",
-		"/ui/ui.css":          "--gutter",
-		"/tokens.css":         "--paper",
+		"/":                         `href="app/"`,
+		"/assets/landing.js":        "assets/audio/hero.mp3",
+		"/demo/":                    `src="../assets/demo.js"`,
+		"/badge/":                   "badge-spec.js",
+		"/app/":                     `src="app.js"`,
+		"/app/app.js":               "/v1/me",
+		"/ui/ui.js":                 "export function client",
+		"/ui/site.js":               "export function siteView",
+		"/ui/ui.css":                "--gutter",
+		"/tokens.css":               "--paper",
+		"admin /console/":           `src="console.js"`,
+		"admin /console/console.js": "sessionStorage",
+		"admin /ui/ui.js":           "export function client",
+		"admin /ui/site.js":         "export function siteView",
+		"admin /ui/ui.css":          "--gutter",
+		"admin /tokens.css":         "--paper",
 	}
 	for path, want := range pages {
-		resp, err := http.Get(base + path)
+		url := public + path
+		if rest, ok := strings.CutPrefix(path, "admin "); ok {
+			url = admin + rest
+		}
+		resp, err := http.Get(url)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -159,7 +167,17 @@ func TestPagesAreServedWithoutATokenButDataIsNot(t *testing.T) {
 			t.Errorf("%s has Content-Security-Policy %q", path, csp)
 		}
 	}
-	resp, _ := http.Get(base + "/admin/overview")
+	for _, path := range []string{"/admin/overview", "/console/"} {
+		resp, err := http.Get(public + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != 404 {
+			t.Errorf("%s on the public port = %d", path, resp.StatusCode)
+		}
+	}
+	resp, _ := http.Get(admin + "/admin/overview")
 	resp.Body.Close()
 	if resp.StatusCode != 404 {
 		t.Fatalf("admin data with no ADMIN_TOKEN configured = %d", resp.StatusCode)

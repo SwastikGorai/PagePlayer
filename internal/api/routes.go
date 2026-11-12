@@ -15,7 +15,7 @@ type RouterConfig struct {
 	TrustProxy bool
 }
 
-func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
+func newEngine(h *Handlers, cfg RouterConfig, log *slog.Logger) (*gin.Engine, *gin.RouterGroup) {
 	gin.SetMode(gin.ReleaseMode)
 	binding.EnableDecoderDisallowUnknownFields = true
 	g := gin.New()
@@ -29,16 +29,20 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 
 	g.GET("/healthz", h.Health)
 	g.GET("/openapi.yaml", h.OpenAPI)
+	static := g.Group("/", StaticHeaders)
+	static.StaticFS("/ui", http.FS(web.Dir("shared")))
+	static.StaticFileFS("/tokens.css", "tokens.css", http.FS(web.Dir("site/assets")))
+	return g, static
+}
+
+func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
+	g, static := newEngine(h, cfg, log)
 	g.GET("/badge.js", h.Badge)
 	g.GET("/audio/*key", h.Audio)
 	g.HEAD("/audio/*key", h.Audio)
 	g.GET("/feed/:file", h.Feed)
-	static := g.Group("/", StaticHeaders)
 	{
 		static.StaticFS("/app", http.FS(web.Dir("app")))
-		static.StaticFS("/console", http.FS(web.Dir("console")))
-		static.StaticFS("/ui", http.FS(web.Dir("shared")))
-		static.StaticFileFS("/tokens.css", "tokens.css", http.FS(web.Dir("site/assets")))
 		site := static.Group("/", SiteHeaders)
 		site.GET("/", func(c *gin.Context) { c.FileFromFS("/", http.FS(web.Dir("site"))) })
 		for _, dir := range []string{"assets", "demo", "badge"} {
@@ -84,6 +88,14 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		me.PATCH("/sites/:id/posts/:post", h.Owned, h.UpdatePost)
 		me.POST("/sites/:id/prewarm", h.Owned, h.PrewarmLimit, h.Prewarm)
 	}
+
+	return g
+}
+
+func NewAdminRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
+	g, static := newEngine(h, cfg, log)
+	g.GET("/", func(c *gin.Context) { c.Redirect(http.StatusFound, "/console/") })
+	static.StaticFS("/console", http.FS(web.Dir("console")))
 
 	admin := g.Group("/admin", AdminAuth(cfg.AdminToken))
 	{

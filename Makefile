@@ -18,7 +18,7 @@ help:
 	@echo make up TUNNEL=1      the same, reachable from other devices through a Cloudflare quick tunnel
 	@echo make backend          start Postgres, storage and the TTS engine, then apply migrations
 	@echo make migrate          apply pending database migrations
-	@echo make frontend         rebuild and restart the app: API, /app/, /console/ and the badge
+	@echo make frontend         rebuild and restart the app: API, /app/, the badge, and the console on port 8081
 	@echo make url              print the tunnel's public URL
 	@echo make down             stop everything, the tunnel included
 	@echo make logs             follow the app log

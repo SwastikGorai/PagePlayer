@@ -182,7 +182,8 @@ func TestCrossSiteRequestsAreRejected(t *testing.T) {
 }
 
 func TestAppPageIsServed(t *testing.T) {
-	resp, err := http.Get(newPlainServer(t) + "/app/")
+	public, _ := newPlainServer(t)
+	resp, err := http.Get(public + "/app/")
 	if err != nil {
 		t.Fatal(err)
 	}

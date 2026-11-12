@@ -28,6 +28,7 @@ type env struct {
 	t    *testing.T
 	s    *service.Service
 	srv  *httptest.Server
+	adm  *httptest.Server
 	site store.Site
 	blob *store.Mem
 }
@@ -42,8 +43,10 @@ func setup(t *testing.T) *env {
 		Cfg: service.Config{PublicBaseURL: "http://pod.test", AudioBaseURL: "http://audio.test/audio", PlaybackMode: "auto",
 			RevalidateTTL: time.Hour, Version: "test", SignupMode: "open", SessionTTL: time.Hour},
 	}
-	e := &env{t: t, s: s, srv: httptest.NewServer(router(s, "admin-token")), blob: blobs}
+	public, admin := routers(s, "admin-token")
+	e := &env{t: t, s: s, srv: httptest.NewServer(public), adm: httptest.NewServer(admin), blob: blobs}
 	t.Cleanup(e.srv.Close)
+	t.Cleanup(e.adm.Close)
 	status, body := e.call("POST", "/admin/sites", "admin-token", `{"slug":"blog","name":"Blog","domains":["blog.test"],"engine":"kokoro"}`)
 	if status != http.StatusCreated {
 		t.Fatal(status, body)
@@ -52,20 +55,27 @@ func setup(t *testing.T) *env {
 	return e
 }
 
-func newPlainServer(t *testing.T) string {
-	srv := httptest.NewServer(router(&service.Service{}, ""))
+func newPlainServer(t *testing.T) (string, string) {
+	public, admin := routers(&service.Service{}, "")
+	srv, adm := httptest.NewServer(public), httptest.NewServer(admin)
 	t.Cleanup(srv.Close)
-	return srv.URL
+	t.Cleanup(adm.Close)
+	return srv.URL, adm.URL
 }
 
-func router(s *service.Service, adminToken string) http.Handler {
+func routers(s *service.Service, adminToken string) (http.Handler, http.Handler) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	return NewRouter(NewHandlers(s, log), RouterConfig{AdminToken: adminToken}, log)
+	h, cfg := NewHandlers(s, log), RouterConfig{AdminToken: adminToken}
+	return NewRouter(h, cfg, log), NewAdminRouter(h, cfg, log)
 }
 
 func (e *env) request(method, path, token, body string, headers ...string) *http.Response {
 	e.t.Helper()
-	req, _ := http.NewRequest(method, e.srv.URL+path, strings.NewReader(body))
+	base := e.srv.URL
+	if strings.HasPrefix(path, "/admin/") {
+		base = e.adm.URL
+	}
+	req, _ := http.NewRequest(method, base+path, strings.NewReader(body))
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -360,7 +370,8 @@ func TestAdminAndRevalidateHook(t *testing.T) {
 		t.Fatal(status)
 	}
 
-	disabled := httptest.NewServer(router(e.s, ""))
+	_, admin := routers(e.s, "")
+	disabled := httptest.NewServer(admin)
 	defer disabled.Close()
 	resp, err := http.Get(disabled.URL + "/admin/sites")
 	if err != nil || resp.StatusCode != http.StatusNotFound {
