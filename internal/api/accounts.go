@@ -127,7 +127,7 @@ func (h *Handlers) UpdatePlan(c *gin.Context) {
 }
 
 func (h *Handlers) ListAccounts(c *gin.Context) {
-	accounts, err := h.svc.Accounts(c.Request.Context(), c.Query("status"))
+	accounts, err := h.svc.Accounts(c.Request.Context(), c.Query("status"), c.Query("q"))
 	h.reply(c, http.StatusOK, accounts, err)
 }
 
@@ -234,6 +234,15 @@ func (h *Handlers) ChangePassword(c *gin.Context) {
 func (h *Handlers) ListPosts(c *gin.Context) {
 	posts, err := h.svc.Posts(c.Request.Context(), c.Param("id"))
 	h.reply(c, http.StatusOK, posts, err)
+}
+
+func (h *Handlers) Overview(c *gin.Context) {
+	overview, err := h.svc.Overview(c.Request.Context())
+	h.reply(c, http.StatusOK, overview, err)
+}
+
+func (h *Handlers) AllEngines(c *gin.Context) {
+	h.reply(c, http.StatusOK, h.svc.AllEngines(), nil)
 }
 
 func StaticHeaders(c *gin.Context) {

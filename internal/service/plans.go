@@ -110,8 +110,22 @@ func (s *Service) PublicPlans(ctx context.Context) (PublicPlans, error) {
 	return PublicPlans{mode, plans}, err
 }
 
-func (s *Service) Accounts(ctx context.Context, status string) ([]store.AccountRow, error) {
-	return s.DB.ListAccounts(ctx, status, listLimit)
+func (s *Service) Accounts(ctx context.Context, status, email string) ([]store.AccountRow, error) {
+	return s.DB.ListAccounts(ctx, status, email, listLimit)
+}
+
+type Overview struct {
+	store.Overview
+	SignupMode config.SignupMode `json:"signup_mode"`
+}
+
+func (s *Service) Overview(ctx context.Context) (Overview, error) {
+	o, err := s.DB.Overview(ctx)
+	mode := s.Cfg.SignupMode
+	if mode == "" {
+		mode = config.SignupClosed
+	}
+	return Overview{o, mode}, err
 }
 
 func (s *Service) AccountView(ctx context.Context, id string) (AccountView, error) {
@@ -155,6 +169,10 @@ func (s *Service) Engines(ctx context.Context, account store.Account) ([]EngineV
 		return nil, err
 	}
 	return s.engines(plan.Engines), nil
+}
+
+func (s *Service) AllEngines() []EngineView {
+	return s.engines(nil)
 }
 
 func (s *Service) engines(names []string) []EngineView {

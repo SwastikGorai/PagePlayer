@@ -192,7 +192,7 @@ func (h *Handlers) CreateSite(c *gin.Context) {
 }
 
 func (h *Handlers) ListSites(c *gin.Context) {
-	sites, err := h.svc.Sites(c.Request.Context())
+	sites, err := h.svc.Sites(c.Request.Context(), c.Query("account"))
 	h.reply(c, http.StatusOK, sites, err)
 }
 

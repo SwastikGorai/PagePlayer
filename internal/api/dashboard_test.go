@@ -88,15 +88,58 @@ func TestPasswordChangeEndsOtherSessions(t *testing.T) {
 	}
 }
 
+func TestOperatorOverviewAndFilters(t *testing.T) {
+	e := setup(t)
+	e.s.Cfg.SignupMode = "approval"
+	a := e.signup("alice@example.com")
+	e.signup("bob@example.org")
+	_, accounts := e.admin("GET", "/admin/accounts?q=ALICE", "")
+	if list := accounts["list"].([]any); len(list) != 1 || list[0].(map[string]any)["email"] != "alice@example.com" {
+		t.Fatalf("email search = %v", accounts)
+	}
+	id := accounts["list"].([]any)[0].(map[string]any)["id"].(string)
+	e.admin("PATCH", "/admin/accounts/"+id, `{"status":"active"}`)
+	_, site := e.as(a, "POST", "/v1/me/sites", `{"slug":"a-blog","name":"A","domains":["a.test"]}`)
+	e.verifyAll(site["id"].(string))
+	e.resolve("https://blog.test/post")
+
+	status, o := e.admin("GET", "/admin/overview", "")
+	counts := o["accounts"].(map[string]any)
+	jobs := o["jobs"].([]any)
+	if status != 200 || o["signup_mode"] != "approval" || counts["active"] != 1.0 || counts["pending"] != 1.0 || counts["suspended"] != 0.0 ||
+		o["sites"] != 2.0 || len(jobs) != 1 || jobs[0].(map[string]any)["status"] != "queued" || jobs[0].(map[string]any)["count"] != 1.0 {
+		t.Fatalf("overview = %d %v", status, o)
+	}
+	if status, _ := e.call("GET", "/admin/overview", "", ""); status != 401 {
+		t.Fatalf("overview without the token = %d", status)
+	}
+
+	_, all := e.admin("GET", "/admin/sites", "")
+	_, mine := e.admin("GET", "/admin/sites?account="+id, "")
+	_, none := e.admin("GET", "/admin/sites?account=not-an-id", "")
+	owned := mine["list"].([]any)
+	if len(all["list"].([]any)) != 2 || len(owned) != 1 || owned[0].(map[string]any)["account_email"] != "alice@example.com" || len(none["list"].([]any)) != 0 {
+		t.Fatalf("site filter: all %v, mine %v, none %v", all, mine, none)
+	}
+	if status, engines := e.admin("GET", "/admin/engines", ""); status != 200 || engines["list"] == nil {
+		t.Fatalf("engines = %d %v", status, engines)
+	}
+	if status, posts := e.admin("GET", "/admin/sites/"+e.site.ID+"/posts", ""); status != 200 || len(posts["list"].([]any)) != 1 {
+		t.Fatalf("admin posts = %d %v", status, posts)
+	}
+}
+
 func TestPagesAreServedWithoutATokenButDataIsNot(t *testing.T) {
 	base := newPlainServer(t)
 	pages := map[string]string{
-		"/app/":       `src="app.js"`,
-		"/app/app.js": "/v1/me",
-		"/ui/ui.js":   "export function client",
-		"/ui/site.js": "export function siteView",
-		"/ui/ui.css":  "--gutter",
-		"/tokens.css": "--paper",
+		"/app/":               `src="app.js"`,
+		"/app/app.js":         "/v1/me",
+		"/console/":           `src="console.js"`,
+		"/console/console.js": "sessionStorage",
+		"/ui/ui.js":           "export function client",
+		"/ui/site.js":         "export function siteView",
+		"/ui/ui.css":          "--gutter",
+		"/tokens.css":         "--paper",
 	}
 	for path, want := range pages {
 		resp, err := http.Get(base + path)

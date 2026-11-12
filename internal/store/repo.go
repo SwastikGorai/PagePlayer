@@ -179,6 +179,18 @@ func (db *DB) ListSites(ctx context.Context) ([]Site, error) {
 	return many[Site](ctx, db, `SELECT * FROM sites ORDER BY created_at`)
 }
 
+type SiteRow struct {
+	Site
+	AccountEmail string `db:"account_email" json:"account_email"`
+}
+
+func (db *DB) ListSiteRows(ctx context.Context, accountID string) ([]SiteRow, error) {
+	return many[SiteRow](ctx, db, `
+		SELECT s.*, COALESCE(a.email, '') AS account_email
+		FROM sites s LEFT JOIN accounts a ON a.id = s.account_id
+		WHERE $1 = '' OR s.account_id::text = $1 ORDER BY s.created_at`, accountID)
+}
+
 func (db *DB) ListPosts(ctx context.Context, siteID string, limit int) ([]Post, error) {
 	return many[Post](ctx, db, `SELECT * FROM posts WHERE site_id = $1 ORDER BY created_at DESC LIMIT $2`, siteID, limit)
 }

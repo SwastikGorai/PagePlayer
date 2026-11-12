@@ -36,6 +36,7 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 	static := g.Group("/", StaticHeaders)
 	{
 		static.StaticFS("/app", http.FS(web.Dir("app")))
+		static.StaticFS("/console", http.FS(web.Dir("console")))
 		static.StaticFS("/ui", http.FS(web.Dir("shared")))
 		static.StaticFileFS("/tokens.css", "tokens.css", http.FS(web.Dir("site/assets")))
 	}
@@ -85,6 +86,9 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		admin.POST("/sites/:id/rotate-keys", h.RotateKeys)
 		admin.GET("/sites/:id/jobs", h.ListJobs)
 		admin.GET("/sites/:id/revisions", h.ListRevisions)
+		admin.GET("/sites/:id/posts", h.ListPosts)
+		admin.GET("/overview", h.Overview)
+		admin.GET("/engines", h.AllEngines)
 		admin.PATCH("/sites/:id/posts/:post", h.UpdatePost)
 		admin.POST("/sites/:id/prewarm", h.Prewarm)
 		admin.GET("/plans", h.ListPlans)

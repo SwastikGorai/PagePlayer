@@ -347,8 +347,10 @@ paths:
         "200": {description: JavaScript}
   /admin/sites:
     get:
-      summary: List sites
+      summary: List sites, each with account_email when an account owns it
       security: [{adminToken: []}]
+      parameters:
+        - {name: account, in: query, schema: {type: string, format: uuid}, description: Only this account's sites}
       responses:
         "200": {description: Sites}
     post:
@@ -415,6 +417,30 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         "200": {description: Revisions}
+  /admin/sites/{id}/posts:
+    get:
+      summary: Latest posts
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Posts}
+  /admin/overview:
+    get:
+      summary: Numbers for the operator console
+      security: [{adminToken: []}]
+      responses:
+        "200":
+          description: >
+            signup_mode, accounts (active, pending, suspended), sites, chars_today,
+            chars_this_month, and jobs as a list of engine, status and count for queued and
+            running jobs
+  /admin/engines:
+    get:
+      summary: Every configured TTS engine with its voices
+      security: [{adminToken: []}]
+      responses:
+        "200": {description: "A list of engine, ready and voices"}
   /admin/sites/{id}/posts/{post}:
     patch:
       summary: Include a post in the feed or leave it out
@@ -481,6 +507,7 @@ paths:
       security: [{adminToken: []}]
       parameters:
         - {name: status, in: query, schema: {type: string, enum: [pending, active, suspended]}}
+        - {name: q, in: query, schema: {type: string}, description: Part of an email address}
       responses:
         "200": {description: Accounts}
   /admin/accounts/{id}:

@@ -68,8 +68,49 @@ func (db *DB) Limits(ctx context.Context, siteID string) (Limits, error) {
 		WHERE s.id = $1`, siteID)
 }
 
-func (db *DB) ListAccounts(ctx context.Context, status string, limit int) ([]AccountRow, error) {
-	return many[AccountRow](ctx, db, accountRows+`WHERE ($1 = '' OR a.status = $1) ORDER BY a.created_at DESC LIMIT $2`, status, limit)
+func (db *DB) ListAccounts(ctx context.Context, status, email string, limit int) ([]AccountRow, error) {
+	return many[AccountRow](ctx, db, accountRows+`
+		WHERE ($1 = '' OR a.status = $1) AND ($2 = '' OR position(lower($2) in a.email) > 0)
+		ORDER BY a.created_at DESC LIMIT $3`, status, email, limit)
+}
+
+type JobCount struct {
+	Engine string `db:"engine" json:"engine"`
+	Status string `db:"status" json:"status"`
+	Count  int    `db:"count" json:"count"`
+}
+
+type Overview struct {
+	Accounts       map[string]int `json:"accounts"`
+	Sites          int            `json:"sites"`
+	Jobs           []JobCount     `json:"jobs"`
+	CharsToday     int64          `json:"chars_today"`
+	CharsThisMonth int64          `json:"chars_this_month"`
+}
+
+func (db *DB) Overview(ctx context.Context) (Overview, error) {
+	o := Overview{Accounts: map[string]int{AccountPending: 0, AccountActive: 0, AccountSuspended: 0}}
+	rows, _ := db.Pool.Query(ctx, `SELECT status, count(*)::int FROM accounts GROUP BY status`)
+	var status string
+	var count int
+	if _, err := pgx.ForEachRow(rows, []any{&status, &count}, func() error {
+		o.Accounts[status] = count
+		return nil
+	}); err != nil {
+		return o, err
+	}
+	var err error
+	if o.Jobs, err = many[JobCount](ctx, db, `
+		SELECT engine, status, count(*)::int AS count FROM jobs
+		WHERE status IN ('queued', 'running') GROUP BY engine, status ORDER BY engine, status`); err != nil {
+		return o, err
+	}
+	err = db.Pool.QueryRow(ctx, `
+		SELECT (SELECT count(*) FROM sites)::int,
+			COALESCE((SELECT sum(chars) FROM usage WHERE day = current_date), 0)::bigint,
+			COALESCE((SELECT sum(chars) FROM usage WHERE day >= date_trunc('month', current_date)), 0)::bigint`).
+		Scan(&o.Sites, &o.CharsToday, &o.CharsThisMonth)
+	return o, err
 }
 
 func (db *DB) AccountRowByID(ctx context.Context, id string) (AccountRow, error) {

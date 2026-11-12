@@ -261,8 +261,11 @@ func (s *Service) Site(ctx context.Context, id string) (store.Site, error) {
 	return site, lookup(err)
 }
 
-func (s *Service) Sites(ctx context.Context) ([]store.Site, error) {
-	return s.DB.ListSites(ctx)
+func (s *Service) Sites(ctx context.Context, accountID string) ([]store.SiteRow, error) {
+	if accountID != "" && checkID(accountID) != nil {
+		return []store.SiteRow{}, nil
+	}
+	return s.DB.ListSiteRows(ctx, accountID)
 }
 
 func (s *Service) Posts(ctx context.Context, siteID string) ([]store.Post, error) {
