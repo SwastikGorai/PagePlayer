@@ -2,7 +2,10 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -18,7 +21,14 @@ type Account struct {
 	Status       string    `db:"status" json:"status"`
 	CreatedAt    time.Time `db:"created_at" json:"created_at"`
 	PlanID       string    `db:"plan_id" json:"plan_id"`
+
+	EmailVerifiedAt *time.Time `db:"email_verified_at" json:"email_verified_at"`
 }
+
+const (
+	TokenVerify = "verify"
+	TokenReset  = "reset"
+)
 
 func (db *DB) CreateAccount(ctx context.Context, email, passwordHash, status string) (Account, error) {
 	return one[Account](ctx, db, `
@@ -47,6 +57,29 @@ func (db *DB) SetPassword(ctx context.Context, accountID, passwordHash, keepToke
 	return err
 }
 
+func (db *DB) MarkEmailVerified(ctx context.Context, accountID string) error {
+	_, err := db.Pool.Exec(ctx, `UPDATE accounts SET email_verified_at = COALESCE(email_verified_at, now()) WHERE id = $1`, accountID)
+	return err
+}
+
+func (db *DB) CreateToken(ctx context.Context, tokenHash, accountID, kind string, expires time.Time) error {
+	if _, err := db.Pool.Exec(ctx, `DELETE FROM account_tokens WHERE account_id = $1 AND kind = $2`, accountID, kind); err != nil {
+		return err
+	}
+	return db.exec(ctx, `INSERT INTO account_tokens (token_hash, account_id, kind, expires_at) VALUES ($1, $2, $3, $4)`, tokenHash, accountID, kind, expires)
+}
+
+func (db *DB) UseToken(ctx context.Context, tokenHash, kind string) (string, error) {
+	var accountID string
+	err := db.Pool.QueryRow(ctx, `
+		DELETE FROM account_tokens WHERE token_hash = $1 AND kind = $2 AND expires_at > now()
+		RETURNING account_id::text`, tokenHash, kind).Scan(&accountID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNoRow
+	}
+	return accountID, err
+}
+
 func (db *DB) CreateSession(ctx context.Context, tokenHash, accountID string, expires time.Time) error {
 	return db.exec(ctx, `INSERT INTO sessions (token_hash, account_id, expires_at) VALUES ($1, $2, $3)`, tokenHash, accountID, expires)
 }
@@ -63,6 +96,9 @@ func (db *DB) DeleteSession(ctx context.Context, tokenHash string) error {
 }
 
 func (db *DB) DeleteExpiredSessions(ctx context.Context) error {
+	if _, err := db.Pool.Exec(ctx, `DELETE FROM account_tokens WHERE expires_at <= now()`); err != nil {
+		return err
+	}
 	_, err := db.Pool.Exec(ctx, `DELETE FROM sessions WHERE expires_at <= now()`)
 	return err
 }

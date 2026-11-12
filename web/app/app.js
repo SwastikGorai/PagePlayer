@@ -10,6 +10,34 @@ const NOTICES = {
   suspended: 'Your account is suspended. Your sites make no new audio. Contact the person who runs this service.',
 };
 
+const SIGNED_OUT = [['#/login', 'Log in'], ['#/signup', 'Sign up']];
+const TITLES = { signup: 'Give your articles a voice', login: 'Log in', forgot: 'Reset your password' };
+const newPassword = { name: 'password', label: 'Password', type: 'password', required: true, minLength: 10, maxLength: 72, autocomplete: 'new-password', hint: '10 to 72 characters.' };
+
+function verifyNotice() {
+  return h('p', { class: 'notice' }, `Confirm your email address before adding a site. We sent a link to ${me.email}. `,
+    action('Send it again', async () => { await api('POST', '/v1/me/verify-email'); window.alert('Mail sent.'); }));
+}
+
+async function verifyPage(token) {
+  await api('POST', '/v1/auth/verify', { token });
+  mount(h('h1', { text: 'Email confirmed' }), h('p', null, h('a', { class: 'btn', href: me ? '#/' : '#/login', text: me ? 'Continue' : 'Log in' })));
+}
+
+function resetPage(token) {
+  mount(
+    h('h1', { text: 'Choose a new password' }),
+    form([newPassword], {
+      submit: 'Set password', done: '',
+      onSubmit: async (v) => {
+        await api('POST', '/v1/auth/reset', { token, password: v.password });
+        me = null;
+        shell({ links: SIGNED_OUT });
+        mount(h('h1', { text: 'Password changed' }), h('p', null, h('a', { class: 'btn', href: '#/login', text: 'Log in' })));
+      },
+    }));
+}
+
 function planFacts(plan) {
   return h('ul', null,
     h('li', { text: `${cap(plan.max_sites)} ${plan.max_sites === 1 ? 'site' : 'sites'}` }),
@@ -19,27 +47,45 @@ function planFacts(plan) {
 }
 
 async function signedOut(view) {
-  shell({ links: [['#/login', 'Log in'], ['#/signup', 'Sign up']], current: `#/${view}` });
-  const { signup_mode: mode, plans } = await api('GET', '/v1/plans');
-  const credentials = (autocomplete) => [
-    { name: 'email', label: 'Email', type: 'email', required: true, autocomplete: 'username' },
-    { name: 'password', label: 'Password', type: 'password', required: true, minLength: 10, maxLength: 72, autocomplete, hint: '10 to 72 characters.' },
-  ];
-  const enter = (path) => async (v) => { me = await api('POST', path, v); location.hash = '#/'; render(); };
+  shell({ links: SIGNED_OUT, current: `#/${view}` });
+  const { signup_mode: mode, plans, mail, terms_url: terms, privacy_url: privacy } = await api('GET', '/v1/plans');
+  const email = { name: 'email', label: 'Email', type: 'email', required: true, autocomplete: 'username' };
+  const credentials = (autocomplete) => [email, { ...newPassword, autocomplete }];
+  const enter = (path) => async (v) => {
+    const res = await api('POST', path, v);
+    if (res.check_email) {
+      mount(h('h1', { text: 'Check your inbox' }), h('p', { class: 'lede', text: `We sent a link to ${v.email}. Open it to confirm your address, then log in.` }));
+      return;
+    }
+    me = res;
+    location.hash = '#/';
+    render();
+  };
+  if (view === 'forgot') {
+    mount(h('h1', { text: TITLES.forgot }), form([email], {
+      submit: 'Send reset link', done: 'If that address has an account, a mail with a link is on its way.',
+      onSubmit: (v) => api('POST', '/v1/auth/forgot', v),
+    }));
+    return;
+  }
   const signup = mode === 'closed'
     ? h('p', { class: 'notice', text: 'Sign-ups are closed on this service. If you already have an account, log in.' })
     : [
       mode === 'approval' && h('p', { class: 'notice', text: 'New accounts are approved by a person before they can add a site.' }),
       form(credentials('new-password'), { submit: 'Create account', done: '', onSubmit: enter('/v1/auth/signup') }),
+      (terms || privacy) && h('p', { class: 'small' }, 'By creating an account you accept the ',
+        terms && h('a', { href: terms, text: 'terms' }), terms && privacy && ' and the ',
+        privacy && h('a', { href: privacy, text: 'privacy policy' }), '.'),
     ];
   mount(
-    h('h1', { text: view === 'signup' ? 'Give your articles a voice' : 'Log in' }),
+    h('h1', { text: TITLES[view] }),
     h('p', { class: 'lede', text: 'Add one tag to your pages. Visitors press play and hear the article; podcast apps get a feed.' }),
     view === 'signup'
       ? [h('div', { class: 'plans' }, plans.map((p) => h('div', { class: 'card' },
         h('div', { class: 'label', text: p.price_label || 'Plan' }), h('h3', { text: p.name }),
         p.description && h('p', { class: 'small', text: p.description }), planFacts(p)))), signup]
-      : form(credentials('current-password'), { submit: 'Log in', done: '', onSubmit: enter('/v1/auth/login') }));
+      : [form(credentials('current-password'), { submit: 'Log in', done: '', onSubmit: enter('/v1/auth/login') }),
+        mail && h('p', { class: 'small' }, h('a', { href: '#/forgot', text: 'Forgot your password?' }))]);
 }
 
 function overview(sites) {
@@ -53,6 +99,7 @@ function overview(sites) {
     h('h1', { text: 'Overview' }),
     h('p', { class: 'lede', text: me.email }),
     NOTICES[me.status] && h('p', { class: 'notice', text: NOTICES[me.status] }),
+    me.needs_email_verification && verifyNotice(),
     plan.max_sites > 0 && me.site_count > plan.max_sites && h('p', { class: 'notice', text: 'You have more sites than your plan allows. They keep working, but you cannot add another.' }),
     h('div', { class: 'cards' },
       card('Plan', plan.name, plan.price_label && h('div', { class: 'small muted', text: plan.price_label })),
@@ -77,9 +124,8 @@ function sitesPage(sites) {
     h('h1', { text: 'Sites' }),
     siteTable(sites),
     h('h2', { text: 'Add a site' }),
-    me.status !== 'active'
-      ? h('p', { class: 'notice', text: NOTICES[me.status] })
-      : form([
+    me.status !== 'active' ? h('p', { class: 'notice', text: NOTICES[me.status] })
+      : me.needs_email_verification ? verifyNotice() : form([
         { name: 'name', label: 'Name', required: true, hint: 'Shown to you and used as the podcast title until you set one.' },
         { name: 'slug', label: 'Short name', required: true, pattern: '[a-z0-9]([a-z0-9]|-){0,62}', hint: 'Lowercase letters, digits and dashes. It becomes the feed address and cannot be changed.' },
         { name: 'domain', label: 'Domain', required: true, placeholder: 'blog.example.com', hint: 'The hostname only, without https://.' },
@@ -140,9 +186,12 @@ async function render() {
   const [page = '', id, tab] = route(location.hash);
   try {
     me = await api('GET', '/v1/me').catch((err) => { if (err.status === 401) return null; throw err; });
-    if (!me) return await signedOut(page === 'signup' ? 'signup' : 'login');
+    if (!me && page !== 'verify' && page !== 'reset') return await signedOut(TITLES[page] ? page : 'login');
     const current = page === 'sites' || page === 'account' ? `#/${page}` : '#/';
-    shell({ links: [['#/', 'Overview'], ['#/sites', 'Sites'], ['#/account', 'Account']], current, onLogout: logout });
+    if (me) shell({ links: [['#/', 'Overview'], ['#/sites', 'Sites'], ['#/account', 'Account']], current, onLogout: logout });
+    else shell({ links: SIGNED_OUT });
+    if (page === 'verify') return await verifyPage(id);
+    if (page === 'reset') return resetPage(id);
     if (page === 'sites' && id) return await sitePage(id, tab);
     if (page === 'account') return accountPage();
     const sites = await api('GET', '/v1/me/sites');

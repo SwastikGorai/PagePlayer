@@ -79,6 +79,12 @@ type Config struct {
 	AdminToken               Secret
 	SignupMode               SignupMode
 	SessionTTL               time.Duration
+
+	SMTPURL             Secret
+	MailFrom            string
+	TermsURL            string
+	PrivacyURL          string
+	BlockedEmailDomains []string
 }
 
 func Load() (*Config, error) {
@@ -120,6 +126,21 @@ func LoadFrom(lookup LookupFunc, readFile ReadFileFunc) (*Config, error) {
 	c.AdminToken = l.secret("ADMIN_TOKEN", false)
 	c.SignupMode = l.signupMode("SIGNUP_MODE")
 	c.SessionTTL = l.duration("SESSION_TTL", 720*time.Hour)
+	c.SMTPURL = l.secret("SMTP_URL", false)
+	c.MailFrom = l.str("MAIL_FROM", "")
+	c.TermsURL = l.url("TERMS_URL", false)
+	c.PrivacyURL = l.url("PRIVACY_URL", false)
+	for _, d := range strings.Split(strings.ToLower(l.str("SIGNUP_EMAIL_DOMAINS_BLOCKED", "")), ",") {
+		if d = strings.TrimSpace(d); d != "" {
+			c.BlockedEmailDomains = append(c.BlockedEmailDomains, d)
+		}
+	}
+	switch {
+	case c.SMTPURL != "" && c.MailFrom == "":
+		l.fail("MAIL_FROM", "is required when SMTP_URL is set")
+	case c.SMTPURL == "" && c.SignupMode == SignupOpen:
+		l.fail("SMTP_URL", "is required when SIGNUP_MODE=open, so new accounts can confirm their email")
+	}
 
 	if len(l.errs) > 0 {
 		return nil, errors.Join(l.errs...)
@@ -154,6 +175,11 @@ func (c *Config) Redacted() string {
 	w("ADMIN_TOKEN", c.AdminToken)
 	w("SIGNUP_MODE", c.SignupMode)
 	w("SESSION_TTL", c.SessionTTL)
+	w("SMTP_URL", c.SMTPURL)
+	w("MAIL_FROM", c.MailFrom)
+	w("TERMS_URL", c.TermsURL)
+	w("PRIVACY_URL", c.PrivacyURL)
+	w("SIGNUP_EMAIL_DOMAINS_BLOCKED", strings.Join(c.BlockedEmailDomains, ","))
 	return b.String()
 }
 

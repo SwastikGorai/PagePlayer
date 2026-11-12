@@ -275,3 +275,24 @@ func TestPlaybackModeFor(t *testing.T) {
 		}
 	}
 }
+
+func TestMailSettings(t *testing.T) {
+	env := validEnv()
+	env["SIGNUP_MODE"] = "open"
+	_, err := load(t, env, nil)
+	mustFailWith(t, err, "SMTP_URL")
+
+	env["SMTP_URL"] = "smtp://user:pass@mail.test"
+	_, err = load(t, env, nil)
+	mustFailWith(t, err, "MAIL_FROM")
+
+	env["MAIL_FROM"] = "PagePlayer <noreply@pod.test>"
+	env["SIGNUP_EMAIL_DOMAINS_BLOCKED"] = " Mailinator.com, x.test"
+	c, err := load(t, env, nil)
+	if err != nil || len(c.BlockedEmailDomains) != 2 || c.BlockedEmailDomains[0] != "mailinator.com" {
+		t.Fatalf("mail settings = %+v, %v", c, err)
+	}
+	if strings.Contains(c.Redacted(), "pass@") {
+		t.Error("SMTP_URL password is printed")
+	}
+}

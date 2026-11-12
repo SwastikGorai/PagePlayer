@@ -13,6 +13,7 @@ import (
 
 	"github.com/SwastikGorai/PagePlayer/internal/config"
 	"github.com/SwastikGorai/PagePlayer/internal/extract"
+	"github.com/SwastikGorai/PagePlayer/internal/mailer"
 	"github.com/SwastikGorai/PagePlayer/internal/queue"
 	"github.com/SwastikGorai/PagePlayer/internal/store"
 	"github.com/SwastikGorai/PagePlayer/internal/worker"
@@ -61,6 +62,10 @@ type Config struct {
 	Version       string
 	SignupMode    config.SignupMode
 	SessionTTL    time.Duration
+	TermsURL      string
+	PrivacyURL    string
+
+	BlockedEmailDomains []string
 }
 
 type Service struct {
@@ -70,6 +75,7 @@ type Service struct {
 	Submit  *worker.Submitter
 	Pool    *worker.Pool
 	Fetcher *extract.Fetcher
+	Mail    mailer.Sender
 	Cfg     Config
 }
 

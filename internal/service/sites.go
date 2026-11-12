@@ -196,6 +196,9 @@ func (s *Service) CreateSiteFor(ctx context.Context, account store.Account, in S
 	if account.Status != store.AccountActive {
 		return SiteWithSecret{}, fail(Forbidden, "this account is "+account.Status+" and cannot create sites")
 	}
+	if s.unverified(account) {
+		return SiteWithSecret{}, fail(Forbidden, "confirm your email address before adding a site")
+	}
 	plan, err := s.DB.PlanByID(ctx, account.PlanID)
 	if err != nil {
 		return SiteWithSecret{}, err

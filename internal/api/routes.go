@@ -55,6 +55,9 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		auth.POST("/signup", h.Signup)
 		auth.POST("/login", h.Login)
 		auth.POST("/logout", h.Logout)
+		auth.POST("/verify", h.VerifyEmail)
+		auth.POST("/forgot", h.Forgot)
+		auth.POST("/reset", h.ResetPassword)
 	}
 
 	me := g.Group("/v1/me", SameOrigin(), h.Session())
@@ -62,6 +65,7 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		me.GET("", h.Me)
 		me.PATCH("", h.ChangePassword)
 		me.DELETE("", h.DeleteMe)
+		me.POST("/verify-email", h.ResendVerification)
 		me.GET("/engines", h.MyEngines)
 		me.GET("/sites", h.MySites)
 		me.POST("/sites", h.CreateMySite)
@@ -98,6 +102,7 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		admin.GET("/accounts/:id", h.GetAccount)
 		admin.PATCH("/accounts/:id", h.UpdateAccount)
 		admin.DELETE("/accounts/:id", h.DeleteAccount)
+		admin.POST("/accounts/:id/reset-link", h.ResetLink)
 	}
 	return g
 }

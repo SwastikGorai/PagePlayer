@@ -18,6 +18,7 @@ const (
 	loginPerEmailMin = 10
 	verifyPerMin     = 10
 	prewarmPerMin    = 1
+	mailPerMin       = 2
 )
 
 func SameOrigin() gin.HandlerFunc {
@@ -68,7 +69,49 @@ func (h *Handlers) Signup(c *gin.Context) {
 		return
 	}
 	account, token, err := h.svc.Signup(c.Request.Context(), req.Email, req.Password)
+	if err == nil && token == "" {
+		h.reply(c, http.StatusAccepted, gin.H{"check_email": true}, nil)
+		return
+	}
 	h.signIn(c, http.StatusCreated, account, token, err)
+}
+
+func (h *Handlers) VerifyEmail(c *gin.Context) {
+	var req TokenRequest
+	if h.limiter.reject(c, "token:"+c.ClientIP(), loginPerIPMin) || !bind(c, &req) {
+		return
+	}
+	h.reply(c, http.StatusOK, gin.H{}, h.svc.VerifyEmail(c.Request.Context(), req.Token))
+}
+
+func (h *Handlers) ResendVerification(c *gin.Context) {
+	if h.limiter.reject(c, "resend:"+account(c).ID, mailPerMin) {
+		return
+	}
+	h.reply(c, http.StatusOK, gin.H{}, h.svc.ResendVerification(c.Request.Context(), account(c)))
+}
+
+func (h *Handlers) Forgot(c *gin.Context) {
+	var req EmailRequest
+	if h.limiter.reject(c, "forgot:"+c.ClientIP(), signupPerIPMin) || !bind(c, &req) ||
+		h.limiter.reject(c, "forgot:"+strings.ToLower(strings.TrimSpace(req.Email)), mailPerMin) {
+		return
+	}
+	h.svc.Forgot(req.Email)
+	h.reply(c, http.StatusOK, gin.H{}, nil)
+}
+
+func (h *Handlers) ResetPassword(c *gin.Context) {
+	var req ResetRequest
+	if h.limiter.reject(c, "token:"+c.ClientIP(), loginPerIPMin) || !bind(c, &req) {
+		return
+	}
+	h.reply(c, http.StatusOK, gin.H{}, h.svc.ResetPassword(c.Request.Context(), req.Token, req.Password))
+}
+
+func (h *Handlers) ResetLink(c *gin.Context) {
+	url, err := h.svc.ResetLink(c.Request.Context(), c.Param("id"))
+	h.reply(c, http.StatusOK, gin.H{"url": url}, err)
 }
 
 func (h *Handlers) Login(c *gin.Context) {

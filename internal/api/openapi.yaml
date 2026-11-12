@@ -79,6 +79,8 @@ paths:
       description: >
         Controlled by SIGNUP_MODE. closed answers 403; approval creates a pending account that
         cannot create sites until an operator activates it; open creates an active account.
+        When the server sends mail, an account also cannot create sites before its email
+        address is confirmed.
         Limited per IP. Browser requests from another origin are rejected.
       requestBody:
         required: true
@@ -87,13 +89,18 @@ paths:
             schema: {$ref: "#/components/schemas/Credentials"}
       responses:
         "201":
-          description: The account; the session is set as the pp_session cookie
+          description: The account; the session is set as the pp_session cookie. Only when the server sends no mail.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Account"}
-        "400": {description: Not a plain email address, or a password outside 10 to 72 characters}
+        "202":
+          description: >
+            When the server sends mail: check_email is true and no session is set. The answer is
+            the same for a new and an existing email. A new or unconfirmed address gets a
+            confirmation link; a confirmed one gets a note that the account exists.
+        "400": {description: "Not a plain email address, a blocked email domain, or a password outside 10 to 72 characters"}
         "403": {description: Signups are closed, or a cross-origin request}
-        "409": {description: An account with this email exists}
+        "409": {description: An account with this email exists. Only when the server sends no mail.}
         "429": {description: Rate limit exceeded}
   /v1/auth/login:
     post:
@@ -118,12 +125,51 @@ paths:
       summary: End the session and clear the cookie
       responses:
         "200": {description: Signed out}
+  /v1/auth/verify:
+    post:
+      summary: Confirm an email address with the token from the mailed link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [token], properties: {token: {type: string}}}
+      responses:
+        "200": {description: Confirmed}
+        "400": {description: The link was used already, replaced by a newer one, or is older than 24 hours}
+        "429": {description: Rate limit exceeded}
+  /v1/auth/forgot:
+    post:
+      summary: Mail a password reset link
+      description: Always answers 200, whether or not the address has an account. Does nothing without SMTP_URL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [email], properties: {email: {type: string}}}
+      responses:
+        "200": {description: Accepted}
+        "429": {description: Rate limit exceeded}
+  /v1/auth/reset:
+    post:
+      summary: Set a new password with the token from a reset link
+      description: Ends every session of the account and counts as confirming the email address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [token, password], properties: {token: {type: string}, password: {type: string}}}
+      responses:
+        "200": {description: Password changed}
+        "400": {description: "A password outside 10 to 72 characters, or a link that was used or has expired (1 hour by mail, 24 hours from the console)"}
+        "429": {description: Rate limit exceeded}
   /v1/plans:
     get:
       summary: The public plans and the signup mode
       responses:
         "200":
-          description: "signup_mode (closed, approval or open) and the plans marked public"
+          description: >
+            signup_mode (closed, approval or open), mail (whether the server sends mail),
+            terms_url and privacy_url when set, and the plans marked public
   /v1/me:
     get:
       summary: The signed-in account with its plan and this month's usage
@@ -168,6 +214,15 @@ paths:
         "200": {description: Deleted}
         "400": {description: Wrong password}
         "401": {description: Not signed in}
+  /v1/me/verify-email:
+    post:
+      summary: Send the confirmation mail again
+      security: [{session: []}]
+      responses:
+        "200": {description: Sent; earlier links stop working}
+        "400": {description: The address is confirmed, or the server sends no mail}
+        "401": {description: Not signed in}
+        "429": {description: Rate limit exceeded}
   /v1/me/engines:
     get:
       summary: The TTS engines the account's plan allows, with their voices
@@ -510,6 +565,15 @@ paths:
         - {name: q, in: query, schema: {type: string}, description: Part of an email address}
       responses:
         "200": {description: Accounts}
+  /admin/accounts/{id}/reset-link:
+    post:
+      summary: Make a password reset link for an account, to pass on by hand
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: "url, valid once for 24 hours; an earlier reset link of the account stops working"}
+        "404": {description: Unknown account}
   /admin/accounts/{id}:
     get:
       summary: One account with its plan
@@ -582,6 +646,8 @@ components:
         email: {type: string}
         status: {type: string, enum: [pending, active, suspended]}
         created_at: {type: string, format: date-time}
+        email_verified_at: {type: string, format: date-time, nullable: true}
+        needs_email_verification: {type: boolean, description: "On /v1/me: true when the server sends mail and the address is unconfirmed; such an account cannot create a site"}
     Result:
       type: object
       required: [status]

@@ -77,6 +77,10 @@ async function accounts(status = '', q = '') {
       h('div', { class: 'row' },
         a.status !== 'active' && action(a.status === 'pending' ? 'Approve' : 'Reactivate', () => patch(a.id, { status: 'active' })),
         a.status !== 'suspended' && action('Suspend', () => patch(a.id, { status: 'suspended' })),
+        action('Reset link', async () => {
+          const { url } = await api('POST', `/admin/accounts/${a.id}/reset-link`);
+          window.prompt(`Send this link to ${a.email}. It lets them choose a new password, once, within 24 hours.`, url);
+        }),
         action('Delete', async () => {
           if (!confirmTyped(a.email, `Delete ${a.email} and all its sites?`)) return;
           await api('DELETE', `/admin/accounts/${a.id}`);
