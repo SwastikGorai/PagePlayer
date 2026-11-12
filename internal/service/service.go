@@ -59,6 +59,8 @@ type Config struct {
 	PlaybackMode  config.PlaybackMode
 	RevalidateTTL time.Duration
 	Version       string
+	SignupMode    config.SignupMode
+	SessionTTL    time.Duration
 }
 
 type Service struct {

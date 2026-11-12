@@ -59,6 +59,7 @@ func (a *app) service(pool *worker.Pool) *service.Service {
 		Cfg: service.Config{
 			PublicBaseURL: a.cfg.PublicBaseURL, AudioBaseURL: a.cfg.AudioBaseURL, PlaybackMode: a.cfg.PlaybackMode,
 			RevalidateTTL: a.cfg.RevalidateTTL, Version: version,
+			SignupMode: a.cfg.SignupMode, SessionTTL: a.cfg.SessionTTL,
 		},
 	}
 }

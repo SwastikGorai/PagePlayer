@@ -28,6 +28,7 @@ import (
 const (
 	minImagePx = 1400
 	maxImagePx = 3000
+	maxDomains = 10
 )
 
 var (
@@ -101,16 +102,17 @@ func (in SiteInput) apply(site *store.Site) {
 }
 
 func (s *Service) validate(ctx context.Context, site *store.Site, before store.Site) error {
-	for i, d := range site.Domains {
-		site.Domains[i] = strings.ToLower(strings.TrimSpace(d))
-	}
+	site.Domains, site.PendingDomains = normalizeDomains(site.Domains), normalizeDomains(site.PendingDomains)
+	claimed := len(site.Domains) + len(site.PendingDomains)
 	switch {
 	case !slugPattern.MatchString(site.Slug):
 		return fail(Invalid, "slug must be lowercase letters, digits and dashes")
 	case strings.TrimSpace(site.Name) == "":
 		return fail(Invalid, "name is required")
-	case len(site.Domains) == 0:
+	case claimed == 0:
 		return fail(Invalid, "at least one domain is required")
+	case claimed > maxDomains:
+		return fail(Invalid, fmt.Sprintf("a site can have at most %d domains", maxDomains))
 	case site.Speed < 0.25 || site.Speed > 4:
 		return fail(Invalid, "speed must be between 0.25 and 4")
 	case site.QuotaCharsPerDay < 0 || site.MaxNewPostsPerDay < 0:
@@ -122,7 +124,16 @@ func (s *Service) validate(ctx context.Context, site *store.Site, before store.S
 	case len(site.FeedCategory) > 100 || len(site.FeedTitle) > 255 || len(site.FeedDescription) > 4000:
 		return fail(Invalid, "feed_title, feed_category or feed_description is too long")
 	}
-	for _, d := range site.Domains {
+	if site.AccountID != nil {
+		plan, err := s.planOf(ctx, *site.AccountID)
+		if err != nil {
+			return err
+		}
+		if !plan.Allows(site.Engine) {
+			return planEngineError(plan, site.Engine)
+		}
+	}
+	for _, d := range append(slices.Clone(site.Domains), site.PendingDomains...) {
 		if !domainPattern.MatchString(d) {
 			return fail(Invalid, fmt.Sprintf("domain %q must be a bare hostname such as blog.example.com", d))
 		}
@@ -139,7 +150,7 @@ func (s *Service) validate(ctx context.Context, site *store.Site, before store.S
 	}
 	if site.SitemapURL != "" {
 		u, err := url.Parse(site.SitemapURL)
-		if err != nil || !extract.AllowedHost(u.Hostname(), site.Domains) || (u.Scheme != "http" && u.Scheme != "https") {
+		if err != nil || len(site.Domains) == 0 || !extract.AllowedHost(u.Hostname(), site.Domains) || (u.Scheme != "http" && u.Scheme != "https") {
 			return fail(Invalid, "sitemap_url must be an http(s) URL on one of the site's domains")
 		}
 	}
@@ -161,6 +172,16 @@ func (s *Service) validate(ctx context.Context, site *store.Site, before store.S
 	return nil
 }
 
+func normalizeDomains(domains []string) []string {
+	out := make([]string, 0, len(domains))
+	for _, d := range domains {
+		if d = strings.ToLower(strings.TrimSpace(d)); !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
 func newKeys(site *store.Site) string {
 	secret := "sk_" + randomHex(24)
 	site.SiteKey, site.SecretHash = "pk_"+randomHex(16), hashSecret(secret)
@@ -168,10 +189,59 @@ func newKeys(site *store.Site) string {
 }
 
 func (s *Service) CreateSite(ctx context.Context, in SiteInput) (SiteWithSecret, error) {
-	site := store.Site{Engine: "kokoro", Speed: 1}
+	return s.createSite(ctx, in, nil)
+}
+
+func (s *Service) CreateSiteFor(ctx context.Context, account store.Account, in SiteInput) (SiteWithSecret, error) {
+	if account.Status != store.AccountActive {
+		return SiteWithSecret{}, fail(Forbidden, "this account is "+account.Status+" and cannot create sites")
+	}
+	plan, err := s.DB.PlanByID(ctx, account.PlanID)
+	if err != nil {
+		return SiteWithSecret{}, err
+	}
+	count, err := s.DB.CountSitesByAccount(ctx, account.ID)
+	if err != nil {
+		return SiteWithSecret{}, err
+	}
+	if plan.MaxSites > 0 && count >= plan.MaxSites {
+		return SiteWithSecret{}, fail(Conflict, fmt.Sprintf("your plan allows %d sites", plan.MaxSites))
+	}
+	if in.Engine == nil && len(plan.Engines) > 0 {
+		in.Engine = &plan.Engines[0]
+	}
+	in.QuotaCharsPerDay, in.MaxNewPostsPerDay, in.Status = nil, nil, nil
+	return s.createSite(ctx, in, &account.ID)
+}
+
+func (s *Service) planOf(ctx context.Context, accountID string) (store.Plan, error) {
+	account, err := s.DB.AccountByID(ctx, accountID)
+	if err != nil {
+		return store.Plan{}, err
+	}
+	return s.DB.PlanByID(ctx, account.PlanID)
+}
+
+func (s *Service) SiteFor(ctx context.Context, accountID, id string) (store.Site, error) {
+	site, err := s.Site(ctx, id)
+	if err == nil && (site.AccountID == nil || *site.AccountID != accountID) {
+		return store.Site{}, errNotFound
+	}
+	return site, err
+}
+
+func (s *Service) SitesFor(ctx context.Context, accountID string) ([]store.Site, error) {
+	return s.DB.ListSitesByAccount(ctx, accountID)
+}
+
+func (s *Service) createSite(ctx context.Context, in SiteInput, accountID *string) (SiteWithSecret, error) {
+	site := store.Site{Engine: "kokoro", Speed: 1, AccountID: accountID}
 	set(&site.Slug, in.Slug)
 	in.apply(&site)
 	site.Status = store.SiteActive
+	if accountID != nil {
+		site.Domains, site.PendingDomains = nil, site.Domains
+	}
 	if err := s.validate(ctx, &site, store.Site{}); err != nil {
 		return SiteWithSecret{}, err
 	}
@@ -200,6 +270,30 @@ func (s *Service) UpdateSite(ctx context.Context, id string, in SiteInput) (stor
 	if err != nil {
 		return site, err
 	}
+	return s.updateSite(ctx, site, in)
+}
+
+func (s *Service) UpdateSiteFor(ctx context.Context, accountID, id string, in SiteInput) (store.Site, error) {
+	site, err := s.SiteFor(ctx, accountID, id)
+	if err != nil {
+		return site, err
+	}
+	in.QuotaCharsPerDay, in.MaxNewPostsPerDay, in.Status = nil, nil, nil
+	if in.Domains != nil {
+		verified, pending := []string{}, []string{}
+		for _, d := range normalizeDomains(*in.Domains) {
+			if slices.Contains(site.Domains, d) {
+				verified = append(verified, d)
+			} else {
+				pending = append(pending, d)
+			}
+		}
+		in.Domains, site.PendingDomains = &verified, pending
+	}
+	return s.updateSite(ctx, site, in)
+}
+
+func (s *Service) updateSite(ctx context.Context, site store.Site, in SiteInput) (store.Site, error) {
 	if in.Slug != nil && *in.Slug != site.Slug {
 		return site, fail(Invalid, "slug cannot change: feed URLs depend on it")
 	}
@@ -209,6 +303,67 @@ func (s *Service) UpdateSite(ctx context.Context, id string, in SiteInput) (stor
 		return site, err
 	}
 	return s.DB.UpdateSite(ctx, site)
+}
+
+func (s *Service) VerifyDomain(ctx context.Context, accountID, id, pageURL string) (store.Site, error) {
+	site, err := s.SiteFor(ctx, accountID, id)
+	if err != nil {
+		return site, err
+	}
+	normalized, err := extract.NormalizeURL(pageURL)
+	if err != nil {
+		return site, fail(Invalid, err.Error())
+	}
+	u, _ := url.Parse(normalized)
+	host := strings.ToLower(u.Hostname())
+	if !slices.Contains(site.PendingDomains, host) {
+		return site, fail(Invalid, fmt.Sprintf("%s is not one of this site's unverified domains", host))
+	}
+	page, err := s.Fetcher.Fetch(ctx, normalized, []string{host}, "", "")
+	if err != nil {
+		return site, fail(Invalid, "the page could not be fetched: "+err.Error())
+	}
+	if page.Status != http.StatusOK {
+		return site, fail(Invalid, fmt.Sprintf("the page answered %d", page.Status))
+	}
+	if !extract.HasBadge(page.Body, site.SiteKey) {
+		return site, fail(Invalid, `no <script data-site-key="`+site.SiteKey+`"> tag was found in the page's HTML. `+
+			"If a tag manager adds the badge, put the tag in the HTML of one page for this check")
+	}
+	if err := s.DB.VerifyDomain(ctx, site.ID, host); errors.Is(err, store.ErrNoRow) {
+		return site, fail(Conflict, host+" is already verified for another site")
+	} else if err != nil {
+		return site, err
+	}
+	return s.Site(ctx, id)
+}
+
+func (s *Service) DeleteSite(ctx context.Context, id string) error {
+	site, err := s.Site(ctx, id)
+	if err != nil {
+		return err
+	}
+	site.Status = store.SiteSuspended
+	if _, err := s.DB.UpdateSite(ctx, site); err != nil {
+		return err
+	}
+	keys, err := s.DB.BlobKeys(ctx, id)
+	if err != nil {
+		return err
+	}
+	for _, key := range keys {
+		if err := s.Blobs.Delete(ctx, key); err != nil && !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
+	}
+	return lookup(s.DB.DeleteSite(ctx, id))
+}
+
+func (s *Service) DeleteSiteFor(ctx context.Context, accountID, id string) error {
+	if _, err := s.SiteFor(ctx, accountID, id); err != nil {
+		return err
+	}
+	return s.DeleteSite(ctx, id)
 }
 
 func (s *Service) RotateKeys(ctx context.Context, id string) (SiteWithSecret, error) {
@@ -269,6 +424,13 @@ func (s *Service) Feed(ctx context.Context, slug string) (Feed, error) {
 	}
 	if err != nil {
 		return Feed{}, err
+	}
+	limits, err := s.DB.Limits(ctx, site.ID)
+	if err != nil {
+		return Feed{}, err
+	}
+	if !limits.AccountActive {
+		return Feed{}, errNotFound
 	}
 	items, err := s.DB.FeedItems(ctx, site.ID, feed.MaxItems)
 	if err != nil {

@@ -22,6 +22,8 @@ x-app-env: &app-env
   MIN_ARTICLE_WORDS: ${MIN_ARTICLE_WORDS:-}
   RETENTION_DAYS: ${RETENTION_DAYS:-}
   ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+  SIGNUP_MODE: ${SIGNUP_MODE:-}
+  SESSION_TTL: ${SESSION_TTL:-}
 
 x-garage-env: &garage-env
   GARAGE_CONFIG_FILE: /etc/garage/garage.toml

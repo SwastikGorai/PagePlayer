@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type Site struct {
@@ -30,6 +32,8 @@ type Site struct {
 	FeedCategory      string    `db:"feed_category" json:"feed_category"`
 	FeedExplicit      bool      `db:"feed_explicit" json:"feed_explicit"`
 	FeedOwnerEmail    string    `db:"feed_owner_email" json:"feed_owner_email"`
+	AccountID         *string   `db:"account_id" json:"account_id"`
+	PendingDomains    []string  `db:"pending_domains" json:"pending_domains"`
 }
 
 type FeedItem struct {
@@ -111,11 +115,13 @@ func (db *DB) CreateSite(ctx context.Context, s Site) (Site, error) {
 	return one[Site](ctx, db, `
 		INSERT INTO sites (slug, name, site_key, secret_hash, domains, content_selector, exclude_selectors,
 			engine, voice, speed, quota_chars_per_day, max_new_posts_per_day, sitemap_url, feed_title,
-			feed_description, feed_author, feed_image_url, feed_category, feed_explicit, feed_owner_email)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) RETURNING *`,
-		s.Slug, s.Name, s.SiteKey, s.SecretHash, s.Domains, s.ContentSelector, orEmpty(s.ExcludeSelectors),
+			feed_description, feed_author, feed_image_url, feed_category, feed_explicit, feed_owner_email, account_id,
+			pending_domains)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22) RETURNING *`,
+		s.Slug, s.Name, s.SiteKey, s.SecretHash, orEmpty(s.Domains), s.ContentSelector, orEmpty(s.ExcludeSelectors),
 		s.Engine, s.Voice, s.Speed, s.QuotaCharsPerDay, s.MaxNewPostsPerDay, s.SitemapURL, s.FeedTitle,
-		s.FeedDescription, s.FeedAuthor, s.FeedImageURL, s.FeedCategory, s.FeedExplicit, s.FeedOwnerEmail)
+		s.FeedDescription, s.FeedAuthor, s.FeedImageURL, s.FeedCategory, s.FeedExplicit, s.FeedOwnerEmail, s.AccountID,
+		orEmpty(s.PendingDomains))
 }
 
 func (db *DB) UpdateSite(ctx context.Context, s Site) (Site, error) {
@@ -123,11 +129,31 @@ func (db *DB) UpdateSite(ctx context.Context, s Site) (Site, error) {
 		UPDATE sites SET name = $2, domains = $3, content_selector = $4, exclude_selectors = $5, engine = $6,
 			voice = $7, speed = $8, quota_chars_per_day = $9, max_new_posts_per_day = $10, status = $11,
 			site_key = $12, secret_hash = $13, sitemap_url = $14, feed_title = $15, feed_description = $16,
-			feed_author = $17, feed_image_url = $18, feed_category = $19, feed_explicit = $20, feed_owner_email = $21
+			feed_author = $17, feed_image_url = $18, feed_category = $19, feed_explicit = $20, feed_owner_email = $21,
+			pending_domains = $22
 		WHERE id = $1 RETURNING *`,
-		s.ID, s.Name, s.Domains, s.ContentSelector, orEmpty(s.ExcludeSelectors), s.Engine,
+		s.ID, s.Name, orEmpty(s.Domains), s.ContentSelector, orEmpty(s.ExcludeSelectors), s.Engine,
 		s.Voice, s.Speed, s.QuotaCharsPerDay, s.MaxNewPostsPerDay, s.Status, s.SiteKey, s.SecretHash,
-		s.SitemapURL, s.FeedTitle, s.FeedDescription, s.FeedAuthor, s.FeedImageURL, s.FeedCategory, s.FeedExplicit, s.FeedOwnerEmail)
+		s.SitemapURL, s.FeedTitle, s.FeedDescription, s.FeedAuthor, s.FeedImageURL, s.FeedCategory, s.FeedExplicit, s.FeedOwnerEmail,
+		orEmpty(s.PendingDomains))
+}
+
+func (db *DB) VerifyDomain(ctx context.Context, siteID, domain string) error {
+	return db.exec(ctx, `
+		UPDATE sites SET domains = array_append(domains, $2), pending_domains = array_remove(pending_domains, $2)
+		WHERE id = $1 AND $2 = ANY(pending_domains)
+			AND NOT EXISTS (SELECT 1 FROM sites o WHERE o.id <> $1 AND $2 = ANY(o.domains))`, siteID, domain)
+}
+
+func (db *DB) BlobKeys(ctx context.Context, siteID string) ([]string, error) {
+	rows, _ := db.Pool.Query(ctx, `
+		SELECT blob_key FROM segments WHERE site_id = $1
+		UNION ALL SELECT audio_key FROM revisions WHERE site_id = $1 AND audio_key <> ''`, siteID)
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+func (db *DB) DeleteSite(ctx context.Context, id string) error {
+	return db.exec(ctx, `DELETE FROM sites WHERE id = $1`, id)
 }
 
 func orEmpty(s []string) []string {
@@ -278,6 +304,13 @@ func (db *DB) PutSegment(ctx context.Context, s Segment, chars int) error {
 	_, err = db.Pool.Exec(ctx, `
 		INSERT INTO usage (site_id, day, chars) VALUES ($1, current_date, $2)
 		ON CONFLICT (site_id, day) DO UPDATE SET chars = usage.chars + EXCLUDED.chars`, s.SiteID, chars)
+	if err != nil {
+		return err
+	}
+	_, err = db.Pool.Exec(ctx, `
+		INSERT INTO account_usage (account_id, day, chars)
+		SELECT account_id, current_date, $2 FROM sites WHERE id = $1 AND account_id IS NOT NULL
+		ON CONFLICT (account_id, day) DO UPDATE SET chars = account_usage.chars + EXCLUDED.chars`, s.SiteID, chars)
 	return err
 }
 

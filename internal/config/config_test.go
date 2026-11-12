@@ -62,6 +62,9 @@ func TestDefaults(t *testing.T) {
 	if c.TTSThreads != 4 || c.MaxNewPostsPerSitePerDay != 200 || c.MinArticleWords != 150 || c.RetentionDays != 30 {
 		t.Errorf("ints: %+v", c)
 	}
+	if c.SignupMode != SignupClosed || c.SessionTTL != 720*time.Hour {
+		t.Errorf("SIGNUP_MODE=%q SESSION_TTL=%v", c.SignupMode, c.SessionTTL)
+	}
 	want := TTSEndpoint{URL: "http://tts:8000", Engine: "kokoro", Concurrency: 1}
 	if len(c.TTSEndpoints) != 1 || c.TTSEndpoints[0] != want {
 		t.Errorf("TTS_ENDPOINTS = %+v", c.TTSEndpoints)
@@ -93,6 +96,8 @@ func TestInvalidValues(t *testing.T) {
 		"MAX_NEW_POSTS_PER_SITE_PER_DAY": "0",
 		"MIN_ARTICLE_WORDS":              "-3",
 		"RETENTION_DAYS":                 "1.5",
+		"SIGNUP_MODE":                    "invite",
+		"SESSION_TTL":                    "30",
 	}
 	for key, val := range cases {
 		t.Run(key, func(t *testing.T) {

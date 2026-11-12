@@ -36,10 +36,17 @@ func (s *Submitter) Post(ctx context.Context, site store.Site, rawURL string) (s
 		return store.Post{}, false, err
 	}
 	u, _ := url.Parse(normalized)
-	if !extract.AllowedHost(u.Hostname(), site.Domains) {
+	if len(site.Domains) == 0 || !extract.AllowedHost(u.Hostname(), site.Domains) {
 		return store.Post{}, false, fmt.Errorf("%w: %s", ErrDomain, u.Hostname())
 	}
-	dailyCap := site.MaxNewPostsPerDay
+	limits, err := s.DB.Limits(ctx, site.ID)
+	if err != nil {
+		return store.Post{}, false, err
+	}
+	if !limits.AccountActive {
+		return store.Post{}, false, ErrSuspended
+	}
+	dailyCap := limits.NewPostsPerDay
 	if dailyCap <= 0 {
 		dailyCap = s.DefaultCap
 	}

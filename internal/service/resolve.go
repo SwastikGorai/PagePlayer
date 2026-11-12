@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -65,12 +66,23 @@ func (s *Service) audioURL(key string) string {
 	return strings.TrimRight(s.Cfg.AudioBaseURL, "/") + "/" + key
 }
 
+func unverified(site store.Site, rawURL string) error {
+	u, err := url.Parse(rawURL)
+	if err == nil && slices.Contains(site.PendingDomains, strings.ToLower(u.Hostname())) {
+		return fail(Forbidden, "this domain is not verified yet: open your dashboard and press Check my page")
+	}
+	return nil
+}
+
 func checkOrigin(site store.Site, origin string) error {
 	if origin == "" {
 		return nil
 	}
 	u, err := url.Parse(origin)
-	if err != nil || !extract.AllowedHost(u.Hostname(), site.Domains) {
+	if err != nil || len(site.Domains) == 0 || !extract.AllowedHost(u.Hostname(), site.Domains) {
+		if err := unverified(site, origin); err != nil {
+			return err
+		}
 		return fail(Forbidden, "this origin is not registered for the site")
 	}
 	return nil
@@ -79,7 +91,12 @@ func checkOrigin(site store.Site, origin string) error {
 func (s *Service) post(ctx context.Context, site store.Site, rawURL string) (store.Post, error) {
 	post, _, err := s.Submit.Post(ctx, site, rawURL)
 	switch {
-	case errors.Is(err, worker.ErrSuspended), errors.Is(err, worker.ErrDomain):
+	case errors.Is(err, worker.ErrDomain):
+		if err := unverified(site, rawURL); err != nil {
+			return post, err
+		}
+		return post, fail(Forbidden, err.Error())
+	case errors.Is(err, worker.ErrSuspended):
 		return post, fail(Forbidden, err.Error())
 	case errors.Is(err, extract.ErrInvalidURL):
 		return post, fail(Invalid, err.Error())

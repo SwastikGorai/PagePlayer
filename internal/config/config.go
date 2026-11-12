@@ -26,6 +26,14 @@ func PlaybackModeFor(engine string) PlaybackMode {
 	return PlaybackBackground
 }
 
+type SignupMode string
+
+const (
+	SignupClosed   SignupMode = "closed"
+	SignupApproval SignupMode = "approval"
+	SignupOpen     SignupMode = "open"
+)
+
 type TTSEndpoint struct {
 	URL         string
 	Engine      string
@@ -69,6 +77,8 @@ type Config struct {
 	MinArticleWords          int
 	RetentionDays            int
 	AdminToken               Secret
+	SignupMode               SignupMode
+	SessionTTL               time.Duration
 }
 
 func Load() (*Config, error) {
@@ -108,6 +118,8 @@ func LoadFrom(lookup LookupFunc, readFile ReadFileFunc) (*Config, error) {
 	c.MinArticleWords = l.positiveInt("MIN_ARTICLE_WORDS", 150)
 	c.RetentionDays = l.positiveInt("RETENTION_DAYS", 30)
 	c.AdminToken = l.secret("ADMIN_TOKEN", false)
+	c.SignupMode = l.signupMode("SIGNUP_MODE")
+	c.SessionTTL = l.duration("SESSION_TTL", 720*time.Hour)
 
 	if len(l.errs) > 0 {
 		return nil, errors.Join(l.errs...)
@@ -140,6 +152,8 @@ func (c *Config) Redacted() string {
 	w("MIN_ARTICLE_WORDS", c.MinArticleWords)
 	w("RETENTION_DAYS", c.RetentionDays)
 	w("ADMIN_TOKEN", c.AdminToken)
+	w("SIGNUP_MODE", c.SignupMode)
+	w("SESSION_TTL", c.SessionTTL)
 	return b.String()
 }
 
@@ -237,6 +251,16 @@ func (l *loader) playbackMode(key string) PlaybackMode {
 	}
 	l.fail(key, fmt.Sprintf("must be auto, progressive or background, got %q", v))
 	return PlaybackAuto
+}
+
+func (l *loader) signupMode(key string) SignupMode {
+	v := SignupMode(strings.ToLower(l.str(key, string(SignupClosed))))
+	switch v {
+	case SignupClosed, SignupApproval, SignupOpen:
+		return v
+	}
+	l.fail(key, fmt.Sprintf("must be closed, approval or open, got %q", v))
+	return SignupClosed
 }
 
 func (l *loader) secret(key string, required bool) Secret {

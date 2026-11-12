@@ -14,6 +14,19 @@ type PostPatchRequest struct {
 	InFeed *bool `json:"in_feed"`
 }
 
+type CredentialsRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type VerifyDomainRequest struct {
+	URL string `json:"url"`
+}
+
+type PasswordRequest struct {
+	Password string `json:"password"`
+}
+
 type ErrorResponse struct {
 	Error string `json:"error"`
 }

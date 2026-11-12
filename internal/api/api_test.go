@@ -40,7 +40,7 @@ func setup(t *testing.T) *env {
 		DB: db, Queue: q, Blobs: blobs, Submit: &worker.Submitter{DB: db, Queue: q, DefaultCap: 3},
 		Fetcher: &extract.Fetcher{AllowPrivate: true},
 		Cfg: service.Config{PublicBaseURL: "http://pod.test", AudioBaseURL: "http://audio.test/audio", PlaybackMode: "auto",
-			RevalidateTTL: time.Hour, Version: "test"},
+			RevalidateTTL: time.Hour, Version: "test", SignupMode: "open", SessionTTL: time.Hour},
 	}
 	e := &env{t: t, s: s, srv: httptest.NewServer(router(s, "admin-token")), blob: blobs}
 	t.Cleanup(e.srv.Close)
@@ -50,6 +50,12 @@ func setup(t *testing.T) *env {
 	}
 	e.site, _ = db.SiteBySlug(ctx, "blog")
 	return e
+}
+
+func newPlainServer(t *testing.T) string {
+	srv := httptest.NewServer(router(&service.Service{}, ""))
+	t.Cleanup(srv.Close)
+	return srv.URL
 }
 
 func router(s *service.Service, adminToken string) http.Handler {
