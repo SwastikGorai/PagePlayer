@@ -38,6 +38,8 @@ type Result struct {
 	JobID      string    `json:"job_id,omitempty"`
 	Segments   []Segment `json:"segments,omitempty"`
 	GapMS      int       `json:"gap_ms,omitempty"`
+	Engine     string    `json:"engine,omitempty"`
+	Voice      string    `json:"voice,omitempty"`
 	Error      string    `json:"error,omitempty"`
 }
 
@@ -140,7 +142,7 @@ func (s *Service) resolvePost(ctx context.Context, site store.Site, post store.P
 		if err != nil {
 			return Result{}, err
 		}
-		res := Result{Status: StatusReady, Mode: s.mode(site), AudioURL: s.audioURL(rev.AudioKey), DurationMS: rev.DurationMS, Title: post.Title}
+		res := Result{Status: StatusReady, Mode: s.mode(site), AudioURL: s.audioURL(rev.AudioKey), DurationMS: rev.DurationMS, Title: post.Title, Engine: site.Engine, Voice: site.Voice}
 		if stale && enqueue {
 			if _, err := s.Submit.Enqueue(ctx, site, post.ID, queue.KindRevalidate, queue.PriorityRevalidate); err != nil {
 				return Result{}, err
@@ -175,11 +177,11 @@ func (s *Service) resolvePost(ctx context.Context, site store.Site, post store.P
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Status: StatusPreparing, Mode: s.mode(site), JobID: id}, nil
+	return Result{Status: StatusPreparing, Mode: s.mode(site), JobID: id, Engine: site.Engine, Voice: site.Voice}, nil
 }
 
 func (s *Service) preparing(ctx context.Context, site store.Site, job queue.Job) (Result, error) {
-	res := Result{Status: StatusPreparing, Mode: s.mode(site), JobID: job.ID, GapMS: audio.GapMS}
+	res := Result{Status: StatusPreparing, Mode: s.mode(site), JobID: job.ID, GapMS: audio.GapMS, Engine: site.Engine, Voice: site.Voice}
 	if job.RevisionID == nil {
 		return res, nil
 	}

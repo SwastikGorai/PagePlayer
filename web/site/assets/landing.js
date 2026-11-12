@@ -185,7 +185,7 @@ function hero() {
 
 const WAY_HEIGHTS = [10, 16, 22, 14, 26, 18, 12, 20, 24, 15, 9, 19, 23, 13];
 const WAYS = [
-  ['Readers listen.', 'One badge on every article. Keyboard-accessible, loads async, about 3 KB gzipped.', 'Early: untested on phones', 'iiiiiirmmmmmmm'],
+  ['Readers listen.', 'One badge on every article. Keyboard-accessible, loads async, about 5 KB gzipped.', 'Early: untested on phones', 'iiiiiirmmmmmmm'],
   ['Podcast apps subscribe.', 'A real RSS feed with exact enclosure lengths, durations and stable GUIDs.', 'Early: podcast validators not run yet', 'iiiiiiiiiiiiii'],
   ['You pay for TTS once.', 'Same article, same voice: zero TTS calls on repeat.', 'Early development', 'tttttttttttttt'],
 ];
@@ -197,7 +197,7 @@ function ways() {
 /* ---------- 4 how it works ---------- */
 
 const STOPS = [
-  ['Badge', 'browser', 'Sends only {site_key, url}. About 3 KB gzipped, loaded async, never blocks the host page.', ['mouse-pointer-click']],
+  ['Badge', 'browser', 'Sends only {site_key, url}. About 5 KB gzipped, loaded async, never blocks the host page.', ['mouse-pointer-click']],
   ['Go API', 'one process', 'Answers POST /v1/resolve and serves /audio/*. One Go binary runs the API and the worker in the same process.', ['server']],
   ['Database', 'state + queue', 'The only datastore, and the queue. A claim is one short transaction; after that only a lease guards the job.', ['database']],
   ['Worker', 'same process', 'Claims jobs with FOR UPDATE SKIP LOCKED. Makes the short first chunk before anything else, and lets visitor jobs jump ahead of pre-warm work.', ['hard-hat']],

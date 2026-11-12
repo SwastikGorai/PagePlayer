@@ -1,6 +1,6 @@
 # Badge
 
-`badge.js` is the embeddable player: one dependency-free script, about 3 KB gzipped
+`badge.js` is the embeddable player: one dependency-free script, about 5 KB gzipped
 (CI fails above 25 KB). The server embeds it and serves it at `/badge.js`.
 
 ## Embed
@@ -13,7 +13,7 @@
 |---|---|
 | `data-site-key` | The site's public key (required). |
 | `data-target` | CSS selector of the element to mount in. Default: where the script tag is, or the top of `<article>`/`<main>` when the tag is in `<head>`. |
-| `data-label` | Button text. Default: "Listen to this article". |
+| `data-label` | Text next to the play button. Default: "Listen". |
 | `data-api` | API base URL. Default: the origin the script was loaded from. |
 
 The badge sends the page's `<link rel="canonical">` URL, or the address without its
@@ -23,9 +23,21 @@ The page's host must be one of the site's registered domains, or the API answers
 
 ## Styling
 
-The player is a `div.pageplayer` holding a `button` and a status `span`. It inherits the
-page's font and colour, and exposes its state as `data-state` (`idle`, `preparing`,
-`waiting`, `playing`, `paused`, `buffering`, `blocked`, `error`) for CSS.
+The player is a pill (`div.pageplayer`) with a round play button, a status line, the
+elapsed and remaining time, a waveform that marks how far the article has played, and
+the voice. It inherits the page's font and text colour; the borders, bars and secondary
+text are that colour at lower opacity, so it works on light and dark pages. The play
+button and the playhead use `--pageplayer-accent` (default `#E8462A`); set it on any
+ancestor to match your brand:
+
+```css
+.pageplayer { --pageplayer-accent: #2a6ae8; }
+```
+
+The state is exposed as `data-state` (`idle`, `preparing`, `waiting`, `playing`,
+`paused`, `buffering`, `blocked`, `error`) for CSS. Left and right arrow keys on the play
+button skip 10 seconds once the finished file is playing. The total length and the voice
+appear after the first click, because nothing is fetched before it.
 
 ## Content-Security-Policy
 

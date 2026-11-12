@@ -15,7 +15,7 @@ function element(tag) {
     insertBefore(c) { this.children.unshift(c); },
     addEventListener(name, fn) { (listeners[name] ||= []).push(fn); },
     removeEventListener(name, fn) { listeners[name] = (listeners[name] || []).filter((f) => f !== fn); },
-    fire(name) { (listeners[name] || []).slice().forEach((fn) => fn()); },
+    fire(name, ev) { (listeners[name] || []).slice().forEach((fn) => fn(ev)); },
   };
 }
 
@@ -58,9 +58,10 @@ function harness(replies) {
   };
   vm.runInNewContext(source, sandbox);
   const root = body.children[0];
-  const [button, status] = root.children;
+  const [button, text, , voice] = root.children;
+  const [status, meta] = text.children;
   const settle = () => new Promise((resolve) => setImmediate(resolve));
-  return { calls, timers, players, root, button, status, settle, tick: async () => { timers.shift()(); await settle(); } };
+  return { calls, timers, players, root, button, status, meta, voice, settle, tick: async () => { timers.shift()(); await settle(); } };
 }
 
 const seg = (i) => ({ index: i, url: `https://audio.example/audio/seg/${i}.mp3`, duration_ms: 1000 });
@@ -68,8 +69,10 @@ const seg = (i) => ({ index: i, url: `https://audio.example/audio/seg/${i}.mp3`,
 test('mounts an accessible idle button without fetching anything', () => {
   const h = harness([]);
   assert.equal(h.root.attrs['data-state'], 'idle');
-  assert.equal(h.button.textContent, 'Listen to this article');
+  assert.equal(h.status.textContent, 'Listen');
   assert.equal(h.button.attrs['aria-label'], 'Listen to this article');
+  assert.equal(h.status.attrs.role, 'status');
+  assert.equal(h.meta.textContent, '');
   assert.equal(h.status.attrs['aria-live'], 'polite');
   assert.equal(h.calls.length, 0);
 });
@@ -153,4 +156,26 @@ test('failures show a message instead of a broken player', async () => {
     assert.equal(h.root.attrs['data-state'], 'error');
     assert.match(h.status.textContent, /not available/);
   }
+});
+
+test('shows the time, the voice and seeks with the arrow keys on the finished file', async () => {
+  const h = harness([{ status: 'ready', audio_url: 'https://audio.example/audio/rev/c.mp3', duration_ms: 125000, engine: 'kokoro', voice: 'af_heart' }]);
+  h.button.fire('click');
+  await h.settle();
+  assert.equal(h.root.attrs['data-state'], 'playing');
+  assert.equal(h.button.attrs['aria-label'], 'Pause article audio');
+  assert.equal(h.meta.textContent, '0:00 / −2:05');
+  assert.equal(h.voice.textContent, 'Kokoro · af_heart');
+
+  const key = (k) => ({ key: k, preventDefault() {} });
+  h.button.fire('keydown', key('ArrowRight'));
+  assert.equal(h.players[0].currentTime, 10);
+  assert.equal(h.meta.textContent, '0:10 / −1:55');
+  h.button.fire('keydown', key('ArrowLeft'));
+  h.button.fire('keydown', key('ArrowLeft'));
+  assert.equal(h.players[0].currentTime, 0);
+
+  h.players[0].fire('ended');
+  assert.equal(h.root.attrs['data-state'], 'idle');
+  assert.equal(h.meta.textContent, '· 2 min');
 });

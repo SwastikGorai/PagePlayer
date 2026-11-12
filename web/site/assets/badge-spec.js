@@ -88,7 +88,7 @@ $('pp-anatomy').innerHTML = rows([
   ['Gap between parts', '10 px'], ['Border', '1 px var(--border)'], ['Radius', '999 px'],
   ['Label', 'Geist 600 13 px'], ['Time / duration', 'Geist Mono 11.5 px'], ['Voice label', 'Geist Mono 11 px, 1 px rule left'],
   ['Waveform', '24 blocks · 3 px wide · 2 px gap'], ['Block heights', '7–18 px (touch ×1.1)'], ['Focus ring', '2 px var(--focus), offset 2 px'],
-  ['Size budget', '< 25 KB gzipped (today: about 3 KB)'], ['Loading', 'async, never blocks host page'],
+  ['Size budget', '< 25 KB gzipped (today: about 5 KB)'], ['Loading', 'async, never blocks host page'],
 ], ([k, v]) => `<div><span>${k}</span><span>${v}</span></div>`);
 
 $('pp-a11y').innerHTML = rows([

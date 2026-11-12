@@ -195,7 +195,7 @@ func TestResolveLifecycle(t *testing.T) {
 		t.Fatalf("finished job = %v", body)
 	}
 	for range 5 {
-		if _, body := e.resolve(url); body["status"] != "ready" || body["audio_url"] != want || body["stale"] != nil || body["title"] != "Hello" {
+		if _, body := e.resolve(url); body["status"] != "ready" || body["audio_url"] != want || body["stale"] != nil || body["title"] != "Hello" || body["engine"] != "kokoro" {
 			t.Fatalf("ready = %v", body)
 		}
 	}

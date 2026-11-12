@@ -660,6 +660,8 @@ components:
         stale: {type: boolean, description: Old audio is returned and a revalidate job is queued}
         job_id: {type: string, format: uuid}
         gap_ms: {type: integer, description: Silence between segments in the finished file}
+        engine: {type: string, description: The site's TTS engine, for the badge's voice label}
+        voice: {type: string, description: The site's voice; empty means the engine's default}
         segments:
           type: array
           items:
