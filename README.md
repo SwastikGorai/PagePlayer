@@ -62,7 +62,7 @@ The full description is served at `/openapi.yaml`
 | `/admin/sites...` | Sites, keys, quotas, feed settings, jobs and revisions (`ADMIN_TOKEN`) |
 | `/admin/plans...`, `/admin/accounts...` | Plans; approve, suspend and re-plan accounts (`ADMIN_TOKEN`) |
 | `GET /v1/plans` | The public plans and the signup mode |
-| `/v1/auth/...`, `/v1/me...` | Customer signup, login and their own sites (session cookie) |
+| `/v1/auth/...`, `/v1/me...` | Customer signup, login, email confirmation, password reset and their own sites (session cookie) |
 | `GET /app/` | The customer dashboard: sign up, log in, sites, usage, account |
 | `GET /console/` | The operator console: accounts, plans, sites, queue and health (asks for `ADMIN_TOKEN`) |
 | `GET /healthz` | Liveness, with dependency states in the body |
@@ -90,11 +90,12 @@ Garage set `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and an empt
 `S3_CREDENTIALS_FILE`. Set `TRUST_PROXY_HEADERS=true` only behind a reverse proxy you
 control, so per-IP rate limits see the visitor's address.
 
-## Letting other people sign up
+## Running it for other people
 
 Signups are off unless `SIGNUP_MODE` is set. With `approval`, a new account can log in but
-cannot add a site until it is activated. With `open`, it can add a site at once. Customers
-use `/app/`; they see only their own sites, and cannot set quotas. Sites made through
+cannot add a site until it is activated. With `open`, it can add a site as soon as its
+email address is confirmed; `open` needs `SMTP_URL`, and the server refuses to start
+without it. Customers use `/app/`; they see only their own sites, and cannot set quotas. Sites made through
 `/admin/sites` belong to no account and behave as before.
 
 Every account has a plan. A plan caps the number of sites, the characters synthesized per
@@ -126,8 +127,17 @@ Deleting a site (`DELETE /v1/me/sites/{id}` or `DELETE /admin/sites/{id}`) remov
 audio files, posts, jobs and feed. Deleting an account deletes its sites the same way. The
 characters an account used this month are kept when a site is deleted.
 
-`approval` works without email. Do not use `open` on a public host yet: there is no email
-verification or password reset.
+Set `SMTP_URL` and `MAIL_FROM` to send mail. With mail on, a new account gets a link to
+confirm its address and cannot add a site before opening it, and "Forgot your password?"
+on the login page mails a reset link. Signing up with an address that already has an
+account answers the same as a new one and mails the owner instead. `approval` works
+without mail: the console's "Reset link" button on an account gives you a link to pass on
+by hand. `SIGNUP_EMAIL_DOMAINS_BLOCKED` refuses sign-ups from the listed email domains,
+and `TERMS_URL` and `PRIVACY_URL` add links under the signup button.
+
+Signup, login and reset are rate-limited per IP address. Behind a reverse proxy every
+visitor has the proxy's address, so set `TRUST_PROXY_HEADERS=true` there or one busy
+visitor locks everyone out.
 
 ## Development
 
@@ -138,6 +148,7 @@ internal/service  use cases: resolve, jobs, sites, feed, health
 internal/worker   job pipeline, TTS provider pool, sweep, sitemap pre-warm
 internal/queue    Postgres job queue (leases, dedup, LISTEN/NOTIFY)
 internal/store    Postgres repositories and the S3 blob store
+internal/mailer   SMTP sender for confirmation and reset mail
 internal/extract  SSRF-guarded fetcher and article extraction
 internal/audio    text normalizer, chunker, ffmpeg wrapper
 internal/feed     RSS builder
