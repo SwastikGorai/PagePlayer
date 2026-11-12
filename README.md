@@ -63,7 +63,8 @@ The full description is served at `/openapi.yaml`
 | `/admin/plans...`, `/admin/accounts...` | Plans; approve, suspend and re-plan accounts (`ADMIN_TOKEN`) |
 | `GET /v1/plans` | The public plans and the signup mode |
 | `/v1/auth/...`, `/v1/me...` | Customer signup, login and their own sites (session cookie) |
-| `GET /app/` | The customer page: sign up, log in, add a site |
+| `GET /app/` | The customer dashboard: sign up, log in, sites, usage, account |
+| `GET /console/` | The operator console: accounts, plans, sites, queue and health (asks for `ADMIN_TOKEN`) |
 | `GET /healthz` | Liveness, with dependency states in the body |
 
 ## Commands
@@ -100,7 +101,9 @@ Every account has a plan. A plan caps the number of sites, the characters synthe
 calendar month across the account's sites, the new posts per day per site, and the TTS
 engines. `0` means no cap and an empty engine list means every engine. A new account gets
 the default plan; the first start creates one called `free` (1 site, 200,000 characters a
-month, 20 new posts a day, Kokoro only). Change it, add plans, approve or suspend accounts:
+month, 20 new posts a day, Kokoro only). Change it, add plans, approve or suspend accounts
+in the console at `/console/`. It asks for `ADMIN_TOKEN` and keeps it for the browser tab
+only. The same over the API:
 
 ```sh
 curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8080/admin/plans
@@ -124,7 +127,7 @@ audio files, posts, jobs and feed. Deleting an account deletes its sites the sam
 characters an account used this month are kept when a site is deleted.
 
 `approval` works without email. Do not use `open` on a public host yet: there is no email
-verification or password reset, and approving accounts still needs the curl calls above.
+verification or password reset.
 
 ## Development
 
@@ -142,7 +145,9 @@ internal/tts      sidecar client
 migrations        goose SQL migrations, applied at startup
 sidecar           Python TTS server
 web/badge         the badge
-web/app           the customer page, served at /app/
+web/app           the customer dashboard, served at /app/
+web/console       the operator console, served at /console/
+web/shared        styles and helpers both pages use, served at /ui/
 web/site          the project website (static, no build step)
 ```
 
@@ -151,7 +156,7 @@ Tests need ffmpeg and a Postgres to run completely; without them those tests ski
 ```sh
 docker run -d --name pp-test-pg -e POSTGRES_PASSWORD=test -p 54329:5432 postgres:17.6-bookworm
 TEST_DATABASE_URL="postgres://postgres:test@127.0.0.1:54329/postgres?sslmode=disable" go test ./...
-node --test web/badge/badge.test.mjs web/app/app.test.mjs
+node --test web/badge/badge.test.mjs web/shared/ui.test.mjs
 ```
 
 Migrations are plain [goose](https://github.com/pressly/goose) files. Add
