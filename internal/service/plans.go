@@ -154,7 +154,10 @@ func (s *Service) Engines(ctx context.Context, account store.Account) ([]EngineV
 	if err != nil {
 		return nil, err
 	}
-	names := plan.Engines
+	return s.engines(plan.Engines), nil
+}
+
+func (s *Service) engines(names []string) []EngineView {
 	if len(names) == 0 && s.Pool != nil {
 		names = s.Pool.Engines()
 	}
@@ -171,7 +174,7 @@ func (s *Service) Engines(ctx context.Context, account store.Account) ([]EngineV
 		}
 		out = append(out, view)
 	}
-	return out, nil
+	return out
 }
 
 func planEngineError(plan store.Plan, engine string) error {

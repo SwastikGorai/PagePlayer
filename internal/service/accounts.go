@@ -116,6 +116,20 @@ func (s *Service) DeleteOwnAccount(ctx context.Context, account store.Account, p
 	return s.DeleteAccount(ctx, account.ID)
 }
 
+func (s *Service) ChangePassword(ctx context.Context, account store.Account, token, current, replacement string) error {
+	switch {
+	case bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(current)) != nil:
+		return fail(Invalid, "wrong password")
+	case len(replacement) < minPasswordLen || len(replacement) > maxPasswordLen:
+		return fail(Invalid, "password must be 10 to 72 characters")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(replacement), bcryptCost)
+	if err != nil {
+		return err
+	}
+	return s.DB.SetPassword(ctx, account.ID, string(hash), hashSecret(token))
+}
+
 func (s *Service) Account(ctx context.Context, token string) (store.Account, error) {
 	if token == "" {
 		return store.Account{}, errSignedOut

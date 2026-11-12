@@ -5,11 +5,11 @@ import (
 	"io/fs"
 )
 
-//go:embed app
+//go:embed app shared site/assets/tokens.css
 var files embed.FS
 
-func App() fs.FS {
-	sub, err := fs.Sub(files, "app")
+func Dir(name string) fs.FS {
+	sub, err := fs.Sub(files, name)
 	if err != nil {
 		panic(err)
 	}

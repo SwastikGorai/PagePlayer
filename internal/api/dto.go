@@ -27,6 +27,11 @@ type PasswordRequest struct {
 	Password string `json:"password"`
 }
 
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
 type ErrorResponse struct {
 	Error string `json:"error"`
 }

@@ -1,0 +1,120 @@
+package api
+
+import (
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func TestCustomerSiteRoutesAreOwnerOnly(t *testing.T) {
+	e := setup(t)
+	a, b := e.signup("a@example.com"), e.signup("b@example.com")
+	_, site := e.as(a, "POST", "/v1/me/sites", `{"slug":"a-blog","name":"A","domains":["a.test"]}`)
+	id := site["id"].(string)
+	e.verifyAll(id)
+	e.call("POST", "/v1/resolve", "", `{"site_key":"`+site["site_key"].(string)+`","url":"https://a.test/post"}`)
+
+	_, posts := e.as(a, "GET", "/v1/me/sites/"+id+"/posts", "")
+	if len(posts["list"].([]any)) != 1 {
+		t.Fatalf("posts = %v", posts)
+	}
+	post := posts["list"].([]any)[0].(map[string]any)["id"].(string)
+
+	routes := []struct{ method, path, body string }{
+		{"GET", "", ""},
+		{"PATCH", "", `{"name":"Taken"}`},
+		{"DELETE", "", ""},
+		{"POST", "/verify-domain", `{"url":"https://a.test/"}`},
+		{"POST", "/rotate-keys", ""},
+		{"GET", "/jobs", ""},
+		{"GET", "/posts", ""},
+		{"PATCH", "/posts/" + post, `{"in_feed":false}`},
+		{"POST", "/prewarm", ""},
+	}
+	for _, r := range routes {
+		if status, body := e.as(b, r.method, "/v1/me/sites/"+id+r.path, r.body); status != 404 {
+			t.Errorf("%s %s as another account = %d %v", r.method, r.path, status, body)
+		}
+		if status, _ := e.call(r.method, "/v1/me/sites/"+id+r.path, "", r.body); status != 401 {
+			t.Errorf("%s %s signed out = %d", r.method, r.path, status)
+		}
+	}
+
+	if status, jobs := e.as(a, "GET", "/v1/me/sites/"+id+"/jobs", ""); status != 200 || len(jobs["list"].([]any)) != 1 {
+		t.Fatalf("jobs = %d %v", status, jobs)
+	}
+	if status, body := e.as(a, "PATCH", "/v1/me/sites/"+id+"/posts/"+post, `{"in_feed":false}`); status != 200 || body["in_feed"] != false {
+		t.Fatalf("post patch = %d %v", status, body)
+	}
+	status, rotated := e.as(a, "POST", "/v1/me/sites/"+id+"/rotate-keys", "")
+	if status != 200 || rotated["secret"] == nil || rotated["site_key"] == site["site_key"] {
+		t.Fatalf("rotate = %d %v", status, rotated)
+	}
+	if status, body := e.as(a, "POST", "/v1/me/sites/"+id+"/prewarm", ""); status != 400 {
+		t.Fatalf("prewarm without a sitemap = %d %v", status, body)
+	}
+	if status, _ := e.as(a, "POST", "/v1/me/sites/"+id+"/prewarm", ""); status != 429 {
+		t.Fatalf("second prewarm in a minute = %d", status)
+	}
+}
+
+func TestPasswordChangeEndsOtherSessions(t *testing.T) {
+	e := setup(t)
+	first := e.signup("a@example.com")
+	second, _ := sessionOf(t, e.request("POST", "/v1/auth/login", "", credentials("a@example.com", testPassword)))
+	const replacement = "a brand new password"
+
+	if status, body := e.as(first, "PATCH", "/v1/me", `{"current_password":"wrong","new_password":"`+replacement+`"}`); status != 400 {
+		t.Fatalf("wrong current password = %d %v", status, body)
+	}
+	if status, body := e.as(first, "PATCH", "/v1/me", `{"current_password":"`+testPassword+`","new_password":"short"}`); status != 400 {
+		t.Fatalf("short new password = %d %v", status, body)
+	}
+	if status, body := e.as(first, "PATCH", "/v1/me", `{"current_password":"`+testPassword+`","new_password":"`+replacement+`"}`); status != 200 {
+		t.Fatalf("change = %d %v", status, body)
+	}
+	if status, _ := e.as(first, "GET", "/v1/me", ""); status != 200 {
+		t.Fatalf("the session that changed the password = %d", status)
+	}
+	if status, _ := e.as(second, "GET", "/v1/me", ""); status != 401 {
+		t.Fatalf("another session after the change = %d", status)
+	}
+	if status, _ := e.call("POST", "/v1/auth/login", "", credentials("a@example.com", testPassword)); status != 401 {
+		t.Fatalf("login with the old password = %d", status)
+	}
+	if status, _ := e.call("POST", "/v1/auth/login", "", credentials("a@example.com", replacement)); status != 200 {
+		t.Fatalf("login with the new password = %d", status)
+	}
+}
+
+func TestPagesAreServedWithoutATokenButDataIsNot(t *testing.T) {
+	base := newPlainServer(t)
+	pages := map[string]string{
+		"/app/":       `src="app.js"`,
+		"/app/app.js": "/v1/me",
+		"/ui/ui.js":   "export function client",
+		"/ui/site.js": "export function siteView",
+		"/ui/ui.css":  "--gutter",
+		"/tokens.css": "--paper",
+	}
+	for path, want := range pages {
+		resp, err := http.Get(base + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != 200 || !strings.Contains(string(body), want) {
+			t.Errorf("%s = %d, missing %q", path, resp.StatusCode, want)
+		}
+		if csp := resp.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'self'") || !strings.Contains(csp, "frame-ancestors 'none'") {
+			t.Errorf("%s has Content-Security-Policy %q", path, csp)
+		}
+	}
+	resp, _ := http.Get(base + "/admin/overview")
+	resp.Body.Close()
+	if resp.StatusCode != 404 {
+		t.Fatalf("admin data with no ADMIN_TOKEN configured = %d", resp.StatusCode)
+	}
+}

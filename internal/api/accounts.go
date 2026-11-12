@@ -17,6 +17,7 @@ const (
 	loginPerIPMin    = 20
 	loginPerEmailMin = 10
 	verifyPerMin     = 10
+	prewarmPerMin    = 1
 )
 
 func SameOrigin() gin.HandlerFunc {
@@ -204,4 +205,41 @@ func (h *Handlers) DeleteSite(c *gin.Context) {
 
 func (h *Handlers) DeleteAccount(c *gin.Context) {
 	h.reply(c, http.StatusOK, gin.H{}, h.svc.DeleteAccount(c.Request.Context(), c.Param("id")))
+}
+
+func (h *Handlers) Owned(c *gin.Context) {
+	if _, err := h.svc.SiteFor(c.Request.Context(), account(c).ID, c.Param("id")); err != nil {
+		h.fail(c, err)
+		return
+	}
+	c.Next()
+}
+
+func (h *Handlers) PrewarmLimit(c *gin.Context) {
+	if !h.limiter.reject(c, "prewarm:"+c.Param("id"), prewarmPerMin) {
+		c.Next()
+	}
+}
+
+func (h *Handlers) ChangePassword(c *gin.Context) {
+	var req ChangePasswordRequest
+	if !bind(c, &req) {
+		return
+	}
+	token, _ := c.Cookie(sessionCookie)
+	err := h.svc.ChangePassword(c.Request.Context(), account(c), token, req.CurrentPassword, req.NewPassword)
+	h.reply(c, http.StatusOK, gin.H{}, err)
+}
+
+func (h *Handlers) ListPosts(c *gin.Context) {
+	posts, err := h.svc.Posts(c.Request.Context(), c.Param("id"))
+	h.reply(c, http.StatusOK, posts, err)
+}
+
+func StaticHeaders(c *gin.Context) {
+	c.Header("Content-Security-Policy", "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Referrer-Policy", "same-origin")
+	c.Header("Cache-Control", "no-cache")
+	c.Next()
 }

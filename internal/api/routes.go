@@ -33,7 +33,12 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 	g.GET("/audio/*key", h.Audio)
 	g.HEAD("/audio/*key", h.Audio)
 	g.GET("/feed/:file", h.Feed)
-	g.StaticFS("/app", http.FS(web.App()))
+	static := g.Group("/", StaticHeaders)
+	{
+		static.StaticFS("/app", http.FS(web.Dir("app")))
+		static.StaticFS("/ui", http.FS(web.Dir("shared")))
+		static.StaticFileFS("/tokens.css", "tokens.css", http.FS(web.Dir("site/assets")))
+	}
 
 	v1 := g.Group("/v1")
 	{
@@ -54,6 +59,7 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 	me := g.Group("/v1/me", SameOrigin(), h.Session())
 	{
 		me.GET("", h.Me)
+		me.PATCH("", h.ChangePassword)
 		me.DELETE("", h.DeleteMe)
 		me.GET("/engines", h.MyEngines)
 		me.GET("/sites", h.MySites)
@@ -62,6 +68,11 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		me.PATCH("/sites/:id", h.UpdateMySite)
 		me.DELETE("/sites/:id", h.DeleteMySite)
 		me.POST("/sites/:id/verify-domain", h.VerifyDomain)
+		me.POST("/sites/:id/rotate-keys", h.Owned, h.RotateKeys)
+		me.GET("/sites/:id/jobs", h.Owned, h.ListJobs)
+		me.GET("/sites/:id/posts", h.Owned, h.ListPosts)
+		me.PATCH("/sites/:id/posts/:post", h.Owned, h.UpdatePost)
+		me.POST("/sites/:id/prewarm", h.Owned, h.PrewarmLimit, h.Prewarm)
 	}
 
 	admin := g.Group("/admin", AdminAuth(cfg.AdminToken))

@@ -39,6 +39,14 @@ func (db *DB) DeleteAccount(ctx context.Context, id string) error {
 	return db.exec(ctx, `DELETE FROM accounts WHERE id = $1`, id)
 }
 
+func (db *DB) SetPassword(ctx context.Context, accountID, passwordHash, keepTokenHash string) error {
+	if err := db.exec(ctx, `UPDATE accounts SET password_hash = $2 WHERE id = $1`, accountID, passwordHash); err != nil {
+		return err
+	}
+	_, err := db.Pool.Exec(ctx, `DELETE FROM sessions WHERE account_id = $1 AND token_hash <> $2`, accountID, keepTokenHash)
+	return err
+}
+
 func (db *DB) CreateSession(ctx context.Context, tokenHash, accountID string, expires time.Time) error {
 	return db.exec(ctx, `INSERT INTO sessions (token_hash, account_id, expires_at) VALUES ($1, $2, $3)`, tokenHash, accountID, expires)
 }

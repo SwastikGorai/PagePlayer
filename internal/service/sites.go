@@ -265,6 +265,13 @@ func (s *Service) Sites(ctx context.Context) ([]store.Site, error) {
 	return s.DB.ListSites(ctx)
 }
 
+func (s *Service) Posts(ctx context.Context, siteID string) ([]store.Post, error) {
+	if err := checkID(siteID); err != nil {
+		return nil, err
+	}
+	return s.DB.ListPosts(ctx, siteID, listLimit)
+}
+
 func (s *Service) UpdateSite(ctx context.Context, id string, in SiteInput) (store.Site, error) {
 	site, err := s.Site(ctx, id)
 	if err != nil {

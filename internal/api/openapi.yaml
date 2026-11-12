@@ -135,6 +135,23 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Account"}
         "401": {description: Not signed in}
+    patch:
+      summary: Change the password; every other session of the account ends
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: {type: string}
+                new_password: {type: string, minLength: 10, maxLength: 72}
+      responses:
+        "200": {description: Changed}
+        "400": {description: "Wrong current password, or a new password outside 10 to 72 bytes"}
+        "401": {description: Not signed in}
     delete:
       summary: Delete the account and every site it owns
       security: [{session: []}]
@@ -243,6 +260,64 @@ paths:
         "400": {description: "Not a pending domain, the page could not be fetched, or the badge tag was not found"}
         "404": {description: No such site, or it belongs to someone else}
         "409": {description: The domain is already verified for another site}
+        "429": {description: Rate limit exceeded}
+  /v1/me/sites/{id}/rotate-keys:
+    post:
+      summary: Replace the site key and the site secret of one of the account's sites
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: "The site with the new secret, shown once"}
+        "404": {description: No such site, or it belongs to someone else}
+  /v1/me/sites/{id}/jobs:
+    get:
+      summary: Latest jobs of one of the account's sites, with their errors
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Jobs}
+        "404": {description: No such site, or it belongs to someone else}
+  /v1/me/sites/{id}/posts:
+    get:
+      summary: Latest posts of one of the account's sites
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Posts}
+        "404": {description: No such site, or it belongs to someone else}
+  /v1/me/sites/{id}/posts/{post}:
+    patch:
+      summary: Include a post in the feed or leave it out
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: post, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [in_feed]
+              properties:
+                in_feed: {type: boolean}
+      responses:
+        "200": {description: Updated}
+        "404": {description: No such site or post, or it belongs to someone else}
+  /v1/me/sites/{id}/prewarm:
+    post:
+      summary: Crawl the site's sitemap now and queue low-priority jobs
+      description: Limited to one call a minute per site.
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Counts of queued and skipped URLs}
+        "400": {description: The site has no sitemap URL}
+        "404": {description: No such site, or it belongs to someone else}
         "429": {description: Rate limit exceeded}
   /audio/{key}:
     get:

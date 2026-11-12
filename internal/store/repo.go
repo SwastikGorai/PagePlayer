@@ -179,6 +179,10 @@ func (db *DB) ListSites(ctx context.Context) ([]Site, error) {
 	return many[Site](ctx, db, `SELECT * FROM sites ORDER BY created_at`)
 }
 
+func (db *DB) ListPosts(ctx context.Context, siteID string, limit int) ([]Post, error) {
+	return many[Post](ctx, db, `SELECT * FROM posts WHERE site_id = $1 ORDER BY created_at DESC LIMIT $2`, siteID, limit)
+}
+
 func (db *DB) FindOrCreatePost(ctx context.Context, siteID, url string, dailyCap int) (Post, bool, error) {
 	for range 2 {
 		p, err := db.PostByURL(ctx, siteID, url)
