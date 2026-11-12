@@ -44,7 +44,8 @@ input[type="checkbox"] { width: 20px; min-height: 20px; height: 20px; accent-col
 .btn:hover { color: var(--paper); }
 .btn.quiet { background: transparent; color: var(--ink); }
 .btn.quiet:hover { color: var(--accent-ink); }
-.btn.danger { background: transparent; border-color: var(--accent-ink); color: var(--accent-ink); }
+.btn.danger { background: #c0281b; border-color: #c0281b; color: #fff; }
+.btn.danger:hover { background: #9e1f14; border-color: #9e1f14; color: #fff; }
 .btn.slim { min-height: 34px; padding: 0 13px; font-size: 13.5px; }
 .btn[disabled] { opacity: .55; cursor: progress; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
