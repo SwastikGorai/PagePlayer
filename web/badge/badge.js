@@ -11,6 +11,13 @@
   var ACCENT = 'var(--pageplayer-accent, #E8462A)';
   var ON_ACCENT = '#FFF8F0';
   var MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  var SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  var THEMES = {
+    light: { surface: '#FBF8F2', border: 'rgba(27,26,23,.2)', ink: '#1B1A17', ink2: '#47433B', ink3: '#676155', pending: '#CEC6B5', quiet: '#E3DBC9', rule: '#CDC4B1', focus: '#B3321B' },
+    dark: { surface: '#1D1B19', border: 'rgba(237,230,216,.22)', ink: '#EDE6D8', ink2: '#C3BBAC', ink3: '#9D9688', pending: '#3D3A34', quiet: '#25231F', rule: '#36332D', focus: '#FF7A5E' }
+  };
+  var HAND = 'linear-gradient(currentColor, currentColor) ';
+  var HANDS = HAND + '4.75px 1.5px / 1.5px 4.5px no-repeat, ' + HAND + '4.75px 4.75px / 4px 1.5px no-repeat';
 
   var script = document.currentScript || document.querySelector('script[data-site-key]');
   if (!script) return;
@@ -32,12 +39,15 @@
   var onFinal = false;
   var gapMS = 0;
   var totalMS = 0;
+  var chunks = 0;
   var jobID = '';
   var mode = '';
   var polls = 0;
   var timer = 0;
   var wantPlay = false;
   var spin = null;
+  var blink = null;
+  var blinkAt = -1;
 
   function make(tag, css, parent) {
     var el = document.createElement(tag);
@@ -46,32 +56,30 @@
     return el;
   }
 
-  function faint(el, prop, pct) {
-    el.style[prop] = 'color-mix(in srgb, currentColor ' + pct + '%, transparent)';
+  function v(name) {
+    return 'var(--pp-' + name + ')';
   }
 
   var size = touch ? '36px' : '32px';
   var root = make('div', {
     display: 'inline-flex', alignItems: 'center', gap: '10px', height: touch ? '44px' : '40px',
-    padding: '0 14px 0 4px', borderRadius: '999px', border: '1px solid currentColor', boxSizing: 'border-box',
-    maxWidth: '100%', minWidth: '0', verticalAlign: 'middle', lineHeight: '1.2', font: 'inherit'
+    padding: '0 14px 0 4px', borderRadius: '999px', border: '1px solid ' + v('border'), boxSizing: 'border-box',
+    maxWidth: '100%', minWidth: '0', verticalAlign: 'middle', background: v('surface'), color: v('ink'),
+    font: '400 13px/1.2 ' + SANS, letterSpacing: 'normal', textTransform: 'none', textAlign: 'left'
   });
-  faint(root, 'borderColor', 22);
   var button = make('button', {
     flex: 'none', width: size, height: size, borderRadius: '50%', border: '0', padding: '0', margin: '0',
-    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', outlineOffset: '2px'
   }, root);
   var glyph = make('span', { display: 'block', boxSizing: 'content-box' }, button);
   var text = make('span', { display: 'flex', alignItems: 'baseline', gap: '6px', whiteSpace: 'nowrap', minWidth: '0', overflow: 'hidden' }, root);
-  var status = make('span', { fontSize: '13px', fontWeight: '600', overflow: 'hidden', textOverflow: 'ellipsis' }, text);
-  var meta = make('span', { fontFamily: MONO, fontSize: '11.5px', opacity: '0.65' }, text);
+  var status = make('span', { fontSize: '13px', fontWeight: '600', letterSpacing: '-.005em', overflow: 'hidden', textOverflow: 'ellipsis' }, text);
+  var meta = make('span', { fontFamily: MONO, fontSize: '11.5px', color: v('ink3') }, text);
   var wave = make('span', { display: 'flex', alignItems: 'center', gap: '2px', height: '20px', flex: 'none' }, root);
   var bars = BARS.map(function (h) {
-    return make('span', { display: 'block', width: '3px', height: h + 'px', borderRadius: '1px', background: 'currentColor', transition: 'opacity .25s, background-color .25s' }, wave);
+    return make('span', { display: 'block', width: '3px', height: h + 'px', borderRadius: '1px', background: v('ink3'), transition: 'background-color .25s' }, wave);
   });
-  var voice = make('span', { display: 'none', fontFamily: MONO, fontSize: '11px', paddingLeft: '10px', borderLeft: '1px solid currentColor', whiteSpace: 'nowrap' }, root);
-  faint(voice, 'color', 65);
-  faint(voice, 'borderLeftColor', 25);
+  var voice = make('span', { display: 'none', fontFamily: MONO, fontSize: '11px', color: v('ink3'), paddingLeft: '10px', borderLeft: '1px solid ' + v('rule'), whiteSpace: 'nowrap' }, root);
 
   root.className = 'pageplayer';
   root.setAttribute('role', 'group');
@@ -107,12 +115,12 @@
     var s = glyph.style;
     s.width = g[0]; s.height = g[1]; s.marginLeft = g[2];
     s.borderTop = g[3]; s.borderRight = g[4]; s.borderBottom = g[5]; s.borderLeft = g[6]; s.borderRadius = g[7];
+    s.background = kind === 'clock' ? HANDS : 'none';
     if (spin) { spin.cancel(); spin = null; }
     if (kind === 'spin' && glyph.animate) spin = glyph.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 800, iterations: Infinity });
-    var quiet = kind === 'clock' || kind === 'err';
-    if (quiet) {
-      faint(button, 'background', 12);
-      button.style.color = 'inherit';
+    if (kind === 'clock' || kind === 'err') {
+      button.style.background = v('quiet');
+      button.style.color = v(kind === 'clock' ? 'ink2' : 'ink3');
     } else {
       button.style.background = ACCENT;
       button.style.color = ON_ACCENT;
@@ -141,12 +149,30 @@
     else if (listening) info = clock(elapsed) + ' / −' + clock(totalMS - elapsed);
     if (meta.textContent !== info) meta.textContent = info;
 
-    var head = listening && totalMS ? Math.min(BARS.length - 1, Math.floor(elapsed / totalMS * BARS.length)) : -1;
-    var rest = state === 'preparing' || state === 'waiting' || state === 'error' ? '0.18' : '0.35';
+    var estimate = totalMS;
+    if (!estimate && chunks && segments.length) {
+      var readyMS = 0;
+      for (var k = 0; k < segments.length; k++) readyMS += segments[k].duration_ms + gapMS;
+      estimate = readyMS / segments.length * chunks;
+    }
+    var head = listening && estimate ? Math.min(BARS.length - 1, Math.floor(elapsed / estimate * BARS.length)) : -1;
+    var made = BARS.length;
+    if (!finalURL && chunks) made = Math.floor(segments.length / chunks * BARS.length);
+    else if (!finalURL && state === 'preparing') made = 0;
     bars.forEach(function (b, i) {
-      b.style.background = i === head ? ACCENT : 'currentColor';
-      b.style.opacity = i <= head ? '1' : rest;
+      var color = v('ink3');
+      if (state === 'error' || state === 'waiting') color = v('pending');
+      else if (state === 'preparing') color = v(i < made ? 'ink' : 'pending');
+      else if (listening) color = i === head ? ACCENT : v(i < head ? 'ink' : i < made ? 'ink3' : 'pending');
+      b.style.background = color;
     });
+
+    var at = state === 'buffering' ? head : -1;
+    if (at !== blinkAt) {
+      if (blink) blink.cancel();
+      blink = at >= 0 && bars[at].animate ? bars[at].animate([{ opacity: 1 }, { opacity: 0.15 }, { opacity: 1 }], { duration: 1000, iterations: Infinity }) : null;
+      blinkAt = at;
+    }
   }
 
   function setState(next, note) {
@@ -155,6 +181,7 @@
     var t = TEXT[next];
     var shown = message || t[0];
     if (status.textContent !== shown) status.textContent = shown;
+    status.style.color = next === 'error' || next === 'waiting' ? v('ink2') : '';
     button.setAttribute('aria-label', t[1]);
     button.setAttribute('aria-busy', next === 'preparing' || next === 'buffering' ? 'true' : 'false');
     root.setAttribute('data-state', next);
@@ -279,6 +306,7 @@
     onFinal = false;
     segments = [];
     index = 0;
+    chunks = 0;
     finalURL = '';
     jobID = '';
     polls = 0;
@@ -315,6 +343,7 @@
     jobID = res.job_id;
     mode = res.mode;
     gapMS = res.gap_ms || 0;
+    chunks = res.chunks || chunks;
     if (mode === 'background') {
       setState('waiting');
     } else {
@@ -325,6 +354,7 @@
       if (state === 'preparing' && segments.length) playSegment(0);
       else if (state === 'buffering' && segments[index]) playSegment(index);
       else if (segments[index + 1]) load(players[1 - active], segments[index + 1].url);
+      render();
     }
     polls += 1;
     var wait = mode === 'background' ? BACKGROUND_POLL : (segments.length || polls > FAST_POLLS ? Math.min(SLOW_POLL, FAST_POLL * Math.pow(1.5, segments.length)) : FAST_POLL);
@@ -376,6 +406,13 @@
     render();
   });
 
+  button.addEventListener('focus', function () {
+    var keyboard = true;
+    try { keyboard = button.matches(':focus-visible'); } catch (e) {}
+    button.style.outline = keyboard ? '2px solid ' + v('focus') : 'none';
+  });
+  button.addEventListener('blur', function () { button.style.outline = 'none'; });
+
   players.forEach(function (p) {
     p.addEventListener('ended', function () { ended(p); });
     p.addEventListener('timeupdate', function () {
@@ -392,6 +429,28 @@
     });
   });
 
+  function theme() {
+    var name = script.getAttribute('data-theme');
+    if (name !== 'light' && name !== 'dark') {
+      name = 'light';
+      var parent = root.parentNode;
+      var color = typeof getComputedStyle === 'function' && parent && parent.nodeType === 1 ? getComputedStyle(parent).color : '';
+      var rgb = color.indexOf('rgb') === 0 && color.match(/[\d.]+/g);
+      if (rgb && 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] > 150) name = 'dark';
+    }
+    for (var k in THEMES[name]) root.style.setProperty('--pp-' + k, THEMES[name][k]);
+  }
+
+  function lookup() {
+    request('GET', '/v1/lookup?site_key=' + encodeURIComponent(siteKey) + '&url=' + encodeURIComponent(pageURL())).then(function (res) {
+      describe(res);
+      if (res.duration_ms && !totalMS) {
+        totalMS = res.duration_ms;
+        render();
+      }
+    }).catch(function () {});
+  }
+
   function mount() {
     var selector = script.getAttribute('data-target');
     var target = selector && document.querySelector(selector);
@@ -403,7 +462,9 @@
       var host = document.querySelector('article') || document.querySelector('main') || document.body;
       host.insertBefore(root, host.firstChild);
     }
+    theme();
     setState('idle');
+    if (script.getAttribute('data-lookup') !== 'off') lookup();
   }
 
   if (document.body) mount();
