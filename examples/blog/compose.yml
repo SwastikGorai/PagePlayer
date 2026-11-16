@@ -1,0 +1,19 @@
+name: pageplayer-blog
+
+services:
+  blog:
+    image: nginx:1.27-alpine
+    environment:
+      BADGE_SRC: ${PAGEPLAYER_URL:-http://localhost:8080}/badge.js
+      SITE_KEY: ${BLOG_SITE_KEY:-pk_unset}
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+      - ./default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports:
+      - "127.0.0.1:8090:80"
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://blog:80 --metrics 0.0.0.0:20243
+    ports:
+      - "127.0.0.1:20243:20243"

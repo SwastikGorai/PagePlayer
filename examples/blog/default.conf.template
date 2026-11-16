@@ -1,0 +1,13 @@
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    sub_filter_once off;
+    sub_filter __BADGE_SRC__ '${BADGE_SRC}';
+    sub_filter __SITE_KEY__ '${SITE_KEY}';
+
+    location / {
+        try_files $uri $uri.html $uri/ =404;
+    }
+}

@@ -5,7 +5,9 @@ quick-url = https://$(patsubst {"hostname":"%"},%,$(shell curl -s http://127.0.0
 tunnel-url = $(call quick-url,20241)
 console-url = $(call quick-url,20242)
 
-.PHONY: help setup backend migrate frontend frontend-tunnel up up-tunnel down logs doctor url tunnel test test-db test-go test-web test-sidecar
+.PHONY: help setup backend migrate frontend frontend-tunnel up up-tunnel down logs doctor url tunnel test test-db test-go test-web test-sidecar blog blog-url blog-down
+
+BLOG := $(COMPOSE) -f examples/blog/compose.yml --env-file .env
 
 help:
 	@echo make setup            first run: create .env, build the images, start the test database
@@ -21,6 +23,8 @@ help:
 	@echo make doctor           check the running configuration
 	@echo make test             Go and JS test suites
 	@echo make test-sidecar     Python TTS server tests, needs uv
+	@echo make blog             a test blog with the badge on its own quick tunnel, after make up-tunnel
+	@echo make blog-down        stop the test blog
 
 .env:
 	git show HEAD:.env.example > .env
@@ -84,3 +88,15 @@ test: test-go test-web
 
 test-sidecar:
 	cd sidecar && uv sync --frozen && uv run pytest -q
+
+blog: private export PAGEPLAYER_URL = $(tunnel-url)
+blog: .env
+	$(BLOG) up -d
+	curl -sf --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:20243/ready
+	@$(MAKE) -s blog-url
+
+blog-url:
+	@echo Blog URL: $(call quick-url,20243)
+
+blog-down:
+	$(BLOG) down
