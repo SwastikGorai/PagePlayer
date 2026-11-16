@@ -49,6 +49,13 @@ func TestAccountPlanLimitsJobs(t *testing.T) {
 	if used == 0 || used != siteChars {
 		t.Fatalf("account usage %d, site usage %d", used, siteChars)
 	}
+	var stored int64
+	e.db.Pool.QueryRow(e.ctx, `
+		SELECT (SELECT sum(audio_bytes) FROM revisions WHERE site_id = $1) + (SELECT sum(bytes) FROM segments WHERE site_id = $1)`,
+		e.site.ID).Scan(&stored)
+	if row, _ := e.db.AccountRowByID(e.ctx, account.ID); stored == 0 || row.StoredBytes != stored {
+		t.Fatalf("account stores %d bytes, its site's files add up to %d", row.StoredBytes, stored)
+	}
 
 	e.enqueue("/1", queue.KindRevalidate, 0)
 	e.drain()

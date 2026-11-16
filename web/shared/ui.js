@@ -15,6 +15,11 @@ export function client({ token, onUnauthorized = () => {}, fetchFn } = {}) {
 }
 
 export const num = (n) => Number(n).toLocaleString('en-US');
+export const size = (bytes) => {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const i = Math.min(units.length - 1, Math.floor(Math.log(Math.max(1, bytes)) / Math.log(1024)));
+  return `${(bytes / 1024 ** i).toFixed(i ? 1 : 0)} ${units[i]}`;
+};
 export const cap = (n) => (Number(n) === 0 ? 'unlimited' : num(n));
 export const when = (iso) => (iso ? new Date(iso).toLocaleString() : '');
 export const lines = (text) => String(text).split(/[\n,]/).map((s) => s.trim()).filter(Boolean);

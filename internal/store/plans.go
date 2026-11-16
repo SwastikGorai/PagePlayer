@@ -47,6 +47,7 @@ type AccountRow struct {
 	PlanSlug       string `db:"plan_slug" json:"plan_slug"`
 	SiteCount      int    `db:"site_count" json:"site_count"`
 	CharsThisMonth int64  `db:"chars_this_month" json:"chars_this_month"`
+	StoredBytes    int64  `db:"stored_bytes" json:"stored_bytes"`
 }
 
 const (
@@ -54,7 +55,9 @@ const (
 		WHERE u.account_id = a.id AND u.day >= date_trunc('month', current_date)), 0)::bigint`
 	accountRows = `SELECT a.*, p.slug AS plan_slug,
 		(SELECT count(*) FROM sites s WHERE s.account_id = a.id)::int AS site_count,
-		` + monthUsage + ` AS chars_this_month
+		` + monthUsage + ` AS chars_this_month,
+		(COALESCE((SELECT sum(r.audio_bytes) FROM revisions r JOIN sites s ON s.id = r.site_id WHERE s.account_id = a.id), 0)
+			+ COALESCE((SELECT sum(g.bytes) FROM segments g JOIN sites s ON s.id = g.site_id WHERE s.account_id = a.id), 0))::bigint AS stored_bytes
 		FROM accounts a JOIN plans p ON p.id = a.plan_id `
 )
 

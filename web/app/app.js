@@ -1,4 +1,4 @@
-import { action, cap, card, chip, client, confirmTyped, form, h, mount, num, route, shell, stopPolling, table } from '/ui/ui.js';
+import { action, cap, card, chip, client, confirmTyped, form, h, mount, num, route, shell, size, stopPolling, table } from '/ui/ui.js';
 import { secretPanel, siteView } from '/ui/site.js';
 
 let me = null;
@@ -105,6 +105,7 @@ function overview(sites) {
       card('Plan', plan.name, plan.price_label && h('div', { class: 'small muted', text: plan.price_label })),
       card('Characters this month', num(used), h('div', { class: 'small muted', text: `of ${cap(plan.chars_per_month)}` }), meter),
       card('Sites', num(me.site_count), h('div', { class: 'small muted', text: `of ${cap(plan.max_sites)}` })),
+      card('Audio stored', size(me.stored_bytes)),
       card('Voice engines', plan.engines.length ? plan.engines.join(', ') : 'All')),
     h('h2', { text: 'Your sites' }),
     siteTable(sites),

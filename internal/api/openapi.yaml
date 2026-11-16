@@ -176,7 +176,7 @@ paths:
       security: [{session: []}]
       responses:
         "200":
-          description: "The account, plus plan_slug, site_count, chars_this_month and the plan object"
+          description: "The account, plus plan_slug, site_count, chars_this_month, stored_bytes (audio kept for its sites) and the plan object"
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Account"}
@@ -647,6 +647,7 @@ components:
         status: {type: string, enum: [pending, active, suspended]}
         created_at: {type: string, format: date-time}
         email_verified_at: {type: string, format: date-time, nullable: true}
+        stored_bytes: {type: integer, description: "On /v1/me and /admin/accounts: bytes of audio kept for the account's sites"}
         needs_email_verification: {type: boolean, description: "On /v1/me: true when the server sends mail and the address is unconfirmed; such an account cannot create a site"}
     Result:
       type: object

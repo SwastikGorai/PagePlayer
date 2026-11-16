@@ -54,7 +54,7 @@ func TestPlansAdminAndPublic(t *testing.T) {
 
 	a := e.signup("a@example.com")
 	status, me := e.as(a, "GET", "/v1/me", "")
-	if status != 200 || me["plan_slug"] != "pro" || me["site_count"] != 0.0 || me["chars_this_month"] != 0.0 || me["plan"].(map[string]any)["max_sites"] != 3.0 {
+	if status != 200 || me["plan_slug"] != "pro" || me["site_count"] != 0.0 || me["chars_this_month"] != 0.0 || me["stored_bytes"] != 0.0 || me["plan"].(map[string]any)["max_sites"] != 3.0 {
 		t.Fatalf("me = %d %v", status, me)
 	}
 	status, engines := e.as(a, "GET", "/v1/me/engines", "")

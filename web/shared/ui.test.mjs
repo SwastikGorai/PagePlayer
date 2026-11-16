@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cap, client, lines, num, route, snippet } from './ui.js';
+import { cap, client, lines, num, route, size, snippet } from './ui.js';
 
 const reply = (status, body) => async () => ({ ok: status < 400, status, statusText: 'status text', json: async () => body });
 
@@ -43,6 +43,7 @@ test('a limit of zero reads as unlimited', () => {
   assert.equal(cap(0), 'unlimited');
   assert.equal(cap(200000), '200,000');
   assert.equal(num(1234567), '1,234,567');
+  assert.deepEqual([0, 900, 1536, 5 * 1024 ** 3].map(size), ['0 B', '900 B', '1.5 KB', '5.0 GB']);
 });
 
 test('lines accepts newlines and commas and drops blanks', () => {

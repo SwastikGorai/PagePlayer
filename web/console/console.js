@@ -1,4 +1,4 @@
-import { action, cap, card, chip, client, confirmTyped, every, form, h, mount, num, route, shell, stopPolling, table, when } from '/ui/ui.js';
+import { action, cap, card, chip, client, confirmTyped, every, form, h, mount, num, route, shell, size, stopPolling, table, when } from '/ui/ui.js';
 import { secretPanel, siteView } from '/ui/site.js';
 
 const KEY = 'pp-admin-token';
@@ -67,13 +67,14 @@ async function accounts(status = '', q = '') {
       { name: 'q', label: 'Email contains', value: q },
     ], { submit: 'Filter', done: '', kind: 'quiet', onSubmit: async (v) => { location.hash = `#/accounts/${v.status || 'all'}/${encodeURIComponent(v.q)}`; } }),
     h('h2', { text: `${rows.length} accounts` }),
-    table(['Email', 'State', 'Plan', 'Sites', 'Characters this month', 'Actions'], rows.map((a) => [
+    table(['Email', 'State', 'Plan', 'Sites', 'Characters this month', 'Audio stored', 'Actions'], rows.map((a) => [
       [h('a', { href: `#/sites/by/${a.id}`, text: a.email }), h('div', { class: 'small muted', text: `since ${when(a.created_at)}` })],
       chip(a.status, STATUS_KIND[a.status]),
       h('select', { 'aria-label': `Plan for ${a.email}`, onchange: (e) => patch(a.id, { plan_id: e.target.value }).catch((err) => window.alert(err.message)) },
         plans.map((p) => h('option', { value: p.id, text: p.name, selected: p.id === a.plan_id }))),
       num(a.site_count),
       num(a.chars_this_month),
+      size(a.stored_bytes),
       h('div', { class: 'row' },
         a.status !== 'active' && action(a.status === 'pending' ? 'Approve' : 'Reactivate', () => patch(a.id, { status: 'active' })),
         a.status !== 'suspended' && action('Suspend', () => patch(a.id, { status: 'suspended' })),
