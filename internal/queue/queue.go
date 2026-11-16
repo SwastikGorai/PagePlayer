@@ -100,14 +100,20 @@ func (q *Queue) Enqueue(ctx context.Context, j Job) (string, bool, error) {
 
 func (q *Queue) Claim(ctx context.Context, engine, workerID string, lease time.Duration) (Job, error) {
 	return q.one(ctx, `
-		UPDATE jobs SET status = 'running', lease_until = now() + make_interval(secs => $3), worker_id = $2,
-			attempts = attempts + 1
-		WHERE id = (
-			SELECT id FROM jobs
-			WHERE engine = $1 AND ((status = 'queued' AND run_after <= now()) OR (status = 'running' AND lease_until < now()))
-			ORDER BY priority, created_at
-			FOR UPDATE SKIP LOCKED LIMIT 1)
-		RETURNING *`, engine, workerID, lease.Seconds())
+		WITH picked AS (
+			UPDATE jobs SET status = 'running', lease_until = now() + make_interval(secs => $3), worker_id = $2,
+				attempts = attempts + 1
+			WHERE id = (
+				SELECT j.id FROM jobs j JOIN sites s ON s.id = j.site_id LEFT JOIN accounts a ON a.id = s.account_id
+				WHERE j.engine = $1
+					AND ((j.status = 'queued' AND j.run_after <= now()) OR (j.status = 'running' AND j.lease_until < now()))
+				ORDER BY j.priority, a.served_at NULLS FIRST, j.created_at
+				FOR UPDATE OF j SKIP LOCKED LIMIT 1)
+			RETURNING *),
+		served AS (
+			UPDATE accounts SET served_at = clock_timestamp()
+			WHERE id = (SELECT s.account_id FROM sites s JOIN picked ON picked.site_id = s.id))
+		SELECT * FROM picked`, engine, workerID, lease.Seconds())
 }
 
 func (q *Queue) owned(ctx context.Context, sql string, args ...any) error {

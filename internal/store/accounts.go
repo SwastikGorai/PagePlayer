@@ -23,6 +23,7 @@ type Account struct {
 	PlanID       string    `db:"plan_id" json:"plan_id"`
 
 	EmailVerifiedAt *time.Time `db:"email_verified_at" json:"email_verified_at"`
+	ServedAt        *time.Time `db:"served_at" json:"-"`
 }
 
 const (
