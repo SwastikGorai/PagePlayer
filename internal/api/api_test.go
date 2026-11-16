@@ -164,6 +164,12 @@ func TestResolveLifecycle(t *testing.T) {
 			ids <- body["job_id"]
 		}()
 	}
+	if status, body := e.call("GET", "/v1/lookup?site_key="+e.site.SiteKey+"&url="+url, "", ""); status != 200 || body["status"] != "none" || body["engine"] != "kokoro" {
+		t.Fatalf("lookup before any audio = %d %v", status, body)
+	}
+	if status, _ := e.call("GET", "/v1/lookup?site_key=pk_nope&url="+url, "", ""); status != 401 {
+		t.Fatalf("lookup with an unknown key = %d", status)
+	}
 	jobID := (<-ids).(string)
 	for range 19 {
 		if id := <-ids; id != jobID {
@@ -184,6 +190,9 @@ func TestResolveLifecycle(t *testing.T) {
 	e.s.DB.PutSegment(ctx, store.Segment{SiteID: e.site.ID, VoiceProfile: "vp", ChunkHash: "p0", BlobKey: "seg/x/p0.mp3", Bytes: 12000}, 10)
 	_, body := e.call("GET", "/v1/jobs/"+jobID, "", "")
 	segs, _ := body["segments"].([]any)
+	if body["chunks"] != 2.0 {
+		t.Fatalf("running job chunks = %v", body["chunks"])
+	}
 	if len(segs) != 1 || segs[0].(map[string]any)["url"] != "http://audio.test/audio/seg/x/p0.mp3" || segs[0].(map[string]any)["duration_ms"] != 2000.0 {
 		t.Fatalf("running job = %v", body)
 	}
@@ -199,8 +208,16 @@ func TestResolveLifecycle(t *testing.T) {
 			t.Fatalf("ready = %v", body)
 		}
 	}
-	if len(e.jobs()) != 1 {
-		t.Fatalf("resolving a fresh ready post enqueued work: %d jobs", len(e.jobs()))
+	if _, body := e.call("GET", "/v1/lookup?site_key="+e.site.SiteKey+"&url="+url+"%3Futm_source%3Dfeed", "", ""); body["status"] != "ready" || body["duration_ms"] == nil || body["audio_url"] != nil {
+		t.Fatalf("lookup of a ready post = %v", body)
+	}
+	if _, body := e.call("GET", "/v1/lookup?site_key="+e.site.SiteKey+"&url=https://blog.test/never-seen", "", ""); body["status"] != "none" {
+		t.Fatalf("lookup of an unknown page = %v", body)
+	}
+	var posts int
+	e.s.DB.Pool.QueryRow(ctx, `SELECT count(*) FROM posts`).Scan(&posts)
+	if len(e.jobs()) != 1 || posts != 1 {
+		t.Fatalf("resolving a fresh ready post or looking one up made work: %d jobs, %d posts", len(e.jobs()), posts)
 	}
 
 	e.s.DB.Pool.Exec(ctx, `UPDATE posts SET last_fetched_at = now() - interval '2 hours'`)

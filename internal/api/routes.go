@@ -54,6 +54,7 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 	{
 		v1.POST("/resolve", h.limiter.PerIP(), h.Resolve)
 		v1.GET("/jobs/:id", h.limiter.PerIP(), h.Job)
+		v1.GET("/lookup", h.limiter.PerIP(), h.Lookup)
 		v1.POST("/sites/:id/revalidate", h.Revalidate)
 	}
 

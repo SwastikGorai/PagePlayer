@@ -20,6 +20,7 @@ const (
 	StatusReady     = "ready"
 	StatusPreparing = "preparing"
 	StatusFailed    = "failed"
+	StatusNone      = "none"
 )
 
 type Segment struct {
@@ -38,6 +39,7 @@ type Result struct {
 	JobID      string    `json:"job_id,omitempty"`
 	Segments   []Segment `json:"segments,omitempty"`
 	GapMS      int       `json:"gap_ms,omitempty"`
+	Chunks     int       `json:"chunks,omitempty"`
 	Engine     string    `json:"engine,omitempty"`
 	Voice      string    `json:"voice,omitempty"`
 	Error      string    `json:"error,omitempty"`
@@ -185,6 +187,11 @@ func (s *Service) preparing(ctx context.Context, site store.Site, job queue.Job)
 	if job.RevisionID == nil {
 		return res, nil
 	}
+	rev, err := s.DB.RevisionByID(ctx, site.ID, *job.RevisionID)
+	if err != nil {
+		return res, err
+	}
+	res.Chunks = len(rev.ChunkHashes)
 	segments, err := s.DB.ReadySegments(ctx, site.ID, *job.RevisionID)
 	if err != nil {
 		return res, err
@@ -192,6 +199,40 @@ func (s *Service) preparing(ctx context.Context, site store.Site, job queue.Job)
 	for _, seg := range segments {
 		res.Segments = append(res.Segments, Segment{seg.Index, s.audioURL(seg.BlobKey), audio.DurationMS(seg.Bytes)})
 	}
+	return res, nil
+}
+
+func (s *Service) Lookup(ctx context.Context, siteKey, rawURL, origin string) (Result, error) {
+	site, err := s.DB.SiteByKey(ctx, siteKey)
+	if errors.Is(err, store.ErrNoRow) {
+		return Result{}, fail(Unauthorized, "unknown site key")
+	}
+	if err != nil {
+		return Result{}, err
+	}
+	if err := checkOrigin(site, origin); err != nil {
+		return Result{}, err
+	}
+	res := Result{Status: StatusNone, Engine: site.Engine, Voice: site.Voice}
+	normalized, err := extract.NormalizeURL(rawURL)
+	if err != nil {
+		return res, nil
+	}
+	post, err := s.DB.PostByURL(ctx, site.ID, normalized)
+	if err == nil && post.Status == store.PostRedirected && post.CanonicalPostID != nil {
+		post, err = s.DB.PostByID(ctx, site.ID, *post.CanonicalPostID)
+	}
+	if errors.Is(err, store.ErrNoRow) || (err == nil && post.CurrentRevisionID == nil) {
+		return res, nil
+	}
+	if err != nil {
+		return Result{}, err
+	}
+	rev, err := s.DB.RevisionByID(ctx, site.ID, *post.CurrentRevisionID)
+	if err != nil {
+		return Result{}, err
+	}
+	res.Status, res.DurationMS = StatusReady, rev.DurationMS
 	return res, nil
 }
 

@@ -108,6 +108,12 @@ func (h *Handlers) Resolve(c *gin.Context) {
 	h.reply(c, http.StatusOK, res, err)
 }
 
+func (h *Handlers) Lookup(c *gin.Context) {
+	res, err := h.svc.Lookup(c.Request.Context(), c.Query("site_key"), c.Query("url"), c.GetHeader("Origin"))
+	allowOrigin(c, err)
+	h.reply(c, http.StatusOK, res, err)
+}
+
 func (h *Handlers) Job(c *gin.Context) {
 	res, err := h.svc.Job(c.Request.Context(), c.Param("id"), c.GetHeader("Origin"))
 	allowOrigin(c, err)

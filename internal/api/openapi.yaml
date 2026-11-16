@@ -53,6 +53,23 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Result"}
         "404": {description: Unknown job}
+  /v1/lookup:
+    get:
+      summary: An article's audio length and the site's voice, without starting anything
+      description: >
+        Read-only. The badge calls it once when the page loads, to show the length and the
+        voice before the first click. It creates no post and queues no job.
+      parameters:
+        - {name: site_key, in: query, required: true, schema: {type: string}}
+        - {name: url, in: query, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: status ready with duration_ms, or none; engine and voice either way
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Result"}
+        "401": {description: Unknown site key}
+        "403": {description: The origin is not registered for the site}
   /v1/sites/{id}/revalidate:
     post:
       summary: Publish hook - mark a post dirty and queue a low-priority job
@@ -661,6 +678,7 @@ components:
         stale: {type: boolean, description: Old audio is returned and a revalidate job is queued}
         job_id: {type: string, format: uuid}
         gap_ms: {type: integer, description: Silence between segments in the finished file}
+        chunks: {type: integer, description: While preparing, how many segments the article has in total}
         engine: {type: string, description: The site's TTS engine, for the badge's voice label}
         voice: {type: string, description: The site's voice; empty means the engine's default}
         segments:

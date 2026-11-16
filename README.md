@@ -55,6 +55,7 @@ The full description is served at `/openapi.yaml`
 |---|---|
 | `POST /v1/resolve` | Ask for an article's audio: `ready`, `ready` + `stale`, `preparing`, `failed` or `quota_exceeded` |
 | `GET /v1/jobs/{id}` | Poll a job; lists the segments that are ready |
+| `GET /v1/lookup` | Read-only: the length of an article's audio, if it exists, and the site's voice. The badge calls it on page load |
 | `POST /v1/sites/{id}/revalidate` | Publish hook, authenticated with the site secret |
 | `GET /audio/*` | Audio with Range support and immutable cache headers |
 | `GET /feed/{slug}.xml` | Podcast RSS feed |
