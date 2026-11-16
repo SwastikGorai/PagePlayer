@@ -17,7 +17,7 @@ copy. A secret can come from a file instead: set `NAME_FILE=/path` in place of `
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATABASE_URL` | required | Postgres. Compose builds it from `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` |
+| `DATABASE_URL` | required | Postgres. Compose builds it from `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` unless you set it |
 | `S3_ENDPOINT` | required | The blob store. Compose points it at Garage |
 | `S3_REGION` | `garage` | |
 | `S3_BUCKET` | required | |
@@ -27,6 +27,10 @@ copy. A secret can come from a file instead: set `NAME_FILE=/path` in place of `
 
 To use an external bucket instead of Garage, set `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`,
 `S3_SECRET_ACCESS_KEY` and an empty `S3_CREDENTIALS_FILE`.
+
+To use a Postgres hosted elsewhere, set `DATABASE_URL` to its direct address, not a pooled
+one: the job queue uses `LISTEN/NOTIFY`, which a transaction-mode pooler drops. The bundled
+Postgres container still starts, so `POSTGRES_PASSWORD` must stay set.
 
 ## Speech
 

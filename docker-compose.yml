@@ -3,7 +3,7 @@ name: pageplayer
 x-app-env: &app-env
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
   AUDIO_BASE_URL: ${AUDIO_BASE_URL:-}
-  DATABASE_URL: postgres://${POSTGRES_USER:-pageplayer}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (copy .env.example)}@postgres:5432/${POSTGRES_DB:-pageplayer}?sslmode=disable
+  DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-pageplayer}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (copy .env.example)}@postgres:5432/${POSTGRES_DB:-pageplayer}?sslmode=disable}
   S3_ENDPOINT: ${S3_ENDPOINT:-http://garage:3900}
   S3_REGION: ${S3_REGION:-garage}
   S3_BUCKET: ${S3_BUCKET:-audio}
