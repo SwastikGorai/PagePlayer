@@ -1,8 +1,10 @@
 package api
 
 import (
+	"io/fs"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
@@ -48,6 +50,18 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		for _, dir := range []string{"assets", "demo", "badge"} {
 			site.StaticFS("/"+dir, http.FS(web.Dir("site/"+dir)))
 		}
+		notFound, err := fs.ReadFile(web.Dir("site"), "404.html")
+		if err != nil {
+			panic(err)
+		}
+		g.NoRoute(func(c *gin.Context) {
+			if c.Request.Method != http.MethodGet || !strings.Contains(c.GetHeader("Accept"), "text/html") {
+				return
+			}
+			SiteHeaders(c)
+			c.Header("X-Content-Type-Options", "nosniff")
+			c.Data(http.StatusNotFound, "text/html; charset=utf-8", notFound)
+		})
 	}
 
 	v1 := g.Group("/v1")

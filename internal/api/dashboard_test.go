@@ -183,3 +183,24 @@ func TestPagesAreServedWithoutATokenButDataIsNot(t *testing.T) {
 		t.Fatalf("admin data with no ADMIN_TOKEN configured = %d", resp.StatusCode)
 	}
 }
+
+func TestUnknownPageGetsTheNotFoundPageOnlyInABrowser(t *testing.T) {
+	public, _ := newPlainServer(t)
+	get := func(accept string) (int, string) {
+		req, _ := http.NewRequest("GET", public+"/no/such/page", nil)
+		req.Header.Set("Accept", accept)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(body)
+	}
+	if status, body := get("text/html,*/*"); status != 404 || !strings.Contains(body, "This page was never recorded") {
+		t.Errorf("browser = %d %q", status, body)
+	}
+	if status, body := get("application/json"); status != 404 || strings.Contains(body, "<html") {
+		t.Errorf("api client = %d %q", status, body)
+	}
+}
