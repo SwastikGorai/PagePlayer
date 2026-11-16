@@ -148,6 +148,50 @@ Signup, login and reset are rate-limited per IP address. Behind a reverse proxy 
 visitor has the proxy's address, so set `TRUST_PROXY_HEADERS=true` there or one busy
 visitor locks everyone out.
 
+## Hosting it on a domain
+
+`deploy/hosted/` puts [Caddy](https://caddyserver.com) in front of the app. Caddy gets and
+renews the TLS certificates itself. You need a server with Docker, ports 80 and 443 open,
+and two DNS names that point at it: one for the public site and one for the console.
+
+```sh
+cp .env.example .env
+```
+
+Set these in `.env`:
+
+```
+POSTGRES_PASSWORD=<a long random value>
+PUBLIC_DOMAIN=audio.example.com
+CONSOLE_DOMAIN=console.example.com
+ADMIN_TOKEN=<openssl rand -hex 32>
+SIGNUP_MODE=approval
+```
+
+Then start it:
+
+```sh
+make up-hosted
+```
+
+The landing page, signup, the dashboard, the badge and the feeds are on
+`https://audio.example.com`. The console is on `https://console.example.com/console/` and
+nowhere else. The console's login is open to the internet and `ADMIN_TOKEN` is its only
+guard, so make the token long and random. The overlay sets `PUBLIC_BASE_URL` from
+`PUBLIC_DOMAIN` and turns on `TRUST_PROXY_HEADERS`; leave both out of `.env`. Session
+cookies are marked `Secure` because the address is `https://`.
+
+For `SIGNUP_MODE=open`, also set `SMTP_URL` and `MAIL_FROM`. `make down-hosted` stops the
+stack and keeps the data. Everything that must survive is in two places: the Postgres
+database (`docker compose exec postgres pg_dump -U pageplayer pageplayer`) and the audio
+files in the `garage-data` and `garage-meta` volumes. Audio can be generated again from
+the articles; accounts, sites and plans cannot, so back up the database.
+
+When several accounts have jobs waiting, the queue serves them in turn, so one account
+with many articles does not hold up the others. A visitor's click still goes ahead of
+background work. The console's account list and each customer's dashboard show how much
+audio the account stores.
+
 ## Development
 
 ```

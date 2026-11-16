@@ -5,7 +5,7 @@ quick-url = https://$(patsubst {"hostname":"%"},%,$(shell curl -s http://127.0.0
 tunnel-url = $(call quick-url,20241)
 console-url = $(call quick-url,20242)
 
-.PHONY: help setup backend migrate frontend frontend-tunnel up up-tunnel down logs doctor url tunnel test test-db test-go test-web test-sidecar blog blog-url blog-down
+.PHONY: help setup backend migrate frontend frontend-tunnel up up-tunnel down logs doctor url tunnel test test-db test-go test-web test-sidecar blog blog-url blog-down up-hosted down-hosted
 
 BLOG := $(COMPOSE) -f examples/blog/compose.yml --env-file .env
 
@@ -23,6 +23,8 @@ help:
 	@echo make doctor           check the running configuration
 	@echo make test             Go and JS test suites
 	@echo make test-sidecar     Python TTS server tests, needs uv
+	@echo make up-hosted        production: HTTPS on PUBLIC_DOMAIN and CONSOLE_DOMAIN from .env
+	@echo make down-hosted      stop the production stack
 	@echo make blog             a test blog with the badge on its own quick tunnel, after make up-tunnel
 	@echo make blog-down        stop the test blog
 
@@ -97,6 +99,14 @@ blog: .env
 
 blog-url:
 	@echo Blog URL: $(call quick-url,20243)
+
+up-hosted down-hosted: COMPOSE += -f docker-compose.yml -f deploy/hosted/compose.yml
+
+up-hosted: .env
+	$(COMPOSE) up -d --build
+
+down-hosted:
+	$(COMPOSE) down
 
 blog-down:
 	$(BLOG) down
