@@ -54,7 +54,7 @@ func serve(t *testing.T) (string, chan string) {
 	return ln.Addr().String(), got
 }
 
-func TestSMTPSendsOnePlainTextMail(t *testing.T) {
+func TestSMTPSendsOneMailAsTextAndHTML(t *testing.T) {
 	addr, got := serve(t)
 	m, err := NewSMTP("smtp://"+addr, "PagePlayer <noreply@pod.test>")
 	if err != nil {
@@ -63,10 +63,12 @@ func TestSMTPSendsOnePlainTextMail(t *testing.T) {
 	if err := m.Send(context.Background(), "a@example.com", "Confirm your email", "line one\nhttp://pod.test/app/#/verify/abc"); err != nil {
 		t.Fatal(err)
 	}
-	log := <-got
+	log := strings.ReplaceAll(<-got, "=\r\n", "")
 	for _, want := range []string{
 		"MAIL FROM:<noreply@pod.test>", "RCPT TO:<a@example.com>", "Subject: Confirm your email",
-		"To: a@example.com", `From: "PagePlayer" <noreply@pod.test>`, "http://pod.test/app/#/verify/abc",
+		"To: a@example.com", `From: "PagePlayer" <noreply@pod.test>`, "\r\nhttp://pod.test/app/#/verify/abc\r\n",
+		"multipart/alternative", "text/plain; charset=utf-8", "text/html; charset=utf-8",
+		`href=3D"http://pod.test/app/#/verify/abc"`, "Confirm email", ">line one</p>",
 	} {
 		if !strings.Contains(log, want) {
 			t.Errorf("missing %q in\n%s", want, log)

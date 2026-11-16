@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{{.Subject}}</title>
+</head>
+<body style="margin:0;padding:0;background:#F5F1E8;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F5F1E8" style="background:#F5F1E8;">
+<tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+<tr><td style="padding:0 4px 14px;border-bottom:2px solid #1B1A17;font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:bold;color:#1B1A17;">
+<span style="color:#E8462A;">&#9654;</span>&nbsp;{{.Name}}
+</td></tr>
+<tr><td bgcolor="#FBF8F2" style="background:#FBF8F2;border:1px solid #CDC4B1;border-top:0;padding:32px 28px;">
+<h1 style="margin:0 0 20px;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1.2;font-weight:normal;color:#1B1A17;">{{.Subject}}</h1>
+{{range .Blocks}}{{if .URL}}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 10px;">
+<tr><td bgcolor="#E8462A" style="background:#E8462A;border:1px solid #1B1A17;border-radius:999px;">
+<a href="{{.URL}}" style="display:inline-block;padding:12px 26px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#FFF8F0;text-decoration:none;">{{.Text}}&nbsp;&rarr;</a>
+</td></tr>
+</table>
+<p style="margin:0 0 18px;font-family:'Courier New',Courier,monospace;font-size:12px;line-height:1.5;color:#676155;word-break:break-all;">Or paste this address into your browser:<br><a href="{{.URL}}" style="color:#B3321B;">{{.URL}}</a></p>
+{{else}}
+<p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#47433B;">{{.Text}}</p>
+{{end}}{{end}}
+</td></tr>
+<tr><td style="padding:14px 4px 0;font-family:'Courier New',Courier,monospace;font-size:11px;line-height:1.5;color:#676155;">
+{{.Name}} &middot; articles read aloud. This mail was sent because someone entered this address.
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

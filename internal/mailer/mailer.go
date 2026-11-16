@@ -1,16 +1,83 @@
 package mailer
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
+	_ "embed"
 	"fmt"
+	"html/template"
 	"mime"
+	"mime/multipart"
+	"mime/quotedprintable"
 	"net"
 	"net/mail"
 	"net/smtp"
+	"net/textproto"
 	"net/url"
+	"strings"
 	"time"
 )
+
+//go:embed mail.html
+var mailHTML string
+
+var mailTemplate = template.Must(template.New("mail").Parse(mailHTML))
+
+type block struct {
+	Text, URL string
+}
+
+func buttonLabel(link string) string {
+	switch {
+	case strings.Contains(link, "#/verify/"):
+		return "Confirm email"
+	case strings.Contains(link, "#/reset/"):
+		return "Choose a new password"
+	}
+	return "Open the dashboard"
+}
+
+func (m *SMTP) message(to, subject, body string) ([]byte, error) {
+	name := m.from.Name
+	if name == "" {
+		name = "PagePlayer"
+	}
+	var blocks []block
+	for _, line := range strings.Split(body, "\n") {
+		switch line = strings.TrimSpace(line); {
+		case line == "":
+		case strings.HasPrefix(line, "http://"), strings.HasPrefix(line, "https://"):
+			blocks = append(blocks, block{buttonLabel(line), line})
+		default:
+			blocks = append(blocks, block{Text: line})
+		}
+	}
+	var page bytes.Buffer
+	if err := mailTemplate.Execute(&page, map[string]any{"Subject": subject, "Name": name, "Blocks": blocks}); err != nil {
+		return nil, err
+	}
+
+	var msg bytes.Buffer
+	parts := multipart.NewWriter(&msg)
+	fmt.Fprintf(&msg, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=%s\r\n\r\n",
+		m.from.String(), to, mime.QEncoding.Encode("utf-8", subject), time.Now().Format(time.RFC1123Z), parts.Boundary())
+	text, err := parts.CreatePart(textproto.MIMEHeader{"Content-Type": {"text/plain; charset=utf-8"}, "Content-Transfer-Encoding": {"8bit"}})
+	if err != nil {
+		return nil, err
+	}
+	fmt.Fprintf(text, "%s\r\n", strings.ReplaceAll(body, "\n", "\r\n"))
+	html, err := parts.CreatePart(textproto.MIMEHeader{"Content-Type": {"text/html; charset=utf-8"}, "Content-Transfer-Encoding": {"quoted-printable"}})
+	if err != nil {
+		return nil, err
+	}
+	qp := quotedprintable.NewWriter(html)
+	qp.Write(page.Bytes())
+	if err := qp.Close(); err != nil {
+		return nil, err
+	}
+	return msg.Bytes(), parts.Close()
+}
 
 const sendTimeout = 30 * time.Second
 
@@ -49,11 +116,14 @@ func NewSMTP(rawURL, from string) (*SMTP, error) {
 }
 
 func (m *SMTP) Send(ctx context.Context, to, subject, body string) error {
+	msg, err := m.message(to, subject, body)
+	if err != nil {
+		return err
+	}
 	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
 	tlsConfig := &tls.Config{ServerName: m.host}
 	var conn net.Conn
-	var err error
 	if m.implicit {
 		conn, err = (&tls.Dialer{Config: tlsConfig}).DialContext(ctx, "tcp", m.addr)
 	} else {
@@ -90,8 +160,9 @@ func (m *SMTP) Send(ctx context.Context, to, subject, body string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n%s\r\n",
-		m.from.String(), to, mime.QEncoding.Encode("utf-8", subject), time.Now().Format(time.RFC1123Z), body)
+	if _, err := w.Write(msg); err != nil {
+		return err
+	}
 	if err := w.Close(); err != nil {
 		return err
 	}
