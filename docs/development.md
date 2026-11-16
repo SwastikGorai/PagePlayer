@@ -21,7 +21,7 @@ web/app           the customer dashboard, served at /app/
 web/console       the operator console, served at /console/ on port 8081
 web/shared        styles and helpers both pages use, served at /ui/
 web/site          the landing page, playground and badge spec, served at /
-deploy            the Garage bootstrap and the hosted (Caddy) overlay
+deploy            the Garage bootstrap, the hosted (Caddy) overlay and the Cloudflare Tunnel overlay
 examples/blog     a test blog with the badge
 ```
 

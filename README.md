@@ -65,7 +65,7 @@ The feed is at `/feed/blog.xml`.
 | [Configuration](docs/configuration.md) | Every environment variable and its default |
 | [Commands](docs/commands.md) | The `podcastd` commands and the `make` targets |
 | [Accounts and plans](docs/accounts-and-plans.md) | Running it for other people: signups, plans, the console, domain checks, mail |
-| [Hosting](docs/hosting.md) | Your own domains with HTTPS, backups, quick tunnels for testing |
+| [Hosting](docs/hosting.md) | Your own domains with HTTPS, a machine at home through a Cloudflare Tunnel, backups, quick tunnels for testing |
 | [Development](docs/development.md) | Code layout, tests, migrations |
 | [The badge](web/badge/README.md) | Attributes, styling, Content-Security-Policy |
 | [The TTS sidecar](sidecar/README.md) | Engines, weights, its HTTP interface |

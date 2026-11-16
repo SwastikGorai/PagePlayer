@@ -10,7 +10,8 @@ copy. A secret can come from a file instead: set `NAME_FILE=/path` in place of `
 | `PUBLIC_BASE_URL` | required | The address visitors use, e.g. `https://audio.example.com` |
 | `AUDIO_BASE_URL` | `PUBLIC_BASE_URL` + `/audio` | Where audio is served from, for example a CDN |
 | `TRUST_PROXY_HEADERS` | `false` | Read the visitor's address from proxy headers. Set it only behind a reverse proxy you control |
-| `PUBLIC_DOMAIN`, `CONSOLE_DOMAIN` | none | Only for `make up-hosted`; see [Hosting](hosting.md) |
+| `PUBLIC_DOMAIN`, `CONSOLE_DOMAIN` | none | Only for `make up-hosted` and `make up-cloudflare`; see [Hosting](hosting.md) |
+| `TUNNEL_TOKEN` | none | Only for `make up-cloudflare`: the token of the Cloudflare Tunnel |
 
 ## Database and storage
 

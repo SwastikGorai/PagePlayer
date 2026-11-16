@@ -34,4 +34,5 @@
 | `make logs`, `make doctor` | Follow the app log; check the running configuration |
 | `make test`, `make test-sidecar` | Go and JS tests; the Python sidecar tests (needs `uv`) |
 | `make up-hosted`, `make down-hosted` | HTTPS on your own domains; see [Hosting](hosting.md) |
+| `make up-cloudflare`, `make down-cloudflare` | A machine at home behind a Cloudflare Tunnel; see [Hosting](hosting.md) |
 | `make blog`, `make blog-down` | The [test blog](../examples/blog/README.md) on its own quick tunnel |
