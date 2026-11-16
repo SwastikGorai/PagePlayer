@@ -18,12 +18,11 @@ function render() {
 }
 
 function play() {
-  live.state = 'playing';
+  Object.assign(live, { state: 'playing', filled: 24 });
   clearInterval(timer);
   timer = setInterval(() => {
     if (live.state !== 'playing') return;
     live.t += 0.25;
-    live.filled = Math.min(24, live.filled + 0.1);
     if (live.t >= DURATION) {
       clearInterval(timer);
       Object.assign(live, { state: 'idle', t: 0, filled: 24 });
@@ -37,11 +36,7 @@ function toggle() {
   clearInterval(timer);
   if (live.state === 'idle') {
     Object.assign(live, { state: 'preparing', filled: 0, t: 0 });
-    timer = setInterval(() => {
-      live.filled += 2;
-      if (live.filled >= 6) play();
-      else render();
-    }, 250);
+    timer = setTimeout(play, 750);
   } else if (live.state === 'playing') live.state = 'paused';
   else if (live.state === 'paused') return play();
   else Object.assign(live, { state: 'idle', filled: 24 });
@@ -56,13 +51,13 @@ function seek(delta) {
 
 /* states matrix */
 const STATES = [
-  { state: 'idle', desc: 'Ready to play. Duration shown; waveform muted.', aria: 'button "Play article audio"' },
-  { state: 'preparing', desc: 'Blocks fill one by one as chunks are synthesized. Chunk 0 first.', aria: 'aria-live: "Preparing audio"', filled: 9 },
-  { state: 'playing', desc: 'Red block is the playhead. Played blocks ink; ready blocks muted; pending blocks grey.', aria: 'button "Pause article audio" · live: "Playing"', filled: 18, playhead: 8, elapsed: '1:24', remaining: '2:36' },
-  { state: 'paused', desc: 'Playhead holds its place.', aria: 'button "Play article audio" · live: "Paused"', playhead: 8, elapsed: '1:24', remaining: '2:36' },
-  { state: 'buffering', desc: 'The playhead caught up with synthesis. The current block blinks.', aria: 'live: "Buffering"', filled: 12, playhead: 12, elapsed: '2:00' },
-  { state: 'error', desc: 'Muted and inert. Never a broken UI on the host page.', aria: 'aria-disabled="true" · live: "Audio unavailable"' },
-  { state: 'background', desc: 'Long article queued behind pre-warm work, or a slower engine. Clock glyph.', aria: 'live: "Audio ready in about 3 minutes"' },
+  { state: 'idle', desc: 'Ready to play. The length appears once the audio is known, after the first click.', aria: 'button "Listen to this article"' },
+  { state: 'preparing', desc: 'The first click asks the server for the audio. The waveform is faded until there is something to play.', aria: 'aria-busy="true" · status: "Preparing audio…"', filled: 0 },
+  { state: 'playing', desc: 'The red block is the playhead. Blocks before it are solid, blocks after it are muted.', aria: 'button "Pause article audio" · status: "Playing"', playhead: 8, elapsed: '1:24', remaining: '2:36' },
+  { state: 'paused', desc: 'The playhead holds its place.', aria: 'button "Play article audio" · status: "Paused"', playhead: 8, elapsed: '1:24', remaining: '2:36' },
+  { state: 'buffering', desc: 'The listener caught up with synthesis. Playback goes on by itself when the next part is stored.', aria: 'aria-busy="true" · status: "Buffering…"', playhead: 12, elapsed: '2:00' },
+  { state: 'error', desc: 'Muted. A click tries again. The host page is never broken.', aria: 'button "Try loading the article audio again" · status: "Audio not available"' },
+  { state: 'background', desc: 'A slower engine makes the whole file first. The badge offers it when it is ready. In data-state this is "waiting".', aria: 'status: "Audio ready in a few minutes"' },
 ];
 const matrix = [];
 const focus = $('pp-focus');
@@ -85,18 +80,18 @@ const rows = (pairs, render) => pairs.map(render).join('');
 
 $('pp-anatomy').innerHTML = rows([
   ['Height, desktop / touch', '40 / 44 px'], ['Play button diameter', '32 / 36 px'], ['Padding left / right', '4 / 14 px'],
-  ['Gap between parts', '10 px'], ['Border', '1 px var(--border)'], ['Radius', '999 px'],
-  ['Label', 'Geist 600 13 px'], ['Time / duration', 'Geist Mono 11.5 px'], ['Voice label', 'Geist Mono 11 px, 1 px rule left'],
-  ['Waveform', '24 blocks · 3 px wide · 2 px gap'], ['Block heights', '7–18 px (touch ×1.1)'], ['Focus ring', '2 px var(--focus), offset 2 px'],
-  ['Size budget', '< 25 KB gzipped (today: about 5 KB)'], ['Loading', 'async, never blocks host page'],
+  ['Gap between parts', '10 px'], ['Border', '1 px, the text colour at 22%'], ['Radius', '999 px'],
+  ['Label', 'The page\'s font, 600, 13 px'], ['Time / duration', 'System monospace 11.5 px'], ['Voice label', 'System monospace 11 px, 1 px rule left'],
+  ['Waveform', '24 blocks · 3 px wide · 2 px gap'], ['Block heights', '7–18 px'], ['Focus ring', 'The browser\'s own'], ['Accent', '--pageplayer-accent, default #E8462A'],
+  ['Size', 'About 5 KB gzipped'], ['Loading', 'async, never blocks host page'],
 ], ([k, v]) => `<div><span>${k}</span><span>${v}</span></div>`);
 
 $('pp-a11y').innerHTML = rows([
-  ['Space / Enter', 'Toggle play and pause (native button).'], ['← / →', 'Seek back or forward 10 s while playing or paused.'],
-  ['Tab', 'One tab stop: the play button.'], ['role="group"', 'Wrapper, labelled "Article audio, PagePlayer".'],
-  ['aria-label', '"Play article audio" / "Pause article audio" / "Cancel preparing audio".'],
-  ['aria-live="polite"', 'Announces state changes: Preparing audio, Playing, Paused, Buffering, Audio unavailable.'],
-  ['aria-disabled', '"true" in error and background states.'], ['Waveform', 'aria-hidden; the time text carries the information.'],
+  ['Space / Enter', 'Toggle play and pause (native button).'], ['← / →', 'Skip back or forward 10 s once the finished file is playing.'],
+  ['Tab', 'One tab stop: the play button.'], ['role="group"', 'Wrapper, labelled "Article audio player".'],
+  ['aria-label', '"Listen to this article" / "Pause article audio" / "Play article audio" / "Try loading the article audio again".'],
+  ['role="status"', 'The label is a polite live region: Preparing audio…, Playing, Paused, Buffering…, Audio not available.'],
+  ['aria-busy', '"true" while preparing and buffering.'], ['Waveform', 'aria-hidden; the time text carries the information.'],
 ], ([k, v]) => `<div><code>${k}</code><span>${v}</span></div>`);
 
 $('pp-colors').innerHTML = rows([

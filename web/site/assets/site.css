@@ -33,8 +33,6 @@ code { font-family: var(--mono); font-size: .92em; }
 .theme i { font-style: normal; }
 .theme .on { background: var(--ink); color: var(--paper); }
 .menu-btn { display: none; min-height: 44px; min-width: 44px; border: 0; background: transparent; cursor: pointer; font-size: 14px; font-weight: 600; padding: 0 4px; }
-.soon { display: inline-block; margin-left: 7px; padding: 2px 7px; font-family: var(--mono); font-size: 9.5px; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-2); border: 1px dashed var(--ink-3); border-radius: 999px; white-space: nowrap; vertical-align: middle; }
-@media (max-width: 1099px) { .nav-links .soon { display: none; } }
 .nav-menu { border-top: 1px solid var(--rule); padding: 8px var(--gutter) 16px; display: flex; flex-direction: column; font-size: 16px; }
 .nav-menu a { padding: 10px 0; border-bottom: 1px solid var(--rule); }
 .nav-menu a:last-child { border-bottom: 0; }

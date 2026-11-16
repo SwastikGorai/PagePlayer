@@ -24,7 +24,7 @@
         <a href="demo/">Playground</a>
         <a href="badge/">Badge spec</a>
         <a href="https://github.com/SwastikGorai/PagePlayer#readme">Docs</a>
-        <a class="gh" href="https://github.com/SwastikGorai/PagePlayer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" /><path d="M9 18c-4.51 2-5-2-7-2" /></svg>GitHub<span class="soon">coming soon</span></a>
+        <a class="gh" href="https://github.com/SwastikGorai/PagePlayer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" /><path d="M9 18c-4.51 2-5-2-7-2" /></svg>GitHub</a>
         <a class="signin" href="app/">Sign in</a>
       </div>
       <button type="button" class="theme"><span>Day<i> edition</i></span><span>Night<i> edition</i></span></button>
@@ -37,14 +37,14 @@
     <a href="demo/">Playground</a>
     <a href="badge/">Badge spec</a>
     <a href="https://github.com/SwastikGorai/PagePlayer#readme">Docs</a>
-    <a href="https://github.com/SwastikGorai/PagePlayer">GitHub<span class="soon">coming soon</span></a>
+    <a href="https://github.com/SwastikGorai/PagePlayer">GitHub</a>
     <a href="app/">Sign in</a>
   </div>
 </nav>
 
 <main>
 <header class="wrap hero">
-  <div class="masthead"><span>Vol. 0 · No. 1</span><span>Status: early development</span></div>
+  <div class="masthead"><span>Vol. 0 · No. 1</span><span>Open source · Apache-2.0</span></div>
   <div class="hero-cols">
     <article class="hero-article" aria-labelledby="pp-hero-h">
       <p class="hero-kicker">OPEN SOURCE · HOSTED OR SELF-HOSTED</p>
@@ -56,12 +56,12 @@
       <div class="hero-body">
         <p><span class="dropcap" aria-hidden="true">P</span><span class="sr">P</span>agePlayer turns written articles into audio. You paste one script tag into your pages, and every article gets a small badge. A visitor clicks it and hears the article read aloud by an open text-to-speech model. It runs on our servers if you sign up, or on yours if you self-host: the software is the same.</p>
         <p>The same audio is published as a podcast RSS feed, so your back catalogue becomes a show in any podcast app. And with pre-warm, new posts can be synthesized from your sitemap before anyone visits.</p>
-        <p>Each article revision is synthesized once. Ask for it again and PagePlayer makes zero TTS calls. Fix a typo in paragraph seven and only paragraph seven is read again. It is early: verified so far by automated tests, not yet on real phones or with podcast apps.</p>
+        <p>Each article revision is synthesized once. Ask for it again and PagePlayer makes zero TTS calls. Fix a typo in paragraph seven and only paragraph seven is read again.</p>
       </div>
       <div class="ctas">
         <a class="pill solid" href="app/#/signup">Sign up</a>
         <a class="pill" href="#self-host">Self-host it</a>
-        <a class="pill" href="https://github.com/SwastikGorai/PagePlayer">Star on GitHub<span class="soon">coming soon</span></a>
+        <a class="pill" href="https://github.com/SwastikGorai/PagePlayer">Star on GitHub</a>
       </div>
     </article>
     <aside class="ticker" aria-label="Pipeline log">
@@ -69,7 +69,7 @@
         <div class="ticker-head"><b>What just happened</b><span>wire feed</span></div>
         <div class="log" id="pp-log"><p>Press play on the badge. Each pipeline step is logged here as it happens.</p></div>
       </div>
-      <p class="foot-note">Illustrative timeline — target: first audio &lt; 5 s</p>
+      <p class="foot-note">Illustrative timeline, played from a recording</p>
     </aside>
   </div>
 </header>
@@ -128,7 +128,7 @@
       <span class="chip solid">Default · progressive playback</span>
       <ul class="specs">
         <li><span>Parameters</span><span>82M</span></li>
-        <li><span>Weights</span><span>Apache-2.0 (to be verified)</span></li>
+        <li><span>Weights</span><span>Apache-2.0</span></li>
         <li><span>Voices</span><span>Multiple presets</span></li>
         <li><span>Built for</span><span>CPU</span></li>
       </ul>
@@ -140,12 +140,12 @@
       <h3>Chatterbox</h3>
       <span class="chip">Optional · background mode</span>
       <ul class="specs">
-        <li><span>Voice cloning</span><span>From a short reference clip</span></li>
+        <li><span>Voice</span><span>One built-in voice</span></li>
         <li><span>Weight</span><span>Heavier</span></li>
         <li><span>Measured</span><span>3.8 s of audio in 9.2 s on a dev CPU</span></li>
         <li><span>Best for</span><span>Background pre-warm</span></li>
       </ul>
-      <div class="sample"><button type="button" data-sample="chatterbox" aria-label="Play chatterbox sample clip"><i></i>Play sample</button><span>built-in voice</span></div>
+      
     </article>
   </div>
   <p class="lede" style="margin:22px 0 0;font-size:16px">Same API, same image, chosen per process with <code class="code-chip">TTS_PROVIDER</code>. Run both as two containers.</p>
@@ -179,7 +179,7 @@
     </div>
   </div>
   <div class="embed">
-    <div class="embed-head"><h3 class="h3">Either way, on your pages</h3><span class="dashed-chip">Preview — API not final</span></div>
+    <div class="embed-head"><h3 class="h3">Either way, on your pages</h3></div>
     <pre class="codeblock" style="font-size:13.5px"><span class="d">&lt;</span>script async src=<span class="t">"https://your-host/badge.js"</span>
         data-site-key=<span class="t">"pk_…"</span><span class="d">&gt;&lt;/</span>script<span class="d">&gt;</span></pre>
   </div>
@@ -203,8 +203,8 @@
     <span class="mono">COLOPHON</span>
     <p class="set">Set in Newsreader, Geist and Geist Mono. Narrated by Kokoro. Printed on your server, or on ours.</p>
     <div class="links">
-      <a href="https://github.com/SwastikGorai/PagePlayer">GitHub<span class="soon">coming soon</span></a>
-      <a href="https://github.com/SwastikGorai/PagePlayer/blob/main/LICENSE">License (Apache-2.0)<span class="soon">coming soon</span></a>
+      <a href="https://github.com/SwastikGorai/PagePlayer">GitHub</a>
+      <a href="https://github.com/SwastikGorai/PagePlayer/blob/HEAD/LICENSE">License (Apache-2.0)</a>
       <a href="demo/">Playground</a>
       <a href="badge/">Badge spec</a>
     </div>

@@ -30,7 +30,7 @@ index.html, demo/, badge/   the three pages
 assets/tokens.css           design tokens (colours, keyframes); day and night themes
 assets/site.css             every component's styles
 assets/site.js              theme toggle, nav
-assets/ppbadge.js           the badge as drawn in the design (a demo, not the shipped badge)
+assets/ppbadge.js           a drawing of the badge for these pages; the real one is web/badge/badge.js
 assets/playground.js        the chunk-cache playground
 assets/landing.js           landing page sections and their copy
 assets/badge-spec.js        the badge spec page
@@ -48,8 +48,6 @@ top of their section in `assets/landing.js`.
 paragraph, joined. `assets/audio/hero-timings.json` holds each paragraph's start and end in
 seconds and drives the read-along highlight. If the hero text changes, record it again
 and update the timings, or delete `hero.mp3` and the page falls back to silent timing.
-
-`assets/audio/chatterbox-sample.mp3` is not recorded yet; its button says so when pressed.
 
 ## Tests
 

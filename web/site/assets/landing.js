@@ -18,7 +18,7 @@ const blocks = (pattern, heights) => `<div class="blocks" aria-hidden="true">${[
 
 /* ---------- 1 hero ---------- */
 
-const FALLBACK_TIMINGS = [{ paragraph: 0, start: 0, end: 16.5 }, { paragraph: 1, start: 16.5, end: 28 }, { paragraph: 2, start: 28, end: 41 }];
+const FALLBACK_TIMINGS = [{ paragraph: 0, start: 0, end: 20 }, { paragraph: 1, start: 20, end: 33.5 }, { paragraph: 2, start: 33.5, end: 46 }];
 const CHUNKS = 5;
 const AUDIO_NOTE = 'Space or Enter plays · ← → seeks 10 s · this badge is a demo with recorded audio';
 const SILENT_NOTE = 'Demo audio: assets/audio/hero.mp3 not found, so timing is simulated in silence.';
@@ -29,7 +29,7 @@ function hero() {
   const logEl = $('#pp-log');
   const noteEl = $('#pp-hint');
   const emptyLog = logEl.innerHTML;
-  const s = { hs: 'idle', filled: 0, t: 0, dur: 51, activeP: -1 };
+  const s = { hs: 'idle', filled: 0, t: 0, dur: 46, activeP: -1 };
   let timers = [];
   let tick;
   let audio;
@@ -185,9 +185,9 @@ function hero() {
 
 const WAY_HEIGHTS = [10, 16, 22, 14, 26, 18, 12, 20, 24, 15, 9, 19, 23, 13];
 const WAYS = [
-  ['Readers listen.', 'One badge on every article. Keyboard-accessible, loads async, about 5 KB gzipped.', 'Early: untested on phones', 'iiiiiirmmmmmmm'],
-  ['Podcast apps subscribe.', 'A real RSS feed with exact enclosure lengths, durations and stable GUIDs.', 'Early: podcast validators not run yet', 'iiiiiiiiiiiiii'],
-  ['You pay for TTS once.', 'Same article, same voice: zero TTS calls on repeat.', 'Early development', 'tttttttttttttt'],
+  ['Readers listen.', 'One badge on every article. Keyboard-accessible, loads async, about 5 KB gzipped.', 'Space, Enter and arrow keys', 'iiiiiirmmmmmmm'],
+  ['Podcast apps subscribe.', 'A real RSS feed with exact enclosure lengths, durations and stable GUIDs.', 'RSS 2.0 with iTunes tags', 'iiiiiiiiiiiiii'],
+  ['You pay for TTS once.', 'Same article, same voice: zero TTS calls on repeat.', 'Cached by content hash', 'tttttttttttttt'],
 ];
 
 function ways() {
@@ -336,7 +336,7 @@ function voices() {
       b.setAttribute('aria-label', `Stop ${id} sample clip`);
     }).catch(() => {
       playing = null;
-      b.nextElementSibling.textContent = `not uploaded yet: assets/audio/${id}-sample.mp3`;
+      b.nextElementSibling.textContent = 'sample not available';
     });
   }));
 }
@@ -426,10 +426,9 @@ const FAQ = [
   ['Hosted or self-hosted?', 'The same software either way. Sign up and we run it; a plan sets your sites and monthly characters. Or run it yourself under Apache-2.0, with no account and no limits but your hardware.'],
   ['Does it send my articles to a cloud AI?', 'No third-party AI service is involved. Self-hosted, speech is made on your own server and nothing leaves it. Hosted, our server fetches your public article and reads it with the same open models. No telemetry.'],
   ['Do I need a GPU?', 'No. Hosted, you need no server at all. Self-hosted, CPU-only is the baseline; a GPU endpoint is optional.'],
-  ['What languages?', 'English only for now.'],
+  ['What languages?', 'English.'],
   ["Can visitors' browsers inject text?", 'No. The server fetches and extracts the page itself; the badge only sends the URL.'],
   ['What happens when I edit a post?', 'Only the changed paragraphs are re-synthesized; the feed GUID stays the same.'],
-  ['Is it production-ready?', 'Not yet — early development.'],
   ['License?', 'Apache-2.0.'],
 ];
 
