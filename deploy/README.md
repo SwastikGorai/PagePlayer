@@ -1,1 +1,1 @@
-Deployment assets. `garage/` holds the Garage bootstrap image and scripts used by the root `docker-compose.yml`. `hosted/` is the Compose overlay and Caddyfile for running on your own domains with HTTPS (`make up-hosted`, see the root README).
+Deployment assets. `garage/` holds the Garage bootstrap image and scripts used by the root `docker-compose.yml`. `hosted/` is the Compose overlay and Caddyfile for running on your own domains with HTTPS (`make up-hosted`, see docs/hosting.md).
