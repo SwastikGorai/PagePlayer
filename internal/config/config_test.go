@@ -296,3 +296,23 @@ func TestMailSettings(t *testing.T) {
 		t.Error("SMTP_URL password is printed")
 	}
 }
+
+func TestResendSettings(t *testing.T) {
+	env := validEnv()
+	env["SIGNUP_MODE"] = "open"
+	env["RESEND_API_KEY"] = "re-secret-value"
+	_, err := load(t, env, nil)
+	mustFailWith(t, err, "MAIL_FROM")
+
+	env["MAIL_FROM"] = "PagePlayer <noreply@pod.test>"
+	c, err := load(t, env, nil)
+	if err != nil {
+		t.Fatalf("RESEND_API_KEY alone should satisfy SIGNUP_MODE=open: %v", err)
+	}
+	if c.ResendAPIKey.Reveal() != "re-secret-value" {
+		t.Errorf("RESEND_API_KEY = %q", c.ResendAPIKey.Reveal())
+	}
+	if strings.Contains(c.Redacted(), "re-secret-value") {
+		t.Error("RESEND_API_KEY is printed")
+	}
+}
