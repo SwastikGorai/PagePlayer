@@ -42,7 +42,11 @@ func (m *Resend) Send(ctx context.Context, to, subject, body string) error {
 	if err != nil {
 		return err
 	}
-	payload, err := json.Marshal(resendPayload{From: m.from.String(), To: to, Subject: subject, HTML: html, Text: body})
+	from := m.from.Address
+	if m.from.Name != "" {
+		from = m.from.String()
+	}
+	payload, err := json.Marshal(resendPayload{From: from, To: to, Subject: subject, HTML: html, Text: body})
 	if err != nil {
 		return err
 	}

@@ -61,6 +61,34 @@ func TestResendSendsViaHTTPAPI(t *testing.T) {
 	}
 }
 
+func TestResendFromWithoutDisplayNameIsBareAddress(t *testing.T) {
+	got := make(chan []byte, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		w.Write([]byte(`{}`))
+		got <- body
+	}))
+	defer srv.Close()
+
+	m, err := NewResend("re_test", "noreply@pod.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.endpoint = srv.URL
+	if err := m.Send(context.Background(), "a@example.com", "Confirm your email", "line one"); err != nil {
+		t.Fatal(err)
+	}
+	var payload struct {
+		From string `json:"from"`
+	}
+	if err := json.Unmarshal(<-got, &payload); err != nil {
+		t.Fatalf("body is not JSON: %v", err)
+	}
+	if payload.From != "noreply@pod.test" {
+		t.Errorf("from = %q, want %q without angle brackets", payload.From, "noreply@pod.test")
+	}
+}
+
 func TestResendReportsAPIErrors(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnprocessableEntity)
