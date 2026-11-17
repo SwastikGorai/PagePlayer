@@ -81,6 +81,7 @@ type Config struct {
 	SessionTTL               time.Duration
 
 	SMTPURL             Secret
+	ResendAPIKey        Secret
 	MailFrom            string
 	TermsURL            string
 	PrivacyURL          string
@@ -127,6 +128,7 @@ func LoadFrom(lookup LookupFunc, readFile ReadFileFunc) (*Config, error) {
 	c.SignupMode = l.signupMode("SIGNUP_MODE")
 	c.SessionTTL = l.duration("SESSION_TTL", 720*time.Hour)
 	c.SMTPURL = l.secret("SMTP_URL", false)
+	c.ResendAPIKey = l.secret("RESEND_API_KEY", false)
 	c.MailFrom = l.str("MAIL_FROM", "")
 	c.TermsURL = l.url("TERMS_URL", false)
 	c.PrivacyURL = l.url("PRIVACY_URL", false)
@@ -136,10 +138,10 @@ func LoadFrom(lookup LookupFunc, readFile ReadFileFunc) (*Config, error) {
 		}
 	}
 	switch {
-	case c.SMTPURL != "" && c.MailFrom == "":
-		l.fail("MAIL_FROM", "is required when SMTP_URL is set")
-	case c.SMTPURL == "" && c.SignupMode == SignupOpen:
-		l.fail("SMTP_URL", "is required when SIGNUP_MODE=open, so new accounts can confirm their email")
+	case (c.ResendAPIKey != "" || c.SMTPURL != "") && c.MailFrom == "":
+		l.fail("MAIL_FROM", "is required when RESEND_API_KEY or SMTP_URL is set")
+	case c.ResendAPIKey == "" && c.SMTPURL == "" && c.SignupMode == SignupOpen:
+		l.fail("RESEND_API_KEY", "or SMTP_URL is required when SIGNUP_MODE=open, so new accounts can confirm their email")
 	}
 
 	if len(l.errs) > 0 {
@@ -176,6 +178,7 @@ func (c *Config) Redacted() string {
 	w("SIGNUP_MODE", c.SignupMode)
 	w("SESSION_TTL", c.SessionTTL)
 	w("SMTP_URL", c.SMTPURL)
+	w("RESEND_API_KEY", c.ResendAPIKey)
 	w("MAIL_FROM", c.MailFrom)
 	w("TERMS_URL", c.TermsURL)
 	w("PRIVACY_URL", c.PrivacyURL)

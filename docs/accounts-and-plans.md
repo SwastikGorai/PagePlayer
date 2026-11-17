@@ -12,7 +12,7 @@ sites belong to no account and have no plan.
 |---|---|
 | `closed` (default) | Nobody can sign up |
 | `approval` | A new account can log in but cannot add a site until you activate it |
-| `open` | A new account can add a site as soon as its email address is confirmed. Needs `SMTP_URL`; the server refuses to start without it |
+| `open` | A new account can add a site as soon as its email address is confirmed. Needs `SMTP_URL` or `RESEND_API_KEY`; the server refuses to start without one |
 
 The landing page at `/` has "Sign up" and "Sign in" links to `/app/`. Customers use
 `/app/`. They see only their own sites and cannot set quotas.
@@ -58,7 +58,7 @@ Sites made through `/admin/sites` skip this.
 
 ## Mail
 
-Set `SMTP_URL` and `MAIL_FROM` to send mail. With mail on:
+Set `SMTP_URL` — or `RESEND_API_KEY`, which sends through Resend's HTTPS API where SMTP ports are blocked — and `MAIL_FROM` to send mail. With mail on:
 
 - a new account gets a link to confirm its address and cannot add a site before opening it
 - "Forgot your password?" on the login page mails a reset link

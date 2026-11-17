@@ -59,7 +59,8 @@ Postgres container still starts, so `POSTGRES_PASSWORD` must stay set.
 | `ADMIN_TOKEN` | none | The bearer token for `/admin/` and the console |
 | `SIGNUP_MODE` | `closed` | `closed`, `approval` or `open`; see [Accounts and plans](accounts-and-plans.md) |
 | `SESSION_TTL` | `720h` | How long a customer stays signed in |
-| `SMTP_URL` | none | `smtp://` uses STARTTLS on port 587, `smtps://` uses TLS on port 465. Required for `SIGNUP_MODE=open` |
-| `MAIL_FROM` | none | Required when `SMTP_URL` is set |
+| `SMTP_URL` | none | `smtp://` uses STARTTLS on port 587, `smtps://` uses TLS on port 465. Required for `SIGNUP_MODE=open` unless `RESEND_API_KEY` is set |
+| `RESEND_API_KEY` | none | Sends mail through Resend's HTTPS API instead of SMTP — use this where SMTP ports are blocked, e.g. Railway. Takes precedence over `SMTP_URL` |
+| `MAIL_FROM` | none | Required when `SMTP_URL` or `RESEND_API_KEY` is set |
 | `TERMS_URL`, `PRIVACY_URL` | none | Shown as links under the signup button |
 | `SIGNUP_EMAIL_DOMAINS_BLOCKED` | none | Comma-separated email domains that cannot sign up |

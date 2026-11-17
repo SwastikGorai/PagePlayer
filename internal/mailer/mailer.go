@@ -38,8 +38,8 @@ func buttonLabel(link string) string {
 	return "Open the dashboard"
 }
 
-func (m *SMTP) message(to, subject, body string) ([]byte, error) {
-	name := m.from.Name
+func htmlPart(from *mail.Address, subject, body string) (string, error) {
+	name := from.Name
 	if name == "" {
 		name = "PagePlayer"
 	}
@@ -55,6 +55,14 @@ func (m *SMTP) message(to, subject, body string) ([]byte, error) {
 	}
 	var page bytes.Buffer
 	if err := mailTemplate.Execute(&page, map[string]any{"Subject": subject, "Name": name, "Blocks": blocks}); err != nil {
+		return "", err
+	}
+	return page.String(), nil
+}
+
+func (m *SMTP) message(to, subject, body string) ([]byte, error) {
+	page, err := htmlPart(m.from, subject, body)
+	if err != nil {
 		return nil, err
 	}
 
@@ -72,7 +80,7 @@ func (m *SMTP) message(to, subject, body string) ([]byte, error) {
 		return nil, err
 	}
 	qp := quotedprintable.NewWriter(html)
-	qp.Write(page.Bytes())
+	qp.Write([]byte(page))
 	if err := qp.Close(); err != nil {
 		return nil, err
 	}

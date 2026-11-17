@@ -37,7 +37,12 @@ func openApp(ctx context.Context) (*app, error) {
 		return nil, fmt.Errorf("invalid configuration:\n%w", err)
 	}
 	var mail mailer.Sender
-	if cfg.SMTPURL != "" {
+	switch {
+	case cfg.ResendAPIKey != "":
+		if mail, err = mailer.NewResend(cfg.ResendAPIKey.Reveal(), cfg.MailFrom); err != nil {
+			return nil, fmt.Errorf("invalid configuration:\n%w", err)
+		}
+	case cfg.SMTPURL != "":
 		if mail, err = mailer.NewSMTP(cfg.SMTPURL.Reveal(), cfg.MailFrom); err != nil {
 			return nil, fmt.Errorf("invalid configuration:\n%w", err)
 		}
