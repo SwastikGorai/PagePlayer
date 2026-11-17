@@ -17,7 +17,6 @@ COPY main.py .
 RUN uv sync --frozen --no-dev
 
 ENV HF_HOME=/data/hf
-VOLUME ["/data/hf"]
 
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8000
