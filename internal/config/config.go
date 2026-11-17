@@ -26,6 +26,14 @@ func PlaybackModeFor(engine string) PlaybackMode {
 	return PlaybackBackground
 }
 
+type SignupMode string
+
+const (
+	SignupClosed   SignupMode = "closed"
+	SignupApproval SignupMode = "approval"
+	SignupOpen     SignupMode = "open"
+)
+
 type TTSEndpoint struct {
 	URL         string
 	Engine      string
@@ -69,6 +77,15 @@ type Config struct {
 	MinArticleWords          int
 	RetentionDays            int
 	AdminToken               Secret
+	SignupMode               SignupMode
+	SessionTTL               time.Duration
+
+	SMTPURL             Secret
+	ResendAPIKey        Secret
+	MailFrom            string
+	TermsURL            string
+	PrivacyURL          string
+	BlockedEmailDomains []string
 }
 
 func Load() (*Config, error) {
@@ -108,6 +125,24 @@ func LoadFrom(lookup LookupFunc, readFile ReadFileFunc) (*Config, error) {
 	c.MinArticleWords = l.positiveInt("MIN_ARTICLE_WORDS", 150)
 	c.RetentionDays = l.positiveInt("RETENTION_DAYS", 30)
 	c.AdminToken = l.secret("ADMIN_TOKEN", false)
+	c.SignupMode = l.signupMode("SIGNUP_MODE")
+	c.SessionTTL = l.duration("SESSION_TTL", 720*time.Hour)
+	c.SMTPURL = l.secret("SMTP_URL", false)
+	c.ResendAPIKey = l.secret("RESEND_API_KEY", false)
+	c.MailFrom = l.str("MAIL_FROM", "")
+	c.TermsURL = l.url("TERMS_URL", false)
+	c.PrivacyURL = l.url("PRIVACY_URL", false)
+	for _, d := range strings.Split(strings.ToLower(l.str("SIGNUP_EMAIL_DOMAINS_BLOCKED", "")), ",") {
+		if d = strings.TrimSpace(d); d != "" {
+			c.BlockedEmailDomains = append(c.BlockedEmailDomains, d)
+		}
+	}
+	switch {
+	case (c.ResendAPIKey != "" || c.SMTPURL != "") && c.MailFrom == "":
+		l.fail("MAIL_FROM", "is required when RESEND_API_KEY or SMTP_URL is set")
+	case c.ResendAPIKey == "" && c.SMTPURL == "" && c.SignupMode == SignupOpen:
+		l.fail("RESEND_API_KEY", "or SMTP_URL is required when SIGNUP_MODE=open, so new accounts can confirm their email")
+	}
 
 	if len(l.errs) > 0 {
 		return nil, errors.Join(l.errs...)
@@ -140,6 +175,14 @@ func (c *Config) Redacted() string {
 	w("MIN_ARTICLE_WORDS", c.MinArticleWords)
 	w("RETENTION_DAYS", c.RetentionDays)
 	w("ADMIN_TOKEN", c.AdminToken)
+	w("SIGNUP_MODE", c.SignupMode)
+	w("SESSION_TTL", c.SessionTTL)
+	w("SMTP_URL", c.SMTPURL)
+	w("RESEND_API_KEY", c.ResendAPIKey)
+	w("MAIL_FROM", c.MailFrom)
+	w("TERMS_URL", c.TermsURL)
+	w("PRIVACY_URL", c.PrivacyURL)
+	w("SIGNUP_EMAIL_DOMAINS_BLOCKED", strings.Join(c.BlockedEmailDomains, ","))
 	return b.String()
 }
 
@@ -237,6 +280,16 @@ func (l *loader) playbackMode(key string) PlaybackMode {
 	}
 	l.fail(key, fmt.Sprintf("must be auto, progressive or background, got %q", v))
 	return PlaybackAuto
+}
+
+func (l *loader) signupMode(key string) SignupMode {
+	v := SignupMode(strings.ToLower(l.str(key, string(SignupClosed))))
+	switch v {
+	case SignupClosed, SignupApproval, SignupOpen:
+		return v
+	}
+	l.fail(key, fmt.Sprintf("must be closed, approval or open, got %q", v))
+	return SignupClosed
 }
 
 func (l *loader) secret(key string, required bool) Secret {

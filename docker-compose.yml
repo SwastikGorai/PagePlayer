@@ -3,7 +3,7 @@ name: pageplayer
 x-app-env: &app-env
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
   AUDIO_BASE_URL: ${AUDIO_BASE_URL:-}
-  DATABASE_URL: postgres://${POSTGRES_USER:-pageplayer}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (copy .env.example)}@postgres:5432/${POSTGRES_DB:-pageplayer}?sslmode=disable
+  DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-pageplayer}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (copy .env.example)}@postgres:5432/${POSTGRES_DB:-pageplayer}?sslmode=disable}
   S3_ENDPOINT: ${S3_ENDPOINT:-http://garage:3900}
   S3_REGION: ${S3_REGION:-garage}
   S3_BUCKET: ${S3_BUCKET:-audio}
@@ -22,6 +22,13 @@ x-app-env: &app-env
   MIN_ARTICLE_WORDS: ${MIN_ARTICLE_WORDS:-}
   RETENTION_DAYS: ${RETENTION_DAYS:-}
   ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+  SIGNUP_MODE: ${SIGNUP_MODE:-}
+  SESSION_TTL: ${SESSION_TTL:-}
+  SMTP_URL: ${SMTP_URL:-}
+  MAIL_FROM: ${MAIL_FROM:-}
+  TERMS_URL: ${TERMS_URL:-}
+  PRIVACY_URL: ${PRIVACY_URL:-}
+  SIGNUP_EMAIL_DOMAINS_BLOCKED: ${SIGNUP_EMAIL_DOMAINS_BLOCKED:-}
 
 x-garage-env: &garage-env
   GARAGE_CONFIG_FILE: /etc/garage/garage.toml
@@ -41,6 +48,7 @@ services:
     environment: *app-env
     ports:
       - "8080:8080"
+      - "127.0.0.1:8081:8081"
     volumes:
       - pageplayer-creds:/run/pageplayer:ro
     depends_on:
@@ -153,6 +161,20 @@ services:
       timeout: 5s
       retries: 3
       start_period: 600s
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate --url http://app:8080 --metrics 0.0.0.0:20241
+    ports:
+      - "127.0.0.1:20241:20241"
+
+  tunnel-console:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate --url http://app:8081 --metrics 0.0.0.0:20242
+    ports:
+      - "127.0.0.1:20242:20242"
 
   blobcheck:
     image: pageplayer-app:dev

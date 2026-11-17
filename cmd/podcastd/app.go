@@ -11,6 +11,7 @@ import (
 
 	"github.com/SwastikGorai/PagePlayer/internal/config"
 	"github.com/SwastikGorai/PagePlayer/internal/extract"
+	"github.com/SwastikGorai/PagePlayer/internal/mailer"
 	"github.com/SwastikGorai/PagePlayer/internal/queue"
 	"github.com/SwastikGorai/PagePlayer/internal/service"
 	"github.com/SwastikGorai/PagePlayer/internal/store"
@@ -23,6 +24,7 @@ type app struct {
 	queue  *queue.Queue
 	blobs  *store.S3
 	submit *worker.Submitter
+	mail   mailer.Sender
 }
 
 func signalContext() (context.Context, context.CancelFunc) {
@@ -33,6 +35,17 @@ func openApp(ctx context.Context) (*app, error) {
 	cfg, err := config.Load()
 	if err != nil {
 		return nil, fmt.Errorf("invalid configuration:\n%w", err)
+	}
+	var mail mailer.Sender
+	switch {
+	case cfg.ResendAPIKey != "":
+		if mail, err = mailer.NewResend(cfg.ResendAPIKey.Reveal(), cfg.MailFrom); err != nil {
+			return nil, fmt.Errorf("invalid configuration:\n%w", err)
+		}
+	case cfg.SMTPURL != "":
+		if mail, err = mailer.NewSMTP(cfg.SMTPURL.Reveal(), cfg.MailFrom); err != nil {
+			return nil, fmt.Errorf("invalid configuration:\n%w", err)
+		}
 	}
 	db, err := store.Open(ctx, cfg.DatabaseURL.Reveal())
 	if err != nil {
@@ -48,19 +61,22 @@ func openApp(ctx context.Context) (*app, error) {
 		return nil, err
 	}
 	q := queue.New(db.Pool)
-	return &app{cfg: cfg, db: db, queue: q, blobs: blobs,
+	return &app{cfg: cfg, db: db, queue: q, blobs: blobs, mail: mail,
 		submit: &worker.Submitter{DB: db, Queue: q, DefaultCap: cfg.MaxNewPostsPerSitePerDay}}, nil
 }
 
 func (a *app) service(pool *worker.Pool) *service.Service {
-	return &service.Service{
+	svc := &service.Service{
 		DB: a.db, Queue: a.queue, Blobs: a.blobs, Submit: a.submit, Pool: pool,
-		Fetcher: &extract.Fetcher{AllowPrivate: a.cfg.AllowPrivateFetch},
+		Fetcher: &extract.Fetcher{AllowPrivate: a.cfg.AllowPrivateFetch}, Mail: a.mail,
 		Cfg: service.Config{
 			PublicBaseURL: a.cfg.PublicBaseURL, AudioBaseURL: a.cfg.AudioBaseURL, PlaybackMode: a.cfg.PlaybackMode,
 			RevalidateTTL: a.cfg.RevalidateTTL, Version: version,
+			SignupMode: a.cfg.SignupMode, SessionTTL: a.cfg.SessionTTL,
+			TermsURL: a.cfg.TermsURL, PrivacyURL: a.cfg.PrivacyURL, BlockedEmailDomains: a.cfg.BlockedEmailDomains,
 		},
 	}
+	return svc
 }
 
 func (a *app) retention() time.Duration {

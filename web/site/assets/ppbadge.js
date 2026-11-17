@@ -2,12 +2,12 @@ const HEIGHTS = [8, 12, 16, 10, 18, 14, 9, 13, 17, 11, 7, 15, 18, 12, 10, 16, 8,
 
 const DEFAULTS = {
   state: 'idle', size: 'desktop', filled: 24, playhead: -1, duration: '4 min', elapsed: '0:00',
-  remaining: '0:00', minutes: 3, voice: 'Kokoro · af_heart', showVoice: true, forceFocus: false,
+  remaining: '0:00', voice: 'Kokoro · af_heart', showVoice: true, forceFocus: false,
 };
 
 export function createBadge(host, initial = {}) {
   let props = { ...DEFAULTS, ...initial };
-  host.innerHTML = `<div class="ppb" role="group" aria-label="Article audio, PagePlayer">
+  host.innerHTML = `<div class="ppb" role="group" aria-label="Article audio player">
     <button type="button" class="ppb-btn"><span class="ppb-g g-play"></span><span class="ppb-g g-pause"><i></i><i></i></span><span class="ppb-g g-spin"></span><span class="ppb-g g-clock"></span><span class="ppb-g g-err"></span></button>
     <span class="ppb-text"><span class="ppb-label"></span><span class="ppb-meta"></span></span>
     <span class="ppb-wave" aria-hidden="true">${HEIGHTS.map(() => '<span></span>').join('')}</span>
@@ -20,7 +20,7 @@ export function createBadge(host, initial = {}) {
   const wave = [...el.querySelector('.ppb-wave').children];
   const voice = el.querySelector('.ppb-voice');
   const live = el.querySelector('[aria-live]');
-  const inert = () => props.state === 'error' || props.state === 'background';
+  const inert = () => props.state === 'background';
 
   button.addEventListener('click', () => !inert() && props.onToggle?.());
   button.addEventListener('keydown', (e) => {
@@ -39,8 +39,8 @@ export function createBadge(host, initial = {}) {
       playing: ['Playing', times, 'Playing'],
       paused: ['Paused', times, 'Paused'],
       buffering: ['Buffering…', p.elapsed, 'Buffering'],
-      error: ['Audio unavailable', '', 'Audio unavailable'],
-      background: [`Audio ready in ~${p.minutes} min`, '', `Audio ready in about ${p.minutes} minutes`],
+      error: ['Audio not available', '', 'Audio not available'],
+      background: ['Audio ready in a few minutes', '', 'Audio ready in a few minutes'],
     }[s];
     el.dataset.state = s;
     el.classList.toggle('touch', p.size === 'touch');
@@ -50,17 +50,17 @@ export function createBadge(host, initial = {}) {
     if (live.textContent !== text[2]) live.textContent = text[2];
     voice.textContent = p.voice;
     voice.hidden = !p.showVoice;
-    button.setAttribute('aria-disabled', String(inert()));
+    button.setAttribute('aria-busy', String(s === 'preparing' || s === 'buffering'));
     button.setAttribute('aria-label', s === 'playing' || s === 'buffering' ? 'Pause article audio'
-      : s === 'preparing' ? 'Cancel preparing audio' : inert() ? text[0] : 'Play article audio');
-    const scale = p.size === 'touch' ? 1.1 : 1;
+      : s === 'preparing' ? 'Preparing the article audio' : s === 'background' ? 'The audio is being prepared'
+      : s === 'error' ? 'Try loading the article audio again' : s === 'idle' ? 'Listen to this article' : 'Play article audio');
     wave.forEach((b, i) => {
       let color = 'var(--ink-3)';
       if (s === 'preparing') color = i < p.filled ? 'var(--ink)' : 'var(--pending)';
       else if (s === 'playing' || s === 'paused' || s === 'buffering') {
         color = i < p.playhead ? 'var(--ink)' : i === p.playhead ? 'var(--accent)' : i < p.filled ? 'var(--ink-3)' : 'var(--pending)';
-      } else if (inert()) color = 'var(--pending)';
-      b.style.height = Math.round(HEIGHTS[i] * scale) + 'px';
+      } else if (s === 'error' || s === 'background') color = 'var(--pending)';
+      b.style.height = HEIGHTS[i] + 'px';
       b.style.background = color;
       b.style.animation = s === 'buffering' && i === p.playhead ? 'pp-blink 1s ease-in-out infinite' : '';
     });

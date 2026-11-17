@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ const (
 	StatusReady     = "ready"
 	StatusPreparing = "preparing"
 	StatusFailed    = "failed"
+	StatusNone      = "none"
 )
 
 type Segment struct {
@@ -37,6 +39,9 @@ type Result struct {
 	JobID      string    `json:"job_id,omitempty"`
 	Segments   []Segment `json:"segments,omitempty"`
 	GapMS      int       `json:"gap_ms,omitempty"`
+	Chunks     int       `json:"chunks,omitempty"`
+	Engine     string    `json:"engine,omitempty"`
+	Voice      string    `json:"voice,omitempty"`
 	Error      string    `json:"error,omitempty"`
 }
 
@@ -65,12 +70,23 @@ func (s *Service) audioURL(key string) string {
 	return strings.TrimRight(s.Cfg.AudioBaseURL, "/") + "/" + key
 }
 
+func unverified(site store.Site, rawURL string) error {
+	u, err := url.Parse(rawURL)
+	if err == nil && slices.Contains(site.PendingDomains, strings.ToLower(u.Hostname())) {
+		return fail(Forbidden, "this domain is not verified yet: open your dashboard and press Check my page")
+	}
+	return nil
+}
+
 func checkOrigin(site store.Site, origin string) error {
 	if origin == "" {
 		return nil
 	}
 	u, err := url.Parse(origin)
-	if err != nil || !extract.AllowedHost(u.Hostname(), site.Domains) {
+	if err != nil || len(site.Domains) == 0 || !extract.AllowedHost(u.Hostname(), site.Domains) {
+		if err := unverified(site, origin); err != nil {
+			return err
+		}
 		return fail(Forbidden, "this origin is not registered for the site")
 	}
 	return nil
@@ -79,7 +95,12 @@ func checkOrigin(site store.Site, origin string) error {
 func (s *Service) post(ctx context.Context, site store.Site, rawURL string) (store.Post, error) {
 	post, _, err := s.Submit.Post(ctx, site, rawURL)
 	switch {
-	case errors.Is(err, worker.ErrSuspended), errors.Is(err, worker.ErrDomain):
+	case errors.Is(err, worker.ErrDomain):
+		if err := unverified(site, rawURL); err != nil {
+			return post, err
+		}
+		return post, fail(Forbidden, err.Error())
+	case errors.Is(err, worker.ErrSuspended):
 		return post, fail(Forbidden, err.Error())
 	case errors.Is(err, extract.ErrInvalidURL):
 		return post, fail(Invalid, err.Error())
@@ -123,7 +144,7 @@ func (s *Service) resolvePost(ctx context.Context, site store.Site, post store.P
 		if err != nil {
 			return Result{}, err
 		}
-		res := Result{Status: StatusReady, Mode: s.mode(site), AudioURL: s.audioURL(rev.AudioKey), DurationMS: rev.DurationMS, Title: post.Title}
+		res := Result{Status: StatusReady, Mode: s.mode(site), AudioURL: s.audioURL(rev.AudioKey), DurationMS: rev.DurationMS, Title: post.Title, Engine: site.Engine, Voice: site.Voice}
 		if stale && enqueue {
 			if _, err := s.Submit.Enqueue(ctx, site, post.ID, queue.KindRevalidate, queue.PriorityRevalidate); err != nil {
 				return Result{}, err
@@ -158,14 +179,19 @@ func (s *Service) resolvePost(ctx context.Context, site store.Site, post store.P
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Status: StatusPreparing, Mode: s.mode(site), JobID: id}, nil
+	return Result{Status: StatusPreparing, Mode: s.mode(site), JobID: id, Engine: site.Engine, Voice: site.Voice}, nil
 }
 
 func (s *Service) preparing(ctx context.Context, site store.Site, job queue.Job) (Result, error) {
-	res := Result{Status: StatusPreparing, Mode: s.mode(site), JobID: job.ID, GapMS: audio.GapMS}
+	res := Result{Status: StatusPreparing, Mode: s.mode(site), JobID: job.ID, GapMS: audio.GapMS, Engine: site.Engine, Voice: site.Voice}
 	if job.RevisionID == nil {
 		return res, nil
 	}
+	rev, err := s.DB.RevisionByID(ctx, site.ID, *job.RevisionID)
+	if err != nil {
+		return res, err
+	}
+	res.Chunks = len(rev.ChunkHashes)
 	segments, err := s.DB.ReadySegments(ctx, site.ID, *job.RevisionID)
 	if err != nil {
 		return res, err
@@ -173,6 +199,40 @@ func (s *Service) preparing(ctx context.Context, site store.Site, job queue.Job)
 	for _, seg := range segments {
 		res.Segments = append(res.Segments, Segment{seg.Index, s.audioURL(seg.BlobKey), audio.DurationMS(seg.Bytes)})
 	}
+	return res, nil
+}
+
+func (s *Service) Lookup(ctx context.Context, siteKey, rawURL, origin string) (Result, error) {
+	site, err := s.DB.SiteByKey(ctx, siteKey)
+	if errors.Is(err, store.ErrNoRow) {
+		return Result{}, fail(Unauthorized, "unknown site key")
+	}
+	if err != nil {
+		return Result{}, err
+	}
+	if err := checkOrigin(site, origin); err != nil {
+		return Result{}, err
+	}
+	res := Result{Status: StatusNone, Engine: site.Engine, Voice: site.Voice}
+	normalized, err := extract.NormalizeURL(rawURL)
+	if err != nil {
+		return res, nil
+	}
+	post, err := s.DB.PostByURL(ctx, site.ID, normalized)
+	if err == nil && post.Status == store.PostRedirected && post.CanonicalPostID != nil {
+		post, err = s.DB.PostByID(ctx, site.ID, *post.CanonicalPostID)
+	}
+	if errors.Is(err, store.ErrNoRow) || (err == nil && post.CurrentRevisionID == nil) {
+		return res, nil
+	}
+	if err != nil {
+		return Result{}, err
+	}
+	rev, err := s.DB.RevisionByID(ctx, site.ID, *post.CurrentRevisionID)
+	if err != nil {
+		return Result{}, err
+	}
+	res.Status, res.DurationMS = StatusReady, rev.DurationMS
 	return res, nil
 }
 

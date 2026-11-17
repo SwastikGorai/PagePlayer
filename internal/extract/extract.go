@@ -195,6 +195,23 @@ func attr(n *html.Node, key string) string {
 	return ""
 }
 
+var badgeScript = cascadia.MustCompile("script[data-site-key]")
+
+func HasBadge(body []byte, siteKey string) bool {
+	doc, err := html.Parse(bytes.NewReader(body))
+	if err != nil {
+		return false
+	}
+	for _, node := range cascadia.QueryAll(doc, badgeScript) {
+		for _, attr := range node.Attr {
+			if attr.Key == "data-site-key" && attr.Val == siteKey {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func CheckSelector(selector string) error {
 	if selector == "" {
 		return nil

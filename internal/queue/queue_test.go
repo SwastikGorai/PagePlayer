@@ -245,3 +245,52 @@ func TestRequeueRetryAndPriority(t *testing.T) {
 		t.Fatalf("left = %+v", left)
 	}
 }
+
+func TestAccountsTakeTurns(t *testing.T) {
+	db, q, own, _ := setup(t)
+	owner := map[string]string{own.ID: "operator"}
+	sites := map[string]store.Site{}
+	for _, name := range []string{"busy", "small"} {
+		acct, err := db.CreateAccount(ctx, name+"@example.com", "hash", store.AccountActive)
+		if err != nil {
+			t.Fatal(err)
+		}
+		site, err := db.CreateSite(ctx, store.Site{
+			Slug: name, Name: name, SiteKey: "pk_" + name, SecretHash: "hash-" + name,
+			Domains: []string{"127.0.0.1"}, Engine: "fake", Speed: 1, AccountID: &acct.ID,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sites[name], owner[site.ID] = site, name
+	}
+	n := 0
+	add := func(site store.Site, count, priority int) {
+		for range count {
+			n++
+			if _, _, err := q.Enqueue(ctx, job(t, db, site, n, priority)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	add(sites["busy"], 4, queue.PriorityPrewarm)
+	add(sites["small"], 2, queue.PriorityPrewarm)
+	add(own, 1, queue.PriorityPrewarm)
+	add(sites["busy"], 1, queue.PriorityVisitor)
+
+	var got []string
+	for {
+		j, err := q.Claim(ctx, "fake", "w", time.Minute)
+		if errors.Is(err, queue.ErrNoJob) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, owner[j.SiteID])
+	}
+	want := "[busy small operator busy small busy busy busy]"
+	if fmt.Sprint(got) != want {
+		t.Fatalf("claim order %v, want %s", got, want)
+	}
+}

@@ -1,0 +1,18 @@
+:root { color-scheme: light dark; --fg: #1d1c1a; --bg: #faf8f3; --muted: #6b665c; --rule: #e2ddd1; --link: #b3321b; }
+@media (prefers-color-scheme: dark) { :root { --fg: #ece6d9; --bg: #151413; --muted: #a39d90; --rule: #2c2a26; --link: #ff7a5e; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 19px/1.65 Georgia, "Times New Roman", serif; }
+header, main, footer { max-width: 680px; margin: 0 auto; padding: 0 20px; }
+header { display: flex; justify-content: space-between; align-items: baseline; padding-top: 28px; padding-bottom: 18px; border-bottom: 1px solid var(--rule); }
+header a { color: var(--fg); text-decoration: none; font-weight: 700; font-size: 22px; }
+header span { color: var(--muted); font-size: 15px; }
+main { padding-top: 32px; padding-bottom: 48px; }
+h1 { font-size: 38px; line-height: 1.15; margin: 0 0 8px; }
+h2 { font-size: 24px; margin: 0 0 4px; }
+.meta { color: var(--muted); font-size: 15px; margin: 0 0 24px; }
+a { color: var(--link); }
+.pageplayer { margin: 0 0 28px; }
+ul.posts { list-style: none; margin: 0; padding: 0; }
+ul.posts li { padding: 22px 0; border-bottom: 1px solid var(--rule); }
+ul.posts p { margin: 6px 0 0; color: var(--muted); }
+footer { color: var(--muted); font-size: 14px; padding-bottom: 40px; }

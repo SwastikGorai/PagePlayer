@@ -14,7 +14,10 @@ import (
 	"github.com/SwastikGorai/PagePlayer/internal/queue"
 )
 
-const addr = ":8080"
+const (
+	addr      = ":8080"
+	adminAddr = ":8081"
+)
 
 func serve(out io.Writer) error {
 	fmt.Fprintln(out, "podcastd", version)
@@ -45,19 +48,28 @@ func serve(out io.Writer) error {
 		a.worker(pool, log).Run(ctx, queue.Listen(ctx, a.cfg.DatabaseURL.Reveal()))
 	}()
 
-	handler := api.NewRouter(api.NewHandlers(a.service(pool), log),
-		api.RouterConfig{AdminToken: a.cfg.AdminToken.Reveal(), TrustProxy: a.cfg.TrustProxyHeaders}, log)
-	srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
-	go func() {
-		<-ctx.Done()
+	handlers := api.NewHandlers(a.service(pool), log)
+	routes := api.RouterConfig{AdminToken: a.cfg.AdminToken.Reveal(), TrustProxy: a.cfg.TrustProxyHeaders}
+	servers := []*http.Server{
+		{Addr: addr, Handler: api.NewRouter(handlers, routes, log), ReadHeaderTimeout: 10 * time.Second},
+		{Addr: adminAddr, Handler: api.NewAdminRouter(handlers, routes, log), ReadHeaderTimeout: 10 * time.Second},
+	}
+	failed := make(chan error, len(servers))
+	for _, srv := range servers {
+		go func() { failed <- srv.ListenAndServe() }()
+	}
+	fmt.Fprintln(out, "listening on", addr, "and, for the console and the admin API,", adminAddr)
+	select {
+	case err = <-failed:
+	case <-ctx.Done():
+		err = nil
+	}
+	stop()
+	for _, srv := range servers {
 		srv.Shutdown(context.Background())
-	}()
-	fmt.Fprintln(out, "listening on", addr)
-	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
-		return err
 	}
 	<-workerDone
-	return nil
+	return err
 }
 
 func healthcheck() error {

@@ -19,7 +19,7 @@ RUN apt-get update \
  && useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin podcastd
 COPY --from=build /out/podcastd /out/blobcheck /usr/local/bin/
 USER 10001
-EXPOSE 8080
+EXPOSE 8080 8081
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=3 CMD ["podcastd", "healthcheck"]
 ENTRYPOINT ["podcastd"]
 CMD ["serve"]

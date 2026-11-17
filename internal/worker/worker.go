@@ -230,6 +230,19 @@ func (w *Worker) run(ctx context.Context, job queue.Job, t *timings) error {
 	if site.Status != store.SiteActive {
 		return permanent("the site is suspended")
 	}
+	if len(site.Domains) == 0 {
+		return permanent("the site has no verified domain")
+	}
+	limits, err := w.DB.Limits(ctx, site.ID)
+	if err != nil {
+		return err
+	}
+	if !limits.AccountActive {
+		return permanent("the account is suspended")
+	}
+	if !limits.Allows(site.Engine) {
+		return permanent("%s: the %s engine is not in this account's plan", QuotaExceeded, site.Engine)
+	}
 
 	etag, lastModified := "", ""
 	if job.Kind == queue.KindRevalidate && post.CurrentRevisionID != nil {
@@ -352,6 +365,11 @@ func (w *Worker) run(ctx context.Context, job queue.Job, t *timings) error {
 		}
 	}
 
+	if limits.CharsPerMonth > 0 && limits.CharsThisMonth+needed > limits.CharsPerMonth {
+		return permanent("%s: this article needs %d characters and %d of this month's %d are used",
+			QuotaExceeded, needed, limits.CharsThisMonth, limits.CharsPerMonth)
+	}
+
 	began = time.Now()
 	for i, c := range chunks {
 		if cached[i] {
@@ -445,6 +463,9 @@ func Sweep(ctx context.Context, db *store.DB, q *queue.Queue, blobs store.BlobSt
 	cutoff := time.Now().Add(-retention)
 	var err error
 	if res.Jobs, err = q.DeleteFinished(ctx, cutoff); err != nil {
+		return res, err
+	}
+	if err := db.DeleteExpiredSessions(ctx); err != nil {
 		return res, err
 	}
 	revisions, err := db.StaleRevisions(ctx, cutoff)

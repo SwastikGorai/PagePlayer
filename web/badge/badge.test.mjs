@@ -8,19 +8,20 @@ const source = readFileSync(new URL('./badge.js', import.meta.url), 'utf8');
 function element(tag) {
   const listeners = {};
   return {
-    tag, children: [], style: {}, attrs: {}, textContent: '',
+    tag, children: [], style: { setProperty(k, val) { this[k] = val; } }, attrs: {}, textContent: '',
     setAttribute(k, v) { this.attrs[k] = v; },
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
     appendChild(c) { this.children.push(c); },
     insertBefore(c) { this.children.unshift(c); },
     addEventListener(name, fn) { (listeners[name] ||= []).push(fn); },
     removeEventListener(name, fn) { listeners[name] = (listeners[name] || []).filter((f) => f !== fn); },
-    fire(name) { (listeners[name] || []).slice().forEach((fn) => fn()); },
+    fire(name, ev) { (listeners[name] || []).slice().forEach((fn) => fn(ev)); },
   };
 }
 
-function harness(replies) {
+function harness(replies, found = { status: 'none' }) {
   const calls = [];
+  const lookups = [];
   const timers = [];
   const players = [];
   const body = element('body');
@@ -49,8 +50,9 @@ function harness(replies) {
       return p;
     },
     fetch: (url, init) => {
-      calls.push({ url, init });
-      const reply = replies.shift();
+      const peek = url.includes('/v1/lookup?');
+      (peek ? lookups : calls).push({ url, init });
+      const reply = peek ? found : replies.shift();
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(reply) });
     },
     setTimeout: (fn) => { timers.push(fn); return timers.length; },
@@ -58,20 +60,51 @@ function harness(replies) {
   };
   vm.runInNewContext(source, sandbox);
   const root = body.children[0];
-  const [button, status] = root.children;
+  const [button, text, , voice] = root.children;
+  const [status, meta] = text.children;
   const settle = () => new Promise((resolve) => setImmediate(resolve));
-  return { calls, timers, players, root, button, status, settle, tick: async () => { timers.shift()(); await settle(); } };
+  return { calls, lookups, wave: root.children[2], timers, players, root, button, status, meta, voice, settle, tick: async () => { timers.shift()(); await settle(); } };
 }
 
 const seg = (i) => ({ index: i, url: `https://audio.example/audio/seg/${i}.mp3`, duration_ms: 1000 });
 
-test('mounts an accessible idle button without fetching anything', () => {
-  const h = harness([]);
+test('mounts an accessible idle button and only looks the article up', async () => {
+  const h = harness([], { status: 'ready', duration_ms: 125000, engine: 'kokoro', voice: 'af_heart' });
   assert.equal(h.root.attrs['data-state'], 'idle');
-  assert.equal(h.button.textContent, 'Listen to this article');
+  assert.equal(h.status.textContent, 'Listen');
   assert.equal(h.button.attrs['aria-label'], 'Listen to this article');
+  assert.equal(h.status.attrs.role, 'status');
+  assert.equal(h.meta.textContent, '');
   assert.equal(h.status.attrs['aria-live'], 'polite');
+  assert.equal(h.root.style['--pp-surface'], '#FBF8F2');
   assert.equal(h.calls.length, 0);
+  assert.equal(h.lookups.length, 1);
+  assert.equal(h.lookups[0].url, 'https://audio.example/v1/lookup?site_key=pk_test&url=https%3A%2F%2Fblog.example%2Fcanonical');
+  await h.settle();
+  assert.equal(h.meta.textContent, '· 2 min');
+  assert.equal(h.voice.textContent, 'Kokoro · af_heart');
+  assert.equal(h.calls.length, 0);
+});
+
+test('the waveform shows what is made and what is played', async () => {
+  const h = harness([
+    { status: 'preparing', job_id: 'j1', mode: 'progressive', gap_ms: 0, chunks: 4 },
+    { status: 'preparing', job_id: 'j1', mode: 'progressive', gap_ms: 0, chunks: 4, segments: [seg(0), seg(1)] },
+  ]);
+  const colors = () => h.wave.children.map((b) => b.style.background);
+  assert.ok(colors().every((c) => c === 'var(--pp-ink3)'));
+  h.button.fire('click');
+  await h.settle();
+  assert.ok(colors().every((c) => c === 'var(--pp-pending)'));
+  await h.tick();
+  assert.equal(h.root.attrs['data-state'], 'playing');
+  h.players[0].currentTime = 1.5;
+  h.players[0].fire('timeupdate');
+  const c = colors();
+  assert.equal(c[0], 'var(--pp-ink)');
+  assert.match(c[9], /pageplayer-accent/);
+  assert.equal(c[11], 'var(--pp-ink3)');
+  assert.equal(c[12], 'var(--pp-pending)');
 });
 
 test('plays segments in order, then switches to the finished file at the right offset', async () => {
@@ -153,4 +186,26 @@ test('failures show a message instead of a broken player', async () => {
     assert.equal(h.root.attrs['data-state'], 'error');
     assert.match(h.status.textContent, /not available/);
   }
+});
+
+test('shows the time, the voice and seeks with the arrow keys on the finished file', async () => {
+  const h = harness([{ status: 'ready', audio_url: 'https://audio.example/audio/rev/c.mp3', duration_ms: 125000, engine: 'kokoro', voice: 'af_heart' }]);
+  h.button.fire('click');
+  await h.settle();
+  assert.equal(h.root.attrs['data-state'], 'playing');
+  assert.equal(h.button.attrs['aria-label'], 'Pause article audio');
+  assert.equal(h.meta.textContent, '0:00 / −2:05');
+  assert.equal(h.voice.textContent, 'Kokoro · af_heart');
+
+  const key = (k) => ({ key: k, preventDefault() {} });
+  h.button.fire('keydown', key('ArrowRight'));
+  assert.equal(h.players[0].currentTime, 10);
+  assert.equal(h.meta.textContent, '0:10 / −1:55');
+  h.button.fire('keydown', key('ArrowLeft'));
+  h.button.fire('keydown', key('ArrowLeft'));
+  assert.equal(h.players[0].currentTime, 0);
+
+  h.players[0].fire('ended');
+  assert.equal(h.root.attrs['data-state'], 'idle');
+  assert.equal(h.meta.textContent, '· 2 min');
 });

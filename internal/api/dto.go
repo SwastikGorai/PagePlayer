@@ -14,6 +14,37 @@ type PostPatchRequest struct {
 	InFeed *bool `json:"in_feed"`
 }
 
+type CredentialsRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type VerifyDomainRequest struct {
+	URL string `json:"url"`
+}
+
+type PasswordRequest struct {
+	Password string `json:"password"`
+}
+
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
+type TokenRequest struct {
+	Token string `json:"token"`
+}
+
+type EmailRequest struct {
+	Email string `json:"email"`
+}
+
+type ResetRequest struct {
+	Token    string `json:"token"`
+	Password string `json:"password"`
+}
+
 type ErrorResponse struct {
 	Error string `json:"error"`
 }

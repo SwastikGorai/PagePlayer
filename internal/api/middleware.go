@@ -42,9 +42,20 @@ func RequestLog(log *slog.Logger) gin.HandlerFunc {
 	}
 }
 
+var badgePaths = []string{"/v1/resolve", "/v1/jobs/", "/v1/sites/"}
+
+func badgePath(path string) bool {
+	for _, prefix := range badgePaths {
+		if strings.HasPrefix(path, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 func Preflight() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if c.Request.Method != http.MethodOptions || !strings.HasPrefix(c.Request.URL.Path, "/v1/") {
+		if c.Request.Method != http.MethodOptions || !badgePath(c.Request.URL.Path) {
 			c.Next()
 			return
 		}

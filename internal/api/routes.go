@@ -1,11 +1,15 @@
 package api
 
 import (
+	"io/fs"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
+
+	"github.com/SwastikGorai/PagePlayer/web"
 )
 
 type RouterConfig struct {
@@ -13,7 +17,7 @@ type RouterConfig struct {
 	TrustProxy bool
 }
 
-func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
+func newEngine(h *Handlers, cfg RouterConfig, log *slog.Logger) (*gin.Engine, *gin.RouterGroup) {
 	gin.SetMode(gin.ReleaseMode)
 	binding.EnableDecoderDisallowUnknownFields = true
 	g := gin.New()
@@ -27,17 +31,86 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 
 	g.GET("/healthz", h.Health)
 	g.GET("/openapi.yaml", h.OpenAPI)
+	static := g.Group("/", StaticHeaders)
+	static.StaticFS("/ui", http.FS(web.Dir("shared")))
+	static.StaticFileFS("/tokens.css", "tokens.css", http.FS(web.Dir("site/assets")))
+	return g, static
+}
+
+func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
+	g, static := newEngine(h, cfg, log)
 	g.GET("/badge.js", h.Badge)
 	g.GET("/audio/*key", h.Audio)
 	g.HEAD("/audio/*key", h.Audio)
 	g.GET("/feed/:file", h.Feed)
+	{
+		static.StaticFS("/app", http.FS(web.Dir("app")))
+		site := static.Group("/", SiteHeaders)
+		site.GET("/", func(c *gin.Context) { c.FileFromFS("/", http.FS(web.Dir("site"))) })
+		for _, dir := range []string{"assets", "demo", "badge"} {
+			site.StaticFS("/"+dir, http.FS(web.Dir("site/"+dir)))
+		}
+		notFound, err := fs.ReadFile(web.Dir("site"), "404.html")
+		if err != nil {
+			panic(err)
+		}
+		g.NoRoute(func(c *gin.Context) {
+			if c.Request.Method != http.MethodGet || !strings.Contains(c.GetHeader("Accept"), "text/html") {
+				return
+			}
+			SiteHeaders(c)
+			c.Header("X-Content-Type-Options", "nosniff")
+			c.Data(http.StatusNotFound, "text/html; charset=utf-8", notFound)
+		})
+	}
 
 	v1 := g.Group("/v1")
 	{
 		v1.POST("/resolve", h.limiter.PerIP(), h.Resolve)
 		v1.GET("/jobs/:id", h.limiter.PerIP(), h.Job)
+		v1.GET("/lookup", h.limiter.PerIP(), h.Lookup)
 		v1.POST("/sites/:id/revalidate", h.Revalidate)
 	}
+
+	v1.GET("/plans", h.PublicPlans)
+
+	auth := g.Group("/v1/auth", SameOrigin())
+	{
+		auth.POST("/signup", h.Signup)
+		auth.POST("/login", h.Login)
+		auth.POST("/logout", h.Logout)
+		auth.POST("/verify", h.VerifyEmail)
+		auth.POST("/forgot", h.Forgot)
+		auth.POST("/reset", h.ResetPassword)
+	}
+
+	me := g.Group("/v1/me", SameOrigin(), h.Session())
+	{
+		me.GET("", h.Me)
+		me.PATCH("", h.ChangePassword)
+		me.DELETE("", h.DeleteMe)
+		me.POST("/verify-email", h.ResendVerification)
+		me.GET("/engines", h.MyEngines)
+		me.GET("/sites", h.MySites)
+		me.POST("/sites", h.CreateMySite)
+		me.GET("/sites/:id", h.MySite)
+		me.PATCH("/sites/:id", h.UpdateMySite)
+		me.DELETE("/sites/:id", h.DeleteMySite)
+		me.POST("/sites/:id/verify-domain", h.VerifyDomain)
+		me.POST("/sites/:id/rotate-keys", h.Owned, h.RotateKeys)
+		me.GET("/sites/:id/jobs", h.Owned, h.ListJobs)
+		me.GET("/sites/:id/posts", h.Owned, h.ListPosts)
+		me.PATCH("/sites/:id/posts/:post", h.Owned, h.UpdatePost)
+		me.POST("/sites/:id/prewarm", h.Owned, h.PrewarmLimit, h.Prewarm)
+	}
+
+	return g
+}
+
+func NewAdminRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
+	g, static := newEngine(h, cfg, log)
+	g.GET("/", func(c *gin.Context) { c.Redirect(http.StatusFound, "/console/") })
+	static.StaticFS("/console", http.FS(web.Dir("console")))
 
 	admin := g.Group("/admin", AdminAuth(cfg.AdminToken))
 	{
@@ -45,11 +118,23 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		admin.GET("/sites", h.ListSites)
 		admin.GET("/sites/:id", h.GetSite)
 		admin.PATCH("/sites/:id", h.UpdateSite)
+		admin.DELETE("/sites/:id", h.DeleteSite)
 		admin.POST("/sites/:id/rotate-keys", h.RotateKeys)
 		admin.GET("/sites/:id/jobs", h.ListJobs)
 		admin.GET("/sites/:id/revisions", h.ListRevisions)
+		admin.GET("/sites/:id/posts", h.ListPosts)
+		admin.GET("/overview", h.Overview)
+		admin.GET("/engines", h.AllEngines)
 		admin.PATCH("/sites/:id/posts/:post", h.UpdatePost)
 		admin.POST("/sites/:id/prewarm", h.Prewarm)
+		admin.GET("/plans", h.ListPlans)
+		admin.POST("/plans", h.CreatePlan)
+		admin.PATCH("/plans/:id", h.UpdatePlan)
+		admin.GET("/accounts", h.ListAccounts)
+		admin.GET("/accounts/:id", h.GetAccount)
+		admin.PATCH("/accounts/:id", h.UpdateAccount)
+		admin.DELETE("/accounts/:id", h.DeleteAccount)
+		admin.POST("/accounts/:id/reset-link", h.ResetLink)
 	}
 	return g
 }

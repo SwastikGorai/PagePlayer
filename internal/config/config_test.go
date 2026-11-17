@@ -62,6 +62,9 @@ func TestDefaults(t *testing.T) {
 	if c.TTSThreads != 4 || c.MaxNewPostsPerSitePerDay != 200 || c.MinArticleWords != 150 || c.RetentionDays != 30 {
 		t.Errorf("ints: %+v", c)
 	}
+	if c.SignupMode != SignupClosed || c.SessionTTL != 720*time.Hour {
+		t.Errorf("SIGNUP_MODE=%q SESSION_TTL=%v", c.SignupMode, c.SessionTTL)
+	}
 	want := TTSEndpoint{URL: "http://tts:8000", Engine: "kokoro", Concurrency: 1}
 	if len(c.TTSEndpoints) != 1 || c.TTSEndpoints[0] != want {
 		t.Errorf("TTS_ENDPOINTS = %+v", c.TTSEndpoints)
@@ -93,6 +96,8 @@ func TestInvalidValues(t *testing.T) {
 		"MAX_NEW_POSTS_PER_SITE_PER_DAY": "0",
 		"MIN_ARTICLE_WORDS":              "-3",
 		"RETENTION_DAYS":                 "1.5",
+		"SIGNUP_MODE":                    "invite",
+		"SESSION_TTL":                    "30",
 	}
 	for key, val := range cases {
 		t.Run(key, func(t *testing.T) {
@@ -268,5 +273,46 @@ func TestPlaybackModeFor(t *testing.T) {
 		if got := PlaybackModeFor(engine); got != want {
 			t.Errorf("PlaybackModeFor(%q) = %q, want %q", engine, got, want)
 		}
+	}
+}
+
+func TestMailSettings(t *testing.T) {
+	env := validEnv()
+	env["SIGNUP_MODE"] = "open"
+	_, err := load(t, env, nil)
+	mustFailWith(t, err, "SMTP_URL")
+
+	env["SMTP_URL"] = "smtp://user:pass@mail.test"
+	_, err = load(t, env, nil)
+	mustFailWith(t, err, "MAIL_FROM")
+
+	env["MAIL_FROM"] = "PagePlayer <noreply@pod.test>"
+	env["SIGNUP_EMAIL_DOMAINS_BLOCKED"] = " Mailinator.com, x.test"
+	c, err := load(t, env, nil)
+	if err != nil || len(c.BlockedEmailDomains) != 2 || c.BlockedEmailDomains[0] != "mailinator.com" {
+		t.Fatalf("mail settings = %+v, %v", c, err)
+	}
+	if strings.Contains(c.Redacted(), "pass@") {
+		t.Error("SMTP_URL password is printed")
+	}
+}
+
+func TestResendSettings(t *testing.T) {
+	env := validEnv()
+	env["SIGNUP_MODE"] = "open"
+	env["RESEND_API_KEY"] = "re-secret-value"
+	_, err := load(t, env, nil)
+	mustFailWith(t, err, "MAIL_FROM")
+
+	env["MAIL_FROM"] = "PagePlayer <noreply@pod.test>"
+	c, err := load(t, env, nil)
+	if err != nil {
+		t.Fatalf("RESEND_API_KEY alone should satisfy SIGNUP_MODE=open: %v", err)
+	}
+	if c.ResendAPIKey.Reveal() != "re-secret-value" {
+		t.Errorf("RESEND_API_KEY = %q", c.ResendAPIKey.Reveal())
+	}
+	if strings.Contains(c.Redacted(), "re-secret-value") {
+		t.Error("RESEND_API_KEY is printed")
 	}
 }

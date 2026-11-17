@@ -28,6 +28,7 @@ type env struct {
 	t    *testing.T
 	s    *service.Service
 	srv  *httptest.Server
+	adm  *httptest.Server
 	site store.Site
 	blob *store.Mem
 }
@@ -40,10 +41,12 @@ func setup(t *testing.T) *env {
 		DB: db, Queue: q, Blobs: blobs, Submit: &worker.Submitter{DB: db, Queue: q, DefaultCap: 3},
 		Fetcher: &extract.Fetcher{AllowPrivate: true},
 		Cfg: service.Config{PublicBaseURL: "http://pod.test", AudioBaseURL: "http://audio.test/audio", PlaybackMode: "auto",
-			RevalidateTTL: time.Hour, Version: "test"},
+			RevalidateTTL: time.Hour, Version: "test", SignupMode: "open", SessionTTL: time.Hour},
 	}
-	e := &env{t: t, s: s, srv: httptest.NewServer(router(s, "admin-token")), blob: blobs}
+	public, admin := routers(s, "admin-token")
+	e := &env{t: t, s: s, srv: httptest.NewServer(public), adm: httptest.NewServer(admin), blob: blobs}
 	t.Cleanup(e.srv.Close)
+	t.Cleanup(e.adm.Close)
 	status, body := e.call("POST", "/admin/sites", "admin-token", `{"slug":"blog","name":"Blog","domains":["blog.test"],"engine":"kokoro"}`)
 	if status != http.StatusCreated {
 		t.Fatal(status, body)
@@ -52,14 +55,27 @@ func setup(t *testing.T) *env {
 	return e
 }
 
-func router(s *service.Service, adminToken string) http.Handler {
+func newPlainServer(t *testing.T) (string, string) {
+	public, admin := routers(&service.Service{}, "")
+	srv, adm := httptest.NewServer(public), httptest.NewServer(admin)
+	t.Cleanup(srv.Close)
+	t.Cleanup(adm.Close)
+	return srv.URL, adm.URL
+}
+
+func routers(s *service.Service, adminToken string) (http.Handler, http.Handler) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	return NewRouter(NewHandlers(s, log), RouterConfig{AdminToken: adminToken}, log)
+	h, cfg := NewHandlers(s, log), RouterConfig{AdminToken: adminToken}
+	return NewRouter(h, cfg, log), NewAdminRouter(h, cfg, log)
 }
 
 func (e *env) request(method, path, token, body string, headers ...string) *http.Response {
 	e.t.Helper()
-	req, _ := http.NewRequest(method, e.srv.URL+path, strings.NewReader(body))
+	base := e.srv.URL
+	if strings.HasPrefix(path, "/admin/") {
+		base = e.adm.URL
+	}
+	req, _ := http.NewRequest(method, base+path, strings.NewReader(body))
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -148,6 +164,12 @@ func TestResolveLifecycle(t *testing.T) {
 			ids <- body["job_id"]
 		}()
 	}
+	if status, body := e.call("GET", "/v1/lookup?site_key="+e.site.SiteKey+"&url="+url, "", ""); status != 200 || body["status"] != "none" || body["engine"] != "kokoro" {
+		t.Fatalf("lookup before any audio = %d %v", status, body)
+	}
+	if status, _ := e.call("GET", "/v1/lookup?site_key=pk_nope&url="+url, "", ""); status != 401 {
+		t.Fatalf("lookup with an unknown key = %d", status)
+	}
 	jobID := (<-ids).(string)
 	for range 19 {
 		if id := <-ids; id != jobID {
@@ -168,6 +190,9 @@ func TestResolveLifecycle(t *testing.T) {
 	e.s.DB.PutSegment(ctx, store.Segment{SiteID: e.site.ID, VoiceProfile: "vp", ChunkHash: "p0", BlobKey: "seg/x/p0.mp3", Bytes: 12000}, 10)
 	_, body := e.call("GET", "/v1/jobs/"+jobID, "", "")
 	segs, _ := body["segments"].([]any)
+	if body["chunks"] != 2.0 {
+		t.Fatalf("running job chunks = %v", body["chunks"])
+	}
 	if len(segs) != 1 || segs[0].(map[string]any)["url"] != "http://audio.test/audio/seg/x/p0.mp3" || segs[0].(map[string]any)["duration_ms"] != 2000.0 {
 		t.Fatalf("running job = %v", body)
 	}
@@ -179,12 +204,20 @@ func TestResolveLifecycle(t *testing.T) {
 		t.Fatalf("finished job = %v", body)
 	}
 	for range 5 {
-		if _, body := e.resolve(url); body["status"] != "ready" || body["audio_url"] != want || body["stale"] != nil || body["title"] != "Hello" {
+		if _, body := e.resolve(url); body["status"] != "ready" || body["audio_url"] != want || body["stale"] != nil || body["title"] != "Hello" || body["engine"] != "kokoro" {
 			t.Fatalf("ready = %v", body)
 		}
 	}
-	if len(e.jobs()) != 1 {
-		t.Fatalf("resolving a fresh ready post enqueued work: %d jobs", len(e.jobs()))
+	if _, body := e.call("GET", "/v1/lookup?site_key="+e.site.SiteKey+"&url="+url+"%3Futm_source%3Dfeed", "", ""); body["status"] != "ready" || body["duration_ms"] == nil || body["audio_url"] != nil {
+		t.Fatalf("lookup of a ready post = %v", body)
+	}
+	if _, body := e.call("GET", "/v1/lookup?site_key="+e.site.SiteKey+"&url=https://blog.test/never-seen", "", ""); body["status"] != "none" {
+		t.Fatalf("lookup of an unknown page = %v", body)
+	}
+	var posts int
+	e.s.DB.Pool.QueryRow(ctx, `SELECT count(*) FROM posts`).Scan(&posts)
+	if len(e.jobs()) != 1 || posts != 1 {
+		t.Fatalf("resolving a fresh ready post or looking one up made work: %d jobs, %d posts", len(e.jobs()), posts)
 	}
 
 	e.s.DB.Pool.Exec(ctx, `UPDATE posts SET last_fetched_at = now() - interval '2 hours'`)
@@ -354,7 +387,8 @@ func TestAdminAndRevalidateHook(t *testing.T) {
 		t.Fatal(status)
 	}
 
-	disabled := httptest.NewServer(router(e.s, ""))
+	_, admin := routers(e.s, "")
+	disabled := httptest.NewServer(admin)
 	defer disabled.Close()
 	resp, err := http.Get(disabled.URL + "/admin/sites")
 	if err != nil || resp.StatusCode != http.StatusNotFound {

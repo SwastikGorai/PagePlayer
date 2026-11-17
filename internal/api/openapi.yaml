@@ -4,7 +4,8 @@ info:
   version: "1"
   description: >
     Article-to-audio service. The badge calls /v1/resolve and /v1/jobs; a site's
-    publishing system calls the revalidate hook; operators use /admin with ADMIN_TOKEN.
+    publishing system calls the revalidate hook; operators use /admin with ADMIN_TOKEN;
+    customers sign up at /v1/auth and manage their own sites under /v1/me.
 paths:
   /healthz:
     get:
@@ -52,6 +53,23 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Result"}
         "404": {description: Unknown job}
+  /v1/lookup:
+    get:
+      summary: An article's audio length and the site's voice, without starting anything
+      description: >
+        Read-only. The badge calls it once when the page loads, to show the length and the
+        voice before the first click. It creates no post and queues no job.
+      parameters:
+        - {name: site_key, in: query, required: true, schema: {type: string}}
+        - {name: url, in: query, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: status ready with duration_ms, or none; engine and voice either way
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Result"}
+        "401": {description: Unknown site key}
+        "403": {description: The origin is not registered for the site}
   /v1/sites/{id}/revalidate:
     post:
       summary: Publish hook - mark a post dirty and queue a low-priority job
@@ -72,6 +90,307 @@ paths:
         "401": {description: Invalid site secret}
         "403": {description: Unregistered domain or suspended site}
         "429": {description: New-post cap reached}
+  /v1/auth/signup:
+    post:
+      summary: Create a customer account and sign in
+      description: >
+        Controlled by SIGNUP_MODE. closed answers 403; approval creates a pending account that
+        cannot create sites until an operator activates it; open creates an active account.
+        When the server sends mail, an account also cannot create sites before its email
+        address is confirmed.
+        Limited per IP. Browser requests from another origin are rejected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Credentials"}
+      responses:
+        "201":
+          description: The account; the session is set as the pp_session cookie. Only when the server sends no mail.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Account"}
+        "202":
+          description: >
+            When the server sends mail: check_email is true and no session is set. The answer is
+            the same for a new and an existing email. A new or unconfirmed address gets a
+            confirmation link; a confirmed one gets a note that the account exists.
+        "400": {description: "Not a plain email address, a blocked email domain, or a password outside 10 to 72 characters"}
+        "403": {description: Signups are closed, or a cross-origin request}
+        "409": {description: An account with this email exists. Only when the server sends no mail.}
+        "429": {description: Rate limit exceeded}
+  /v1/auth/login:
+    post:
+      summary: Sign in
+      description: An unknown email and a wrong password get the same answer. Limited per IP and per email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Credentials"}
+      responses:
+        "200":
+          description: The account; the session is set as the pp_session cookie
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Account"}
+        "401": {description: Wrong email or password}
+        "403": {description: Cross-origin request}
+        "429": {description: Rate limit exceeded}
+  /v1/auth/logout:
+    post:
+      summary: End the session and clear the cookie
+      responses:
+        "200": {description: Signed out}
+  /v1/auth/verify:
+    post:
+      summary: Confirm an email address with the token from the mailed link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [token], properties: {token: {type: string}}}
+      responses:
+        "200": {description: Confirmed}
+        "400": {description: The link was used already, replaced by a newer one, or is older than 24 hours}
+        "429": {description: Rate limit exceeded}
+  /v1/auth/forgot:
+    post:
+      summary: Mail a password reset link
+      description: Always answers 200, whether or not the address has an account. Does nothing without SMTP_URL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [email], properties: {email: {type: string}}}
+      responses:
+        "200": {description: Accepted}
+        "429": {description: Rate limit exceeded}
+  /v1/auth/reset:
+    post:
+      summary: Set a new password with the token from a reset link
+      description: Ends every session of the account and counts as confirming the email address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [token, password], properties: {token: {type: string}, password: {type: string}}}
+      responses:
+        "200": {description: Password changed}
+        "400": {description: "A password outside 10 to 72 characters, or a link that was used or has expired (1 hour by mail, 24 hours from the console)"}
+        "429": {description: Rate limit exceeded}
+  /v1/plans:
+    get:
+      summary: The public plans and the signup mode
+      responses:
+        "200":
+          description: >
+            signup_mode (closed, approval or open), mail (whether the server sends mail),
+            terms_url and privacy_url when set, and the plans marked public
+  /v1/me:
+    get:
+      summary: The signed-in account with its plan and this month's usage
+      security: [{session: []}]
+      responses:
+        "200":
+          description: "The account, plus plan_slug, site_count, chars_this_month, stored_bytes (audio kept for its sites) and the plan object"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Account"}
+        "401": {description: Not signed in}
+    patch:
+      summary: Change the password; every other session of the account ends
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: {type: string}
+                new_password: {type: string, minLength: 10, maxLength: 72}
+      responses:
+        "200": {description: Changed}
+        "400": {description: "Wrong current password, or a new password outside 10 to 72 bytes"}
+        "401": {description: Not signed in}
+    delete:
+      summary: Delete the account and every site it owns
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: {type: string}
+      responses:
+        "200": {description: Deleted}
+        "400": {description: Wrong password}
+        "401": {description: Not signed in}
+  /v1/me/verify-email:
+    post:
+      summary: Send the confirmation mail again
+      security: [{session: []}]
+      responses:
+        "200": {description: Sent; earlier links stop working}
+        "400": {description: The address is confirmed, or the server sends no mail}
+        "401": {description: Not signed in}
+        "429": {description: Rate limit exceeded}
+  /v1/me/engines:
+    get:
+      summary: The TTS engines the account's plan allows, with their voices
+      security: [{session: []}]
+      responses:
+        "200": {description: "A list of engine, ready and voices; an engine with no ready endpoint has no voices"}
+        "401": {description: Not signed in}
+  /v1/me/sites:
+    get:
+      summary: The account's sites
+      security: [{session: []}]
+      responses:
+        "200": {description: Sites owned by the account}
+        "401": {description: Not signed in}
+    post:
+      summary: Create a site owned by the account
+      description: >
+        Takes the same body as POST /admin/sites; quota_chars_per_day, max_new_posts_per_day
+        and status are ignored. The domains start in pending_domains and must be verified.
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SiteInput"}
+      responses:
+        "201": {description: "The site, with the site secret shown once"}
+        "400": {description: "Invalid site, or an engine the plan does not allow"}
+        "401": {description: Not signed in}
+        "403": {description: "The account is pending or suspended, or a cross-origin request"}
+        "409": {description: "The slug is taken, or the plan's site limit is reached"}
+  /v1/me/sites/{id}:
+    get:
+      summary: One of the account's sites
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: The site}
+        "401": {description: Not signed in}
+        "404": {description: No such site, or it belongs to someone else}
+    patch:
+      summary: Change one of the account's sites
+      description: >
+        quota_chars_per_day, max_new_posts_per_day and status are ignored. A domain in the list
+        that is not already verified for this site becomes pending; a domain left out is
+        removed and must be verified again to return.
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SiteInput"}
+      responses:
+        "200": {description: The site}
+        "400": {description: Invalid site}
+        "404": {description: No such site, or it belongs to someone else}
+    delete:
+      summary: Delete the site, its audio files, posts, jobs and feed
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Deleted}
+        "404": {description: No such site, or it belongs to someone else}
+  /v1/me/sites/{id}/verify-domain:
+    post:
+      summary: Prove control of a pending domain
+      description: >
+        The server fetches the given page, which must be on one of the site's pending domains,
+        and looks for a script tag whose data-site-key is this site's key. On success the
+        domain moves from pending_domains to domains. Until then /v1/resolve answers 403 for
+        that domain. Limited per account.
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: {type: string, description: A page on the pending domain that carries the badge}
+      responses:
+        "200": {description: The site with the domain verified}
+        "400": {description: "Not a pending domain, the page could not be fetched, or the badge tag was not found"}
+        "404": {description: No such site, or it belongs to someone else}
+        "409": {description: The domain is already verified for another site}
+        "429": {description: Rate limit exceeded}
+  /v1/me/sites/{id}/rotate-keys:
+    post:
+      summary: Replace the site key and the site secret of one of the account's sites
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: "The site with the new secret, shown once"}
+        "404": {description: No such site, or it belongs to someone else}
+  /v1/me/sites/{id}/jobs:
+    get:
+      summary: Latest jobs of one of the account's sites, with their errors
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Jobs}
+        "404": {description: No such site, or it belongs to someone else}
+  /v1/me/sites/{id}/posts:
+    get:
+      summary: Latest posts of one of the account's sites
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Posts}
+        "404": {description: No such site, or it belongs to someone else}
+  /v1/me/sites/{id}/posts/{post}:
+    patch:
+      summary: Include a post in the feed or leave it out
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: post, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [in_feed]
+              properties:
+                in_feed: {type: boolean}
+      responses:
+        "200": {description: Updated}
+        "404": {description: No such site or post, or it belongs to someone else}
+  /v1/me/sites/{id}/prewarm:
+    post:
+      summary: Crawl the site's sitemap now and queue low-priority jobs
+      description: Limited to one call a minute per site.
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Counts of queued and skipped URLs}
+        "400": {description: The site has no sitemap URL}
+        "404": {description: No such site, or it belongs to someone else}
+        "429": {description: Rate limit exceeded}
   /audio/{key}:
     get:
       summary: Stream a segment or a finished file
@@ -100,8 +419,10 @@ paths:
         "200": {description: JavaScript}
   /admin/sites:
     get:
-      summary: List sites
+      summary: List sites, each with account_email when an account owns it
       security: [{adminToken: []}]
+      parameters:
+        - {name: account, in: query, schema: {type: string, format: uuid}, description: Only this account's sites}
       responses:
         "200": {description: Sites}
     post:
@@ -136,6 +457,14 @@ paths:
             schema: {$ref: "#/components/schemas/SiteInput"}
       responses:
         "200": {description: Updated}
+    delete:
+      summary: Delete a site, its audio files, posts, jobs and feed
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Deleted}
+        "404": {description: Unknown site}
   /admin/sites/{id}/rotate-keys:
     post:
       summary: Replace the site key and the site secret
@@ -160,6 +489,30 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         "200": {description: Revisions}
+  /admin/sites/{id}/posts:
+    get:
+      summary: Latest posts
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Posts}
+  /admin/overview:
+    get:
+      summary: Numbers for the operator console
+      security: [{adminToken: []}]
+      responses:
+        "200":
+          description: >
+            signup_mode, accounts (active, pending, suspended), sites, chars_today,
+            chars_this_month, and jobs as a list of engine, status and count for queued and
+            running jobs
+  /admin/engines:
+    get:
+      summary: Every configured TTS engine with its voices
+      security: [{adminToken: []}]
+      responses:
+        "200": {description: "A list of engine, ready and voices"}
   /admin/sites/{id}/posts/{post}:
     patch:
       summary: Include a post in the feed or leave it out
@@ -186,11 +539,133 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         "200": {description: Counts of queued and skipped URLs}
+  /admin/plans:
+    get:
+      summary: List every plan
+      security: [{adminToken: []}]
+      responses:
+        "200": {description: Plans}
+    post:
+      summary: Create a plan
+      description: Marking a plan as default moves the default from the previous one.
+      security: [{adminToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PlanInput"}
+      responses:
+        "201": {description: The plan}
+        "400": {description: Invalid plan}
+        "409": {description: The slug is taken}
+  /admin/plans/{id}:
+    patch:
+      summary: Change a plan; the change applies to its accounts at once
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PlanInput"}
+      responses:
+        "200": {description: The plan}
+        "400": {description: "Invalid plan, a changed slug, or removing the only default"}
+        "404": {description: Unknown plan}
+  /admin/accounts:
+    get:
+      summary: List accounts, newest first, with plan, site count and this month's characters
+      security: [{adminToken: []}]
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [pending, active, suspended]}}
+        - {name: q, in: query, schema: {type: string}, description: Part of an email address}
+      responses:
+        "200": {description: Accounts}
+  /admin/accounts/{id}/reset-link:
+    post:
+      summary: Make a password reset link for an account, to pass on by hand
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: "url, valid once for 24 hours; an earlier reset link of the account stops working"}
+        "404": {description: Unknown account}
+  /admin/accounts/{id}:
+    get:
+      summary: One account with its plan
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: The account}
+        "404": {description: Unknown account}
+    patch:
+      summary: Approve, suspend or re-plan an account
+      description: >
+        A suspended account's sites refuse new work and their feeds answer 404; audio already
+        published keeps being served.
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                plan_id: {type: string, format: uuid}
+                status: {type: string, enum: [pending, active, suspended]}
+      responses:
+        "200": {description: The account}
+        "400": {description: Unknown status or plan}
+        "404": {description: Unknown account}
+    delete:
+      summary: Delete an account and every site it owns
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Deleted}
+        "404": {description: Unknown account}
 components:
   securitySchemes:
     adminToken: {type: http, scheme: bearer, description: ADMIN_TOKEN}
     siteSecret: {type: http, scheme: bearer, description: The site secret returned at creation or rotation}
+    session: {type: apiKey, in: cookie, name: pp_session, description: Set by signup and login}
   schemas:
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email: {type: string}
+        password: {type: string, minLength: 10, maxLength: 72}
+    PlanInput:
+      type: object
+      properties:
+        slug: {type: string, description: Set at creation only}
+        name: {type: string}
+        description: {type: string}
+        price_label: {type: string, description: "Display text such as $9 / month; nothing computes with it"}
+        max_sites: {type: integer, description: 0 means unlimited}
+        chars_per_month: {type: integer, description: "Characters synthesized per calendar month across the account's sites; 0 means unlimited"}
+        max_new_posts_per_day: {type: integer, description: "Per site; 0 uses MAX_NEW_POSTS_PER_SITE_PER_DAY"}
+        engines: {type: array, items: {type: string}, description: Empty means every engine}
+        is_default: {type: boolean, description: The plan new accounts get}
+        is_public: {type: boolean, description: Listed by GET /v1/plans}
+        sort: {type: integer}
+    Account:
+      type: object
+      properties:
+        plan_id: {type: string, format: uuid}
+        id: {type: string, format: uuid}
+        email: {type: string}
+        status: {type: string, enum: [pending, active, suspended]}
+        created_at: {type: string, format: date-time}
+        email_verified_at: {type: string, format: date-time, nullable: true}
+        stored_bytes: {type: integer, description: "On /v1/me and /admin/accounts: bytes of audio kept for the account's sites"}
+        needs_email_verification: {type: boolean, description: "On /v1/me: true when the server sends mail and the address is unconfirmed; such an account cannot create a site"}
     Result:
       type: object
       required: [status]
@@ -203,6 +678,9 @@ components:
         stale: {type: boolean, description: Old audio is returned and a revalidate job is queued}
         job_id: {type: string, format: uuid}
         gap_ms: {type: integer, description: Silence between segments in the finished file}
+        chunks: {type: integer, description: While preparing, how many segments the article has in total}
+        engine: {type: string, description: The site's TTS engine, for the badge's voice label}
+        voice: {type: string, description: The site's voice; empty means the engine's default}
         segments:
           type: array
           items:
