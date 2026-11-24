@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cap, client, lines, num, route, size, snippet } from './ui.js';
+import { cap, client, fieldError, lines, minutes, num, route, sentence, size, snippet } from './ui.js';
 
 const reply = (status, body) => async () => ({ ok: status < 400, status, statusText: 'status text', json: async () => body });
 
@@ -54,4 +54,37 @@ test('lines accepts newlines and commas and drops blanks', () => {
 test('snippet carries the site key', () => {
   assert.equal(snippet('https://audio.example.com', 'pk_abc'),
     '<script async src="https://audio.example.com/badge.js" data-site-key="pk_abc"></script>');
+});
+
+test('minutes estimates listening time at 160 words per minute', () => {
+  assert.equal(minutes(160), 1);
+  assert.equal(minutes(239), 1);
+  assert.equal(minutes(241), 2);
+  assert.equal(minutes(320, 2), 1);
+  assert.equal(minutes(480, 1.5), 2);
+  assert.equal(minutes(80, 4), 1);
+  assert.equal(minutes(0), 1);
+});
+
+test('fieldError tags the same error object with the field name', () => {
+  const err = new Error('already in use');
+  assert.equal(fieldError(err, 'slug'), err);
+  assert.equal(err.field, 'slug');
+});
+
+test('sentence capitalises a plain lowercase first word only', () => {
+  assert.equal(sentence('the page answered 404'), 'The page answered 404');
+  assert.equal(sentence('wrong password'), 'Wrong password');
+  assert.equal(sentence('feed_image_url must be an https address'), 'feed_image_url must be an https address');
+  assert.equal(sentence('blog.example.com is not a verified domain'), 'blog.example.com is not a verified domain');
+  assert.equal(sentence('"kokoro" is not one of the engines'), '"kokoro" is not one of the engines');
+  assert.equal(sentence('Already saved'), 'Already saved');
+  assert.equal(sentence(''), '');
+});
+
+test('every dashboard module links', async () => {
+  const site = await import('./site.js'); // pulls in ui.js, motion.js, settings.js and the seven views
+  assert.deepEqual(site.TABS.map(([id]) => id), ['install', 'voice', 'content', 'feed', 'activity', 'danger', 'docs']);
+  assert.equal(typeof site.siteView, 'function');
+  assert.equal(typeof site.secretPanel, 'function');
 });

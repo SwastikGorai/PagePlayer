@@ -1,0 +1,33 @@
+/* Docs tab: setup steps and one row per setting and action, deep-linked from
+   the Docs links beside each field. Text to read: no motion here. */
+
+.docs { max-width: 760px; }
+.doc-search { max-width: 420px; }
+.doc-count { margin: -6px 0 0; font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+
+.doc-steps { margin: 0; padding: 0; list-style: none; }
+.doc-step { padding: 14px 0; border-top: 1px solid var(--rule); }
+.doc-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
+.doc-step-num { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid var(--ink-2); border-radius: 999px; font-family: var(--mono); font-size: 11px; color: var(--ink-2); }
+.doc-step-head strong { font-weight: 600; }
+.doc-step-link { margin-left: auto; color: var(--accent-ink); font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.doc-step-text { margin: 6px 0 0 32px; max-width: 60ch; color: var(--ink-2); }
+@media (hover: hover) and (pointer: fine) {
+  .doc-step-link:hover { text-decoration: underline; }
+}
+
+.doc-group { display: block; }
+.doc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 24px; align-items: start; padding: 16px 0; border-top: 1px solid var(--rule); }
+.doc-main { min-width: 0; max-width: 62ch; }
+.doc-main p { margin: 0; }
+.doc-label { font-family: var(--display); font-size: 17px; font-weight: 600; }
+.doc-label .chip { margin-left: 8px; vertical-align: 2px; }
+.doc-what { margin-top: 5px; }
+.doc-how { margin-top: 4px; color: var(--ink-2); }
+.doc-example { margin: 8px 0 0; padding: 8px 12px; background: var(--paper-2); border: 1px solid var(--rule); font-family: var(--mono); font-size: 13px; line-height: 1.6; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+.doc-limit { margin-top: 6px; font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+.doc-row .btn { margin-top: 2px; }
+@media (max-width: 560px) {
+  .doc-row { grid-template-columns: minmax(0, 1fr); }
+  .doc-row .btn { justify-self: start; }
+}

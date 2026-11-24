@@ -1,4 +1,4 @@
-import { action, cap, card, chip, client, confirmTyped, every, form, h, mount, num, route, shell, size, stopPolling, table, when } from '/ui/ui.js';
+import { action, cap, card, chip, client, codeblock, dialog, docsLinks, every, form, h, mount, notify, num, route, sentence, shell, size, stopPolling, table, when } from '/ui/ui.js';
 import { secretPanel, siteView } from '/ui/site.js';
 
 const KEY = 'pp-admin-token';
@@ -10,6 +10,11 @@ const api = client({ token: store.get, onUnauthorized: () => store.set(null) });
 const LINKS = [['#/', 'Overview'], ['#/accounts', 'Accounts'], ['#/plans', 'Plans'], ['#/sites', 'Sites']];
 const STATUS_KIND = { active: 'ok', pending: 'warn', suspended: 'warn' };
 let fresh = null;
+let shellFor = null;
+let shellView = null;
+let saves = 0; // bumped whenever a site is stored through setSite; stale revalidations drop out
+let applying = false; // true while revalidate writes its own response back through setSite
+const cache = new Map();
 
 function gate(message) {
   shell({ links: [] });
@@ -70,7 +75,7 @@ async function accounts(status = '', q = '') {
     table(['Email', 'State', 'Plan', 'Sites', 'Characters this month', 'Audio stored', 'Actions'], rows.map((a) => [
       [h('a', { href: `#/sites/by/${a.id}`, text: a.email }), h('div', { class: 'small muted', text: `since ${when(a.created_at)}` })],
       chip(a.status, STATUS_KIND[a.status]),
-      h('select', { 'aria-label': `Plan for ${a.email}`, onchange: (e) => patch(a.id, { plan_id: e.target.value }).catch((err) => window.alert(err.message)) },
+      h('select', { 'aria-label': `Plan for ${a.email}`, onchange: (e) => patch(a.id, { plan_id: e.target.value }).catch((err) => notify(err.message, 'error')) },
         plans.map((p) => h('option', { value: p.id, text: p.name, selected: p.id === a.plan_id }))),
       num(a.site_count),
       num(a.chars_this_month),
@@ -80,10 +85,17 @@ async function accounts(status = '', q = '') {
         a.status !== 'suspended' && action('Suspend', () => patch(a.id, { status: 'suspended' })),
         action('Reset link', async () => {
           const { url } = await api('POST', `/admin/accounts/${a.id}/reset-link`);
-          window.prompt(`Send this link to ${a.email}. It lets them choose a new password, once, within 24 hours.`, url);
+          await dialog({
+            title: `Reset link for ${a.email}`, confirm: 'Done', cancel: '',
+            body: [`Send this link to ${a.email}. It lets them choose a new password, once, within 24 hours.`, codeblock(url)],
+          });
         }),
         action('Delete', async () => {
-          if (!confirmTyped(a.email, `Delete ${a.email} and all its sites?`)) return;
+          const ok = await dialog({
+            title: `Delete ${a.email} and all its sites?`, body: 'This cannot be undone.',
+            typeToConfirm: a.email, confirm: 'Delete account', danger: true,
+          });
+          if (!ok) return;
           await api('DELETE', `/admin/accounts/${a.id}`);
           render();
         }, 'danger slim')),
@@ -153,37 +165,81 @@ async function sites(accountID = '') {
     ]);
 }
 
-async function sitePage(id, tab) {
-  const [site, engines, owners] = await Promise.all([api('GET', `/admin/sites/${id}`), api('GET', '/admin/engines'), api('GET', '/admin/sites')]);
+async function sitePage(id, tab, setting) {
+  const entry = cache.get(id) || { site: null, engines: null };
   const secret = fresh && fresh.id === id ? fresh.secret : null;
   if (!secret) fresh = null;
-  site.account_email = (owners.find((s) => s.id === id) || {}).account_email;
+  const view = siteView({
+    api, base: `/admin/sites/${id}`, site: entry.site, tab, setting, engines: entry.engines || [], operator: true,
+    link: (t) => `#/sites/${id}/${t}`,
+    setSite: (site) => {
+      const prev = (cache.get(id) || {}).site;
+      if (prev && prev.account_email && !site.account_email) site.account_email = prev.account_email; // PATCH replies carry no owner
+      if (!applying) saves++;
+      cache.set(id, { ...(cache.get(id) || { engines: [] }), site });
+    },
+    afterDelete: () => { cache.delete(id); shellFor = null; shellView = null; location.hash = '#/sites'; },
+  });
+  shellFor = id;
+  shellView = view;
   mount(
     h('p', { class: 'small' }, h('a', { href: '#/sites', text: '← All sites' })),
     secret && secretPanel(secret),
-    siteView({
-      api, base: `/admin/sites/${id}`, site, tab, engines, operator: true,
-      link: (t) => `#/sites/${id}/${t}`, reload: render, afterDelete: () => { location.hash = '#/sites'; },
-    }));
+    view.root);
+  if (entry.site && entry.engines) return revalidate(id);
+  const [site, engines, owners] = await Promise.all([api('GET', `/admin/sites/${id}`), api('GET', '/admin/engines'), api('GET', '/admin/sites')]);
+  site.account_email = (owners.find((s) => s.id === id) || {}).account_email;
+  cache.set(id, { site, engines });
+  if (shellFor !== id) return;
+  view.setEngines(engines);
+  view.setSite(site);
+  revalidate(id);
+}
+
+function revalidate(id) {
+  const mark = saves;
+  Promise.all([api('GET', `/admin/sites/${id}`), api('GET', '/admin/sites')]).then(([site, owners]) => {
+    if (saves !== mark) return; // a save landed while this was in flight; its response is stale
+    site.account_email = (owners.find((s) => s.id === id) || {}).account_email;
+    const entry = cache.get(id);
+    const changed = !entry || JSON.stringify(entry.site) !== JSON.stringify(site);
+    cache.set(id, { ...(entry || { engines: [] }), site });
+    if (shellFor !== id || !shellView) return;
+    applying = true;
+    try { shellView.setSite(site); } finally { applying = false; }
+    if (changed && !shellView.isDirty()) shellView.rerender();
+  }).catch((err) => { if (err.status === 401) { shellFor = null; shellView = null; render(); } });
 }
 
 async function render() {
+  const [page = '', a, b, setting] = route(location.hash);
+  if (page === 'sites' && a && a !== 'by' && shellFor === a) {
+    shellView.show(b, setting);
+    revalidate(a);
+    return;
+  }
   stopPolling();
   if (!store.get()) return gate();
-  const [page = '', a, b] = route(location.hash);
+  if (page !== 'sites' || !a || a === 'by') {
+    shellFor = null;
+    shellView = null;
+  }
+  if (shellFor !== a) docsLinks(null); // leaving a site page: no stale Docs links on other forms
   const current = LINKS.some(([href]) => href === `#/${page}`) ? `#/${page}` : '#/';
   shell({ links: LINKS, current, onLogout: () => { store.set(null); render(); } });
   try {
     if (page === 'accounts') return await accounts(a && a !== 'all' ? a : '', b || '');
     if (page === 'plans') return await plans(a);
     if (page === 'sites' && a === 'by') return await sites(b);
-    if (page === 'sites' && a) return await sitePage(a, b);
+    if (page === 'sites' && a) return await sitePage(a, b, setting);
     if (page === 'sites') return await sites();
     return await overview();
   } catch (err) {
+    shellFor = null;
+    shellView = null;
     if (err.status === 401) return gate('That token was not accepted.');
     if (err.status === 404 && /admin API is disabled/.test(err.message)) return gate('The admin API is disabled: set ADMIN_TOKEN on the server and restart it.');
-    mount(h('h1', { text: 'Something went wrong' }), h('p', { role: 'alert', text: err.message }), h('p', null, action('Try again', render, 'quiet')));
+    mount(h('h1', { text: 'Something went wrong' }), h('p', { role: 'alert', text: sentence(err.message) }), h('p', null, action('Try again', render, 'quiet')));
   }
 }
 
