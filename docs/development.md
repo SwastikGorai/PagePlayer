@@ -47,7 +47,7 @@ The Go tests need ffmpeg and a Postgres to run completely; without them those te
 ```sh
 docker run -d --name pp-test-pg -e POSTGRES_PASSWORD=test -p 54329:5432 postgres:17.6-bookworm
 TEST_DATABASE_URL="postgres://postgres:test@127.0.0.1:54329/postgres?sslmode=disable" go test ./...
-node --test web/badge/badge.test.mjs web/shared/ui.test.mjs web/site/site.test.mjs
+node --test web/badge/badge.test.mjs web/shared/ui.test.mjs web/shared/settings.test.mjs web/shared/selector.test.mjs web/site/site.test.mjs
 ```
 
 `make test` runs both. `make test-sidecar` runs the Python sidecar's tests and needs `uv`.
