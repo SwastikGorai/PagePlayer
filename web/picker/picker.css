@@ -1,0 +1,94 @@
+/* PagePlayer selector picker. Literal colours: the sandboxed frame cannot read
+   the dashboard's custom properties. Everything is !important so the page's own
+   styles cannot win; the hover box has no transition so it tracks 1:1. The
+   geometry is driven through --pp-* custom properties so page rules cannot move
+   or stretch the box. Web Animations keyframes lose against !important rules,
+   so the pick feedback animates only transform on the box and opacity on the
+   child wash: transform and the wash's opacity deliberately carry no !important. */
+
+#pp-hover {
+  position: fixed !important;
+  display: none !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  left: var(--pp-x, 0px) !important;
+  top: var(--pp-y, 0px) !important;
+  width: var(--pp-w, 0px) !important;
+  height: var(--pp-h, 0px) !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  box-shadow: none !important;
+  filter: none !important;
+  clip-path: none !important;
+  float: none !important;
+  pointer-events: none !important;
+  z-index: 2147483647 !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+#pp-hover.pp-on { display: block !important; }
+
+#pp-hover.pp-article {
+  outline: 2px solid #2B726C !important;
+  outline-offset: -2px !important;
+  background: rgba(43, 114, 108, .10) !important;
+}
+
+#pp-hover.pp-exclude {
+  outline: 2px dashed #E8462A !important;
+  outline-offset: -2px !important;
+  background: rgba(232, 70, 42, .12) !important;
+}
+
+.pp-wash {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  opacity: 0;
+  visibility: visible !important;
+  box-shadow: none !important;
+  filter: none !important;
+  clip-path: none !important;
+  float: none !important;
+  pointer-events: none !important;
+}
+
+#pp-hover.pp-article .pp-wash { background: rgba(43, 114, 108, .35) !important; }
+#pp-hover.pp-exclude .pp-wash { background: rgba(232, 70, 42, .35) !important; }
+
+.pp-article {
+  outline: 2px solid #2B726C !important;
+  outline-offset: -2px !important;
+  background: rgba(43, 114, 108, .10) !important;
+}
+
+.pp-exclude {
+  outline: 2px dashed #E8462A !important;
+  outline-offset: -2px !important;
+  background: rgba(232, 70, 42, .12) !important;
+}
+
+.pp-mode-article, .pp-mode-article *,
+.pp-mode-exclude, .pp-mode-exclude * {
+  cursor: crosshair !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
