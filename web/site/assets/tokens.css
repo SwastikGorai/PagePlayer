@@ -1,4 +1,7 @@
 /* PagePlayer design tokens — shared by the site and (later) the real badge. */
+@font-face{font-family:"Allo";src:url("/ui/fonts/AlloVariableFriendly.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Allo";src:url("/ui/fonts/Allo-Oblique.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url("/ui/fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 :root,[data-theme="day"]{
   --paper:#F5F1E8;--paper-2:#EDE7DA;--paper-3:#E3DBC9;
   --ink:#1B1A17;--ink-2:#47433B;--ink-3:#676155;
@@ -36,7 +39,7 @@
 }
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:72px;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--paper);color:var(--ink);font-family:"Geist",system-ui,sans-serif;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden;transition:background .3s,color .3s}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Allo",system-ui,sans-serif;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden;transition:background .3s,color .3s}
 body{background-image:radial-gradient(circle at 30% 40%,var(--grain-dot) .6px,transparent .9px),radial-gradient(circle at 70% 80%,var(--grain-dot) .5px,transparent .8px);background-size:5px 5px,7px 7px}
 a{color:var(--ink);text-decoration-color:var(--accent);text-underline-offset:3px;text-decoration-thickness:1px}
 a:hover{color:var(--accent-ink)}
