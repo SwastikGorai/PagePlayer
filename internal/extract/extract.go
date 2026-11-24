@@ -63,7 +63,28 @@ func set(names ...string) map[string]bool {
 	return m
 }
 
+// Inspection is what the extractor found on a page, without the word-count gate.
+type Inspection struct {
+	Article *Article // the article as far as extraction got; nil only on a hard error
+	Matches int      // elements matched by Options.ContentSelector (0 when it is empty)
+	Problem string   // why the page would be rejected; "" when it would be accepted
+}
+
 func (Readability) Extract(page *Page, opts Options, minWords int) (*Article, error) {
+	ins, err := Readability{}.Inspect(page, opts, minWords)
+	if err != nil {
+		return nil, err
+	}
+	if ins.Problem != "" {
+		return nil, &NotArticleError{ins.Problem}
+	}
+	return ins.Article, nil
+}
+
+// Inspect runs the extractor the way the worker does. Hard failures (bad status,
+// non-HTML content type, unparseable HTML, an invalid selector) come back as
+// errors; too few words is not one: the partial article is returned with Problem set.
+func (Readability) Inspect(page *Page, opts Options, minWords int) (*Inspection, error) {
 	if page.Status != http.StatusOK {
 		return nil, &NotArticleError{fmt.Sprintf("the page returned status %d", page.Status)}
 	}
@@ -88,24 +109,19 @@ func (Readability) Extract(page *Page, opts Options, minWords int) (*Article, er
 	if n := cascadia.Query(doc, titleTag); n != nil {
 		art.Title = clean(inlineText(n))
 	}
-	for _, sel := range opts.ExcludeSelectors {
-		s, err := cascadia.Compile(sel)
-		if err != nil {
-			return nil, fmt.Errorf("extract: exclude selector %q: %w", sel, err)
-		}
-		for _, n := range cascadia.QueryAll(doc, s) {
-			if n.Parent != nil {
-				n.Parent.RemoveChild(n)
-			}
-		}
+	if err := removeExcluded(doc, opts.ExcludeSelectors); err != nil {
+		return nil, err
 	}
 	var selected []string
+	var matches int
 	if opts.ContentSelector != "" {
 		s, err := cascadia.Compile(opts.ContentSelector)
 		if err != nil {
 			return nil, fmt.Errorf("extract: content selector %q: %w", opts.ContentSelector, err)
 		}
-		for _, n := range cascadia.QueryAll(doc, s) {
+		found := cascadia.QueryAll(doc, s)
+		matches = len(found)
+		for _, n := range found {
 			blockText(n, &selected)
 		}
 	}
@@ -131,10 +147,26 @@ func (Readability) Extract(page *Page, opts Options, minWords int) (*Article, er
 	for _, p := range art.Paragraphs {
 		art.Words += len(strings.Fields(p))
 	}
+	ins := &Inspection{Article: art, Matches: matches}
 	if art.Words < minWords {
-		return nil, &NotArticleError{fmt.Sprintf("only %d words of article text (minimum %d)", art.Words, minWords)}
+		ins.Problem = fmt.Sprintf("only %d words of article text (minimum %d)", art.Words, minWords)
 	}
-	return art, nil
+	return ins, nil
+}
+
+func removeExcluded(doc *html.Node, selectors []string) error {
+	for _, sel := range selectors {
+		s, err := cascadia.Compile(sel)
+		if err != nil {
+			return fmt.Errorf("extract: exclude selector %q: %w", sel, err)
+		}
+		for _, n := range cascadia.QueryAll(doc, s) {
+			if n.Parent != nil {
+				n.Parent.RemoveChild(n)
+			}
+		}
+	}
+	return nil
 }
 
 func blockText(n *html.Node, out *[]string) {
