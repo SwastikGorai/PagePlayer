@@ -5,15 +5,29 @@ description = "Multi-provider TTS inference (chatterbox, kokoro) selected via en
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git@5de7a54aa4e5e2baadb0182dde554908b48b85c2",
     "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
     "fastapi==0.162.0",
     "huggingface-hub==1.33.0",
-    "kokoro==0.9.4",
+    "numpy==1.26.4",
     "soundfile>=0.12",
+    "uvicorn==0.54.0",
+]
+
+[project.optional-dependencies]
+torch = [
+    "chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git@5de7a54aa4e5e2baadb0182dde554908b48b85c2",
+    "kokoro==0.9.4",
+    "onnx==1.23.2",
     "torch==2.6.0",
     "torchaudio==2.6.0",
-    "uvicorn==0.54.0",
+]
+onnx = [
+    "espeakng-loader==0.2.4",
+    "misaki==0.9.4",
+    "num2words==0.5.14",
+    "onnxruntime==1.31.1",
+    "phonemizer-fork==3.3.2",
+    "spacy==3.8.18",
 ]
 
 [[tool.uv.index]]
@@ -28,6 +42,7 @@ torchaudio = [{ index = "pytorch-cpu" }]
 [project.scripts]
 paasiv = "paasiv:main"
 paasiv-fetch = "paasiv.fetch:main"
+paasiv-export = "paasiv.tts.providers.kokoro_onnx.export:main"
 
 [build-system]
 requires = ["hatchling"]

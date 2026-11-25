@@ -118,10 +118,13 @@ class SpeechServer:
 
     async def _load(self) -> None:
         try:
-            import torch
-
-            torch.set_num_threads(self.settings.threads)
-            log.info("torch threads: %d", torch.get_num_threads())
+            try:
+                import torch
+            except ImportError:
+                pass
+            else:
+                torch.set_num_threads(self.settings.threads)
+                log.info("torch threads: %d", torch.get_num_threads())
             model = await asyncio.to_thread(self._factory)
             await asyncio.to_thread(model.synthesize, "Warming up the speech engine.")
             self.model, self.status = model, "ready"

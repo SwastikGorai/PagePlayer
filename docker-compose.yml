@@ -34,7 +34,9 @@ x-garage-env: &garage-env
   GARAGE_CONFIG_FILE: /etc/garage/garage.toml
 
 x-sidecar: &sidecar
-  build: ./sidecar
+  build:
+    context: ./sidecar
+    target: torch
   image: pageplayer-sidecar:dev
   volumes:
     - hf-cache:/data/hf
@@ -118,21 +120,16 @@ services:
         condition: service_healthy
     restart: "no"
 
-  tts-fetch:
-    image: pageplayer-sidecar:dev
-    build: ./sidecar
-    command: [".venv/bin/paasiv-fetch"]
-    environment:
-      TTS_PROVIDER: kokoro
-      KOKORO_VOICES: ${KOKORO_VOICES:-}
-    volumes:
-      - hf-cache:/data/hf
-    restart: "no"
-
   tts:
     <<: *sidecar
+    build:
+      context: ./sidecar
+      target: onnx
+      args:
+        KOKORO_VOICES: ${KOKORO_VOICES:-}
+    image: pageplayer-sidecar-onnx:dev
     environment:
-      TTS_PROVIDER: kokoro
+      TTS_PROVIDER: kokoro-onnx
       OMP_NUM_THREADS: ${TTS_THREADS:-4}
       TTS_MAX_CONCURRENCY: ${TTS_MAX_CONCURRENCY:-1}
       TTS_DRAIN_SECONDS: ${TTS_DRAIN_SECONDS:-}
@@ -144,9 +141,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 120s
-    depends_on:
-      tts-fetch:
-        condition: service_completed_successfully
 
   chatterbox:
     <<: *sidecar
