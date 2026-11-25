@@ -1,4 +1,5 @@
 import { drawCheck, flash, reduced } from './motion.js';
+import { SETTINGS } from './settings.js';
 
 export function client({ token, onUnauthorized = () => {}, fetchFn } = {}) {
   return async function api(method, path, body) {
@@ -145,6 +146,95 @@ export function docsLinks(fn) {
   docsFor = fn || (() => null);
 }
 
+let openHelp = null; // the one open card's hide(), so opening a second closes the first
+
+// Field help: an icon that previews the setting on hover and links to its Docs
+// entry. Icon paths are Lucide 0.460.0 circle-help (ISC licence). Everything is
+// local to the wrapper, so a removed view takes its listeners and timers along.
+export function helpTrigger(name, label) {
+  const href = docsFor(name);
+  if (!href) return null;
+  const entry = SETTINGS[name] || {};
+  const card = h('div', { class: 'help-card', role: 'tooltip', id: `help-${name}`, hidden: true },
+    h('p', { class: 'help-title', text: entry.label || label }),
+    entry.what ? h('p', { class: 'help-body', text: entry.what }) : null,
+    entry.limit ? h('p', { class: 'help-limit', text: entry.limit }) : null,
+    h('p', { class: 'help-more' }, 'Read more ', h('span', { class: 'help-arrow', 'aria-hidden': 'true', text: '→' })));
+  const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  circle.setAttribute('cx', '12');
+  circle.setAttribute('cy', '12');
+  circle.setAttribute('r', '10');
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) icon.setAttribute(k, v);
+  for (const d of ['M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3', 'M12 17h.01']) {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    icon.append(path);
+  }
+  icon.prepend(circle);
+  const link = h('a', { class: 'help-btn', href, 'aria-label': `About ${label}` }, icon);
+  const box = h('span', { class: 'field-help' }, link, card);
+  let showTimer = 0;
+  let hideTimer = 0;
+  let anim = null;
+  const stop = () => { if (anim) { const a = anim; anim = null; a.cancel(); } };
+  const show = () => {
+    clearTimeout(hideTimer);
+    if (openHelp && openHelp !== hide) openHelp();
+    if (!card.hidden && link.hasAttribute('aria-describedby')) return; // fully open
+    // A fade-out under way is not hidden yet: cancel it, restore the described
+    // link and play the entrance again.
+    stop();
+    card.hidden = false;
+    link.setAttribute('aria-describedby', card.id);
+    // Below the icon by default; when the viewport has no room, flip it above.
+    card.classList.remove('above');
+    const at = box.getBoundingClientRect();
+    const spot = card.getBoundingClientRect();
+    if (spot.bottom > innerHeight && at.top > spot.height + 8) card.classList.add('above');
+    const a = reduced()
+      ? card.animate({ opacity: [0, 1] }, { duration: 160, easing: 'ease-out' })
+      : card.animate({ opacity: [0, 1], transform: ['translateY(4px)', 'none'] }, { duration: 160, easing: 'cubic-bezier(.23, 1, .32, 1)' });
+    anim = a;
+    a.finished.catch(() => {}).then(() => { if (anim === a) anim = null; });
+    openHelp = hide;
+  };
+  const hide = () => {
+    clearTimeout(showTimer);
+    if (card.hidden) return;
+    if (openHelp === hide) openHelp = null;
+    link.removeAttribute('aria-describedby');
+    stop();
+    const a = reduced()
+      ? card.animate({ opacity: [1, 0] }, { duration: 120, easing: 'ease-out' })
+      : card.animate({ opacity: [1, 0], transform: ['none', 'translateY(4px)'] }, { duration: 120, easing: 'ease-out' });
+    anim = a;
+    a.finished.catch(() => {}).then(() => { if (anim === a && !link.hasAttribute('aria-describedby')) card.hidden = true; });
+  };
+  // Pointer rests 120ms before the card opens and lingers 120ms after it
+  // leaves; the card sits in the wrapper, so its pointer counts as inside.
+  // Touch has no hover: the tap just follows the link. Keyboard shows at once.
+  box.addEventListener('pointerenter', (event) => {
+    if (event.pointerType === 'touch') return;
+    clearTimeout(hideTimer);
+    clearTimeout(showTimer);
+    showTimer = setTimeout(show, 120);
+  });
+  box.addEventListener('pointerleave', (event) => {
+    if (event.pointerType === 'touch') return;
+    clearTimeout(showTimer);
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hide, 120);
+  });
+  link.addEventListener('focus', () => { clearTimeout(showTimer); clearTimeout(hideTimer); show(); });
+  link.addEventListener('blur', () => { clearTimeout(showTimer); clearTimeout(hideTimer); hide(); });
+  link.addEventListener('keydown', (event) => { if (event.key === 'Escape') hide(); });
+  // The card renders inside the field's label; swallow its clicks so tapping
+  // the text does not focus or toggle the input behind it.
+  card.addEventListener('click', (event) => event.preventDefault());
+  return box;
+}
+
 export const fieldError = (err, name) => Object.assign(err, { field: name });
 
 // A focused button that goes natively disabled drops focus to the body, so a
@@ -233,8 +323,7 @@ export function form(fields, { submit = 'Save', done = 'Saved', kind = '', save 
         if (input.getAttribute('aria-invalid')) showProblem(f, values(el, fields));
       });
       if (f.render) return f.render(input, message);
-      const docs = docsFor(f.name);
-      return h('label', { class: 'field' }, h('span', { text: f.label }, docs && h('a', { class: 'field-docs', href: docs, text: 'Docs' })), input,
+      return h('label', { class: 'field' }, h('span', { text: f.label }, helpTrigger(f.name, f.label)), input,
         f.hint && h('small', { text: f.hint }), message);
     }
     input.addEventListener('change', markDirty);
@@ -320,12 +409,16 @@ export function disclosure(summary, ...content) {
     if (shown) {
       el.open = true;
       if (reduced()) return run({ opacity: [mid ? mid.opacity : 0, 1] }, { duration: 160, easing: 'ease-out' });
-      run([{ height: mid ? mid.height : '0px', opacity: mid ? mid.opacity : 0 }, { height: `${body.offsetHeight}px`, opacity: 1 }],
+      // Clipping rides in the keyframes: a static overflow would keep the body a
+      // clip box once open, breaking position: sticky and focus rings inside.
+      run([{ height: mid ? mid.height : '0px', opacity: mid ? mid.opacity : 0, overflow: 'hidden' },
+        { height: `${body.offsetHeight}px`, opacity: 1, overflow: 'hidden' }],
         { duration: 220, easing: 'cubic-bezier(.23, 1, .32, 1)' });
     } else if (reduced()) {
       run({ opacity: [mid ? mid.opacity : 1, 0] }, { duration: 160, easing: 'ease-out' });
     } else {
-      run([{ height: mid ? mid.height : `${body.offsetHeight}px`, opacity: mid ? mid.opacity : 1 }, { height: 0, opacity: 0 }],
+      run([{ height: mid ? mid.height : `${body.offsetHeight}px`, opacity: mid ? mid.opacity : 1, overflow: 'hidden' },
+        { height: 0, opacity: 0, overflow: 'hidden' }],
         { duration: 220, easing: 'cubic-bezier(.23, 1, .32, 1)' });
     }
   };
@@ -479,10 +572,32 @@ export function notify(message, kind = 'status') {
 
 export function initTheme(button) {
   const root = document.documentElement;
+  // Lucide 0.460.0 icon paths (ISC licence). CSS swaps the icons on data-theme,
+  // so the button needs no JavaScript beyond this markup.
+  const path = (d) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    el.setAttribute('d', d);
+    return el;
+  };
+  const svg = (cls, ...children) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    for (const [k, v] of Object.entries({ class: cls, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) el.setAttribute(k, v);
+    el.append(...children);
+    return el;
+  };
+  const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  dot.setAttribute('cx', '12');
+  dot.setAttribute('cy', '12');
+  dot.setAttribute('r', '4');
+  button.replaceChildren(
+    svg('ico-sun', dot, path('M12 2v2'), path('M12 20v2'), path('m4.93 4.93 1.41 1.41'), path('m17.66 17.66 1.41 1.41'),
+      path('M2 12h2'), path('M20 12h2'), path('m6.34 17.66-1.41 1.41'), path('m19.07 4.93-1.41 1.41')),
+    svg('ico-moon', path('M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z')));
   const apply = (theme) => {
     root.dataset.theme = theme;
-    button.textContent = theme === 'night' ? 'Day' : 'Night';
-    button.setAttribute('aria-label', theme === 'night' ? 'Switch to the day theme' : 'Switch to the night theme');
+    const label = theme === 'night' ? 'Switch to the day theme' : 'Switch to the night theme';
+    button.setAttribute('aria-label', label);
+    button.setAttribute('title', label);
   };
   let saved = null;
   try { saved = localStorage.getItem('pp-theme'); } catch (err) {}

@@ -23,7 +23,7 @@ const STEPS = [
   },
   {
     name: 'content_selector', title: 'Set the article selector',
-    text: 'Check a real article on the Content tab and click its text to pick what gets read; leave it on Automatic and the server finds the article by itself.',
+    text: 'Check a real article on the Content tab, press “Pick the article” and click its text to pick what gets read; leave it on Automatic and the server finds the article by itself.',
     chip: (site) => (site.content_selector ? ['custom', 'ok'] : ['automatic', '']),
   },
   {

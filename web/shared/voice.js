@@ -1,4 +1,4 @@
-import { form, h } from './ui.js';
+import { form, h, helpTrigger } from './ui.js';
 import { setting } from './settings.js';
 
 const paceLabel = (v) => {
@@ -59,7 +59,7 @@ export function voice(ctx) {
         if (input.value !== '' && n >= 0.25 && n <= 4) slider.value = String(n);
         pace.textContent = paceLabel(input.value);
       });
-      return h('div', { class: 'field' }, h('span', { text: 'Speed' }), h('div', { class: 'speed-row' }, slider, input), pace, message);
+      return h('div', { class: 'field' }, h('span', { text: 'Speed' }, helpTrigger('speed', 'Speed')), h('div', { class: 'speed-row' }, slider, input), pace, message);
     },
   });
 

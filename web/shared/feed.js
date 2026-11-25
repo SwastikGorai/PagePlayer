@@ -1,4 +1,4 @@
-import { codeblock, fieldError, form, h } from './ui.js';
+import { codeblock, fieldError, form, h, helpTrigger } from './ui.js';
 import { setting } from './settings.js';
 
 const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
@@ -13,7 +13,7 @@ export function feed(ctx) {
     input.addEventListener('input', sync);
     counters.push(sync);
     return h('label', { class: 'field' },
-      h('span', null, label, h('a', { class: 'field-docs', href: `${ctx.link('docs')}/${name}`, text: 'Docs' })),
+      h('span', null, label, helpTrigger(name, label)),
       input, counter, message);
   };
   const el = form([
@@ -43,6 +43,7 @@ export function feed(ctx) {
       ctx.announce('Saved');
     },
   });
+  el.classList.add('feed-form');
   return h('div', { class: 'view' },
     h('p', { class: 'lede', text: 'Podcast apps subscribe to this address.' }),
     h('div', { id: 'a-feed-address' }, codeblock(`${location.origin}/feed/${site.slug}.xml`)),

@@ -31,13 +31,13 @@ export const SETTINGS = {
     tab: 'content', label: 'Article selector',
     hint: 'A CSS selector for the article body, such as article .post-body. Leave empty to detect it.',
     what: 'A CSS selector for the element that holds the article. Empty means the server finds the article itself.',
-    how: 'Leave it on Automatic while the server picks the right block. To set it yourself, check a real article on the Content tab and click the article’s text: choosing one of the selectors offered sets it, or you can type one instead and watch what it matches.',
+    how: 'Leave it on Automatic while the server picks the right block. To set it yourself, check a real article on the Content tab and press “Pick the article” in the result, then click the article’s text: choosing one of the selectors offered sets it. You can also type one under Advanced setup and watch what it matches.',
     example: 'article .post-body',
   },
   exclude_selectors: {
     tab: 'content', label: 'Selectors to leave out, one per line',
     what: 'Elements matching these CSS selectors are cut from the article before it is read aloud.',
-    how: 'Switch the control above the page to Leave out and click the share buttons, captions or newsletter forms that should not be read; each click offers selectors to add. Typing them one per line works the same way, with what each matches outlined on the page.',
+    how: 'Press “Leave something out” under the checked page and click the share buttons, captions or newsletter forms that should not be read; each click offers selectors to add, and picking keeps going until you stop it. Typing them one per line under Advanced setup works the same way, with what each matches outlined on the page.',
     example: '.share-buttons\n.related-posts',
   },
   sitemap_url: {

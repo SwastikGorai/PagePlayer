@@ -1,4 +1,4 @@
-import { action, chip, disclosure, fieldError, form, h, lines, minutes, num, segmented, sentence } from './ui.js';
+import { action, chip, disclosure, fieldError, form, h, helpTrigger, lines, minutes, num, segmented, sentence } from './ui.js';
 import { setting } from './settings.js';
 import { reduced } from './motion.js';
 import { candidates, parses } from './selector.js';
@@ -47,54 +47,100 @@ export function content(ctx) {
   const candSpans = new Map();
   const candBtns = new Map();
 
-  // Result panel. One aria-live line announces; the body is replaced per reply.
-  const resultStatus = h('p', { class: 'preview-status', 'aria-live': 'polite' });
-  const resultBody = h('div', { class: 'preview-body' });
-  const panel = h('aside', { class: 'preview-result', 'aria-label': 'What gets read' }, resultStatus, resultBody);
+  // Verdict card. One aria-live line announces (kept out of sight: the card
+  // itself shows the verdict); the body is replaced per reply. The excerpts of
+  // what gets read stay in the panel inside the workbench.
+  const resultStatus = h('p', { class: 'sr', 'aria-live': 'polite' });
+  const verdictBody = h('div', { class: 'preview-body' });
+  const panelBody = h('div', { class: 'preview-body' });
+  const panel = h('aside', { class: 'preview-result', 'aria-label': 'What gets read' },
+    h('p', { class: 'preview-status', text: 'What gets read' }), panelBody);
   const swapBody = (next) => {
-    resultBody.replaceChildren(next);
-    if (!reduced()) next.animate({ opacity: [0, 1] }, { duration: 160, easing: 'ease-out' });
+    verdictBody.replaceChildren(next);
+    if (!reduced()) verdictBody.animate({ opacity: [0, 1] }, { duration: 160, easing: 'ease-out' });
   };
+  const glyphOf = (cls, ...paths) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', cls);
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of paths) {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', 'currentColor');
+      path.setAttribute('stroke-width', '2');
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      svg.append(path);
+    }
+    return svg;
+  };
+  const checkGlyph = () => glyphOf('verdict-glyph', 'M3.5 8.5 7 12l6-8');
+  const warnGlyph = () => glyphOf('verdict-glyph warn', 'M8 3.5v6', 'M8 12.5h.01');
   const drawIdle = () => {
+    verdict.removeAttribute('aria-busy');
     panel.removeAttribute('aria-busy');
     resultStatus.textContent = '';
     swapBody(h('p', { class: 'muted', text: 'Enter the address of an article and press Check page.' }));
+    panelBody.replaceChildren();
+    if (showBox) showBox.hidden = true;
   };
   const drawLoading = () => {
-    resultStatus.textContent = 'Reading the page…';
+    verdict.setAttribute('aria-busy', 'true');
     panel.setAttribute('aria-busy', 'true');
+    resultStatus.textContent = 'Reading the page…';
     swapBody(h('div', { class: 'skeleton', 'aria-hidden': 'true' },
       h('div', { class: 'bone' }), h('div', { class: 'bone w-two' }), h('div', { class: 'bone w-three' })));
+    panelBody.replaceChildren(); // the old page's excerpts are gone while the new one loads
   };
   const drawResult = () => {
+    verdict.removeAttribute('aria-busy');
     panel.removeAttribute('aria-busy');
     const res = last;
     if (!res) return drawIdle();
     const jsOnly = Boolean(res.problem) && res.words < res.min_words && bodyWords >= 0 && bodyWords < 30;
     resultStatus.textContent = res.problem ? 'This page would not be read.' : `Checked ${num(res.words)} words.`;
-    const body = [
-      h('h3', { text: res.title || hostOf(checked) || 'Page' }),
-      h('p', { class: 'preview-metric', text: `${num(res.paragraphs)} paragraphs · ${num(res.words)} words` }),
-      h('p', { class: 'small muted', text: `about ${minutes(res.words, site.speed)} min · ${num(res.chars)} characters` }),
-      h('p', { class: 'small' }, res.mode === 'auto' ? 'Automatic detection' : h('code', { text: articleValue() })),
-      ...(res.first || []).map((p) => h('p', { class: 'preview-excerpt', text: p })),
-    ];
+    const body = [];
+    if (res.problem) body.push(h('div', { class: 'verdict-head' }, warnGlyph(), h('div', null,
+      h('h3', { text: 'This page would not be read' }),
+      h('p', { class: 'small muted', text: res.title || hostOf(checked) || 'Page' }))));
+    else body.push(h('div', { class: 'verdict-head' }, checkGlyph(), h('div', null,
+      h('h3', { text: 'Reads well' }),
+      h('p', { class: 'small muted', text: res.title || hostOf(checked) || 'Page' }))));
+    body.push(h('p', { class: 'preview-metric', text: `${num(res.paragraphs)} paragraph${res.paragraphs === 1 ? '' : 's'} · ${num(res.words)} word${res.words === 1 ? '' : 's'} · about ${minutes(res.words, site.speed)} min · ${num(res.chars)} character${res.chars === 1 ? '' : 's'}` }));
+    body.push(h('p', { class: 'small' }, res.mode === 'auto' ? 'Automatic detection' : h('code', { text: articleValue() })));
+    // Without a workbench (operator console) the card is the only place the
+    // excerpts fit, as the result panel did before the workbench existed.
+    if (!pickerOn) body.push(...(res.first || []).map((p) => h('p', { class: 'preview-excerpt', text: p })));
+    panelBody.replaceChildren(...(res.first || []).map((p) => h('p', { class: 'preview-excerpt', text: p })));
+    if (!panelBody.childNodes.length) panelBody.append(h('p', { class: 'small muted', text: 'Nothing gets read here yet.' }));
+    if (!reduced() && panelBody.isConnected) panelBody.animate({ opacity: [0, 1] }, { duration: 160, easing: 'ease-out' });
     if (res.problem) {
-      body.push(h('p', { role: 'alert', text: res.problem }));
+      body.push(h('p', { role: 'alert', text: sentence(res.problem) }));
       if (jsOnly) body.push(h('p', { class: 'small', text: 'This page has almost no text in its HTML. PagePlayer reads the HTML without running JavaScript, so a page that builds its text with scripts stays empty for your visitors too.' }));
-      else if (res.mode === 'auto') {
-        body.push(h('p', { class: 'small', text: 'Automatic detection did not find a full article here. Pick the article on the page, or type a selector.' }));
-        if (pickerOn) body.push(h('div', { class: 'row' },
-          h('button', { class: 'btn quiet slim', type: 'button', text: 'Pick the article', onclick: () => { setMode('article'); scrollPreview(); } })));
-      } else if (!res.matches) {
-        body.push(h('p', { class: 'small', text: 'This selector matches nothing on this page.' }));
-        if (pickerOn) body.push(h('div', { class: 'row' },
-          h('button', { class: 'btn quiet slim', type: 'button', text: 'Pick again', onclick: () => setMode('article') })));
-      } else body.push(h('p', { class: 'small', text: `The selector matches ${num(res.matches)} elements, but they hold only ${num(res.words)} words.` }));
+      else if (res.mode === 'auto') body.push(h('p', { class: 'small', text: 'Automatic detection did not find a full article here. Pick the article on the page, or type a selector.' }));
+      else if (!res.matches) body.push(h('p', { class: 'small', text: 'This selector matches nothing on this page.' }));
+      else body.push(h('p', { class: 'small', text: `The selector matches ${num(res.matches)} elements, but they hold only ${num(res.words)} words.` }));
+    }
+    if (pickerOn) {
+      // A saved selector that matches nothing has its own wording: Pick again.
+      const again = res.problem && !jsOnly && res.mode !== 'auto' && !res.matches;
+      body.push(res.problem
+        ? h('div', { class: 'row' },
+            h('button', { class: 'btn slim', type: 'button', text: again ? 'Pick again' : 'Pick the article', onclick: () => startPick('article') }),
+            h('button', { class: 'btn quiet slim', type: 'button', text: 'Leave something out', onclick: () => startPick('exclude') }))
+        : h('div', { class: 'verdict-ask' },
+            h('p', { class: 'small', text: 'Not quite right?' }),
+            h('div', { class: 'row' },
+              h('button', { class: 'btn quiet slim', type: 'button', text: 'Pick the article', onclick: () => startPick('article') }),
+              h('button', { class: 'btn quiet slim', type: 'button', text: 'Leave something out', onclick: () => startPick('exclude') }))));
     }
     swapBody(h('div', null, body));
+    if (showBox) showBox.hidden = false;
   };
   const drawError = (err) => {
+    verdict.removeAttribute('aria-busy');
     panel.removeAttribute('aria-busy');
     resultStatus.textContent = 'The page could not be checked.';
     if (/invalid CSS selector/i.test(err.message) && articleValue()) {
@@ -226,7 +272,7 @@ export function content(ctx) {
       const count = h('span', { class: 'cand-count', text: '…' });
       candSpans.set(c.selector, count);
       const btn = h('button', { class: 'cand', type: 'button', onclick: () => commit(c.selector) },
-        h('code', { text: c.selector }), count, chip(c.reusable ? 'Reusable' : 'This page only', c.reusable ? 'ok' : 'warn'));
+        h('code', { text: c.selector }), count, chip(c.reusable ? 'Works on other pages' : 'Only this page', c.reusable ? 'ok' : 'warn'));
       candBtns.set(c.selector, btn);
       return btn;
     }));
@@ -290,10 +336,8 @@ export function content(ctx) {
   const countLine = h('p', { class: 'small muted', hidden: true });
   let articleInput = null;
   let articleMsg = null;
-  let typeBox = null;
   let excludeInput = null;
   let chipsBox = null;
-  let excludeBox = null;
   let urlInput = null;
   const setArticleMsg = (text) => {
     articleMsg.textContent = text;
@@ -317,7 +361,9 @@ export function content(ctx) {
   };
   const drawSummary = () => {
     const sel = articleValue();
-    if (!sel) summaryEl.textContent = 'PagePlayer finds the article on its own. Works for most blogs and magazines.';
+    // Custom with nothing in the field yet must say how to get a selector.
+    if (!sel && articleSeg.value === 'custom') summaryEl.textContent = 'Pick the article on a checked page, or type a selector in Advanced setup.';
+    else if (!sel) summaryEl.textContent = 'PagePlayer finds the article on its own. Works for most blogs and magazines.';
     else {
       const n = frameCountKnown ? typedCount : last && typeof last.matches === 'number' ? last.matches : -1;
       summaryEl.replaceChildren(...[h('code', { text: sel }),
@@ -343,14 +389,11 @@ export function content(ctx) {
     label: 'Article selector mode', options: [['auto', 'Automatic'], ['custom', 'Custom']],
     value: site.content_selector ? 'custom' : 'auto',
     onChange: (v) => {
-      if (v === 'auto') {
-        if (articleValue()) {
-          articleInput.value = '';
-          articleInput.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-      } else if (!articleValue()) {
-        if (typeBox && !typeBox.open) typeBox.querySelector('summary').click();
-        articleInput.focus();
+      // Custom with an empty field only changes the summary line; the Advanced
+      // disclosure opens on explicit request alone (its summary, Docs links).
+      if (v === 'auto' && articleValue()) {
+        articleInput.value = '';
+        articleInput.dispatchEvent(new Event('input', { bubbles: true }));
       }
       drawSummary();
     },
@@ -380,26 +423,24 @@ export function content(ctx) {
     articleInput = input;
     articleMsg = message;
     input.addEventListener('input', queueSync);
-    typeBox = disclosure('Type a selector instead',
-      h('label', { class: 'field' }, h('span', { text: 'Article selector' }), input, countLine, message));
     return h('div', { class: 'setting-row' },
-      h('div', { class: 'setting-label' }, 'Article', h('a', { class: 'field-docs', href: `${ctx.link('docs')}/content_selector`, text: 'Docs' })),
-      h('div', { class: 'setting-control' }, articleSeg.el, summaryEl,
-        h('div', { class: 'row' }, h('button', { class: 'btn quiet slim', type: 'button', text: 'Pick on the page', onclick: () => { setMode('article'); scrollPreview(); } })),
-        typeBox));
+      h('div', { class: 'setting-label' }, 'Article', helpTrigger('content_selector', 'Article')),
+      h('div', { class: 'setting-control' }, articleSeg.el, summaryEl));
   };
   const renderExclude = (input, message) => {
     excludeInput = input;
     chipsBox = h('div', { class: 'row' });
     drawExcludeChips();
     input.addEventListener('input', () => { drawExcludeChips(); queueSync(); });
-    excludeBox = disclosure('Type selectors instead',
-      h('label', { class: 'field' }, h('span', { text: 'Selectors to leave out' }), input, message));
-    return h('div', { class: 'setting-row' },
-      h('div', { class: 'setting-label' }, 'Leave out', h('a', { class: 'field-docs', href: `${ctx.link('docs')}/exclude_selectors`, text: 'Docs' })),
-      h('div', { class: 'setting-control' }, chipsBox,
-        h('div', { class: 'row' }, h('button', { class: 'btn quiet slim', type: 'button', text: 'Pick on the page', onclick: () => { setMode('exclude'); scrollPreview(); } })),
-        excludeBox));
+    // One Advanced disclosure holds both typed fields, so the Docs deep links
+    // find them through the field ids and open it by opening their <details>.
+    return [h('div', { class: 'setting-row' },
+      h('div', { class: 'setting-label' }, 'Leave out', helpTrigger('exclude_selectors', 'Leave out')),
+      h('div', { class: 'setting-control' }, chipsBox)),
+      disclosure('Advanced setup',
+        h('p', { class: 'small muted', text: 'You can type the selectors here instead of picking them on the page.' }),
+        h('label', { class: 'field' }, h('span', { text: 'Article selector' }), articleInput, countLine, articleMsg),
+        h('label', { class: 'field' }, h('span', { text: 'Selectors to leave out' }), input, message))];
   };
   // One debounced sync per pause: repaint the outlines, ask the frame for the
   // live count, and refresh the result from the server.
@@ -422,11 +463,15 @@ export function content(ctx) {
   };
   const commit = (selector) => {
     if (mode === 'browse') return; // picking stopped between the pick and this click
+    const picked = mode; // article goes back to idle by itself; exclude keeps picking
+    // setMode hides the inspector and banner; if one of them held focus, hand it
+    // to the summary: a stable node, unlike the card body that refresh rebuilds.
+    const held = inspector.contains(document.activeElement) || banner.contains(document.activeElement) ? document.activeElement : null;
     frameCountKnown = false; // counts for the old selector are stale; sync refills
     typedCount = -1;
     countLine.hidden = true;
     countLine.textContent = '';
-    if (mode === 'article') {
+    if (picked === 'article') {
       articleInput.value = selector;
       articleSeg.set('custom');
     } else {
@@ -435,10 +480,16 @@ export function content(ctx) {
       drawExcludeChips();
     }
     drawSummary();
-    (mode === 'article' ? articleInput : excludeInput).dispatchEvent(new Event('input', { bubbles: true }));
-    sendSet();
+    (picked === 'article' ? articleInput : excludeInput).dispatchEvent(new Event('input', { bubbles: true }));
+    if (picked === 'article') {
+      setMode('browse'); // one article selector: done picking; step back to the simple view
+      if (showBox && showBox.open) showBox.querySelector('summary').click();
+      if (held && showBox) showBox.querySelector('summary').focus({ preventScroll: true });
+    } else sendSet();
   };
-  const settingsForm = form(pickerOn
+  // Customers get the segmented rows and the Advanced disclosure even before a
+  // domain is verified; only the operator console falls back to plain fields.
+  const settingsForm = form(!operator
     ? [
         setting('content_selector', { value: site.content_selector, validate: validateSel, render: renderArticle }),
         setting('exclude_selectors', { type: 'lines', value: site.exclude_selectors, validate: validateList, render: renderExclude }),
@@ -467,7 +518,7 @@ export function content(ctx) {
       ctx.announce('Saved');
     },
   });
-  if (pickerOn) drawSummary();
+  if (!operator) drawSummary();
 
   // Prepare audio ahead.
   const sitemapValidate = (v) => {
@@ -480,6 +531,11 @@ export function content(ctx) {
   };
   const prewarmNote = h('p', { class: 'small muted', role: 'status' });
   const prewarmBtn = action('Read the sitemap now', async () => {
+    // The action reads the saved address; refuse it while edits are unsaved.
+    if ('dirty' in sitemapForm.dataset) {
+      prewarmNote.textContent = 'Save the new sitemap address first.';
+      return;
+    }
     const v = String(sitemapForm.elements.sitemap_url?.value || '').trim();
     if (!v) {
       prewarmNote.textContent = 'This site has no sitemap address yet.';
@@ -517,15 +573,15 @@ export function content(ctx) {
   };
   drawRecents();
 
-  // Pick mode, preview grid.
-  const modeSeg = segmented({
-    label: 'Pick mode',
-    options: [['browse', 'Browse'], ['article', 'Article'], ['exclude', 'Leave out']],
-    value: 'browse',
-    onChange: (v) => setMode(v),
-  });
+  // Pick mode and workbench. Idle is browse: clicking links in the preview
+  // moves around the site. Picking starts only from the verdict card, and the
+  // workbench stays collapsed until "Show me on the page" is opened or a pick
+  // starts; the frame already loads inside it after a successful check.
   const hint = h('p', { class: 'small muted', text: MODE_HINT.browse });
+  const banner = h('div', { class: 'pick-banner', hidden: true }, hint,
+    h('button', { class: 'btn quiet slim', type: 'button', text: 'Stop picking', onclick: () => stopPicking() }));
   const legend = h('p', { class: 'legend' }, h('span', { class: 'article' }, h('i'), 'Article'), h('span', { class: 'exclude' }, h('i'), 'Left out'));
+  const pickHead = h('div', { class: 'pick-head' }, legend, h('p', { class: 'small muted pick-caption', text: MODE_HINT.browse }));
   const frameBox = h('div', { class: 'preview-frame' },
     h('div', { class: 'empty' }, h('p', { class: 'empty-title', text: 'Nothing checked yet' }), h('p', { text: 'Check a page to see it here and pick the article.' })));
   const framePage = h('section', { class: 'preview-page', 'aria-label': 'Page preview' }, frameBox,
@@ -539,12 +595,34 @@ export function content(ctx) {
       inspector.hidden = true;
     }
     mode = next;
-    modeSeg.set(next);
     hint.textContent = MODE_HINT[next];
+    banner.hidden = next === 'browse';
     frameBox.classList.toggle('mode-article', next === 'article');
     frameBox.classList.toggle('mode-exclude', next === 'exclude');
     sendSet();
   };
+  let scrollTimer = 0;
+  const startPick = (next) => {
+    const open = showBox.open;
+    if (!open) showBox.querySelector('summary').click();
+    setMode(next);
+    // The disclosure opens with a height animation; wait for it, or the preview
+    // scrolls to where the collapsed layout put it.
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(scrollPreview, open || reduced() ? 0 : 240);
+  };
+  // Stop picking hides the banner under the focused button; hand focus to the
+  // summary. Esc and the frame's pp-escape leave focus in the frame untouched.
+  const stopPicking = () => {
+    const held = banner.contains(document.activeElement);
+    setMode('browse');
+    if (held) showBox.querySelector('summary').focus({ preventScroll: true });
+  };
+  // The workbench disclosure sits outside the card: the card keeps its 760px
+  // cap for the verdict text, the preview grid gets the full container width.
+  const showBox = pickerOn ? disclosure('Show me on the page', banner, inspector, pickHead, previewGrid) : null;
+  if (showBox) showBox.classList.add('show-page');
+  const verdict = h('aside', { class: 'verdict' }, resultStatus, verdictBody);
 
   const onMessage = (event) => {
     if (!frame || event.source !== frame.contentWindow) return;
@@ -590,6 +668,7 @@ export function content(ctx) {
     removeEventListener('message', onMessage);
     document.removeEventListener('keydown', onKey);
     clearTimeout(syncTimer);
+    clearTimeout(scrollTimer);
   });
 
   drawIdle();
@@ -600,12 +679,11 @@ export function content(ctx) {
       h('a', { class: 'callout-link', href: ctx.link('install'), text: 'Go to Install' })),
     // Boolean(): a bare `||` chain of numbers evaluates to 0, which h() would append as text
     Boolean(operator || site.domains.length) && [
-      h('h2', { text: 'Check a page' }),
+      h('h2', { text: 'Check an article' }),
       addrForm,
       recentsBox,
-      pickerOn && h('div', { class: 'pick-head' }, h('div', { class: 'row' }, modeSeg.el, legend), hint),
-      pickerOn && inspector,
-      pickerOn ? previewGrid : panel,
+      verdict,
+      showBox,
     ],
     h('h2', { text: 'Settings' }),
     settingsForm,
@@ -613,6 +691,6 @@ export function content(ctx) {
     h('h2', { text: 'Prepare audio ahead' }),
     h('p', { class: 'small muted', text: 'Reads the sitemap now and queues every new or changed article at low priority.' }),
     sitemapForm,
-    h('div', { class: 'row' }, prewarmBtn),
+    h('div', { class: 'row prewarm-row' }, prewarmBtn),
     prewarmNote);
 }

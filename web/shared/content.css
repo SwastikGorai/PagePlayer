@@ -1,6 +1,6 @@
-/* Content tab: address bar, pick-mode strip, inspector, preview frame and
-   result panel, and the setting rows. Motion stays in content.js; this file
-   only colours and lays out. */
+/* Content tab: address bar, verdict card, workbench (pick banner, inspector,
+   preview frame and result panel), and the setting rows. Motion stays in
+   content.js; this file only colours and lays out. */
 
 .content { position: relative; }
 
@@ -14,9 +14,27 @@
 .recents { margin: 12px 0 0; }
 .recents .btn { max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 
-/* Pick mode strip and inspector. */
-.pick-head { margin: 26px 0 12px; }
-.pick-head .legend { margin: 0; }
+/* Verdict card: the check result with the two pick entry points. The workbench
+   (banner, inspector, legend, preview grid) hangs off .show-page, a sibling of
+   the card, so the grid keeps the container's full width. */
+.verdict { max-width: 760px; margin: 16px 0 0; padding: 16px; border: 1px solid var(--rule); border-radius: 3px; background: var(--surface); }
+.verdict-head { display: flex; align-items: flex-start; gap: 10px; }
+.verdict-head h3 { margin: 0; }
+.verdict-head p { margin: 2px 0 0; }
+.verdict-glyph { flex: none; width: 20px; height: 20px; margin-top: 4px; color: var(--teal); }
+.verdict-glyph.warn { color: var(--accent); }
+.verdict-ask p { margin: 12px 0 0; }
+.show-page { margin: 16px 0 0; border-bottom: 0; padding-bottom: 0; }
+@media (max-width: 520px) {
+  .verdict .row { flex-direction: column; align-items: stretch; }
+}
+
+/* Pick banner and legend line inside the workbench. */
+.pick-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px; padding: 10px 14px; background: var(--hl); border-left: 3px solid var(--accent); }
+.pick-banner p { margin: 0; }
+.pick-banner .btn { margin-left: auto; }
+.pick-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 0 0 12px; }
+.pick-head .legend, .pick-head .pick-caption { margin: 0; }
 .inspector { margin: 0 0 16px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--rule); border-left: 3px solid var(--ink); }
 .inspector-in > :last-child { margin-bottom: 0; }
 
@@ -45,9 +63,11 @@
 
 /* Setting rows: chips wrap, rows breathe. */
 .content .setting-control > .row { margin: 0 0 10px; }
-.content .setting-control .disclosure { margin: 4px 0 0; }
 .content .chip-btn { white-space: normal; }
 .content .chip-btn code { overflow-wrap: anywhere; }
+
+/* Prepare audio ahead: keep the action clear of the sitemap form's Save. */
+.prewarm-row { margin: 16px 0 0; }
 
 @media (min-width: 960px) {
   .preview-grid { grid-template-columns: minmax(0, 1fr) 320px; }

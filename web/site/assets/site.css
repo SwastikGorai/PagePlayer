@@ -2,6 +2,9 @@
   --display: "Allo", system-ui, sans-serif;
   --mono: "Geist Mono", ui-monospace, monospace;
   --gutter: clamp(16px, 4vw, 40px);
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --t-press: 100ms;
+  --t-fade: 160ms;
 }
 
 .wrap { max-width: 1240px; margin: 0 auto; padding-left: var(--gutter); padding-right: var(--gutter); }
@@ -28,17 +31,20 @@ code { font-family: var(--mono); font-size: .92em; }
 .nav-links .gh svg { width: 16px; height: 16px; }
 .nav-links .signin { padding: 6px 16px; border: 1.5px solid var(--accent); border-radius: 999px; background: var(--accent-wash); color: var(--accent-ink); font-weight: 600; transition: background .2s, color .2s; }
 .nav-links .signin:hover { background: var(--accent); color: var(--on-accent); }
-.theme { display: flex; border: 1px solid var(--ink); padding: 0; background: transparent; cursor: pointer; font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; line-height: 1; }
-.theme span { padding: 8px 8px 7px; color: var(--ink-2); }
-.theme i { font-style: normal; }
-.theme .on { background: var(--ink); color: var(--paper); }
+.theme { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+.theme::before { content: ""; position: absolute; inset: 5px; border: 1px solid var(--ink); border-radius: 3px; transition: transform var(--t-press) var(--ease-out); }
+.theme svg { position: absolute; width: 20px; height: 20px; transition: opacity var(--t-fade) var(--ease-out), transform 200ms var(--ease-out); }
+.theme .ico-sun { opacity: 0; transform: rotate(60deg) scale(.8); }
+:root[data-theme="night"] .theme .ico-sun { opacity: 1; transform: none; }
+:root[data-theme="night"] .theme .ico-moon { opacity: 0; transform: rotate(-60deg) scale(.8); }
+.theme:active::before { transform: scale(.94); }
+@media (prefers-reduced-motion: reduce) { .theme svg { transition: opacity 160ms ease-out; transform: none !important; } }
 .menu-btn { display: none; min-height: 44px; min-width: 44px; border: 0; background: transparent; cursor: pointer; font-size: 14px; font-weight: 600; padding: 0 4px; }
 .nav-menu { border-top: 1px solid var(--rule); padding: 8px var(--gutter) 16px; display: flex; flex-direction: column; font-size: 16px; }
 .nav-menu a { padding: 10px 0; border-bottom: 1px solid var(--rule); }
 .nav-menu a:last-child { border-bottom: 0; }
 @media (max-width: 899px) { .nav-links { display: none; } .menu-btn { display: block; } }
 @media (min-width: 900px) { .nav-menu { display: none !important; } }
-@media (max-width: 519px) { .theme i { display: none; } }
 
 /* shared section furniture */
 .masthead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; padding: 8px 0 7px; border-top: 1px solid var(--ink); border-bottom: 3px double var(--ink); font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
@@ -49,9 +55,13 @@ code { font-family: var(--mono); font-size: .92em; }
 .h3 { margin: 0 0 10px; font-family: var(--display); font-size: 20px; font-weight: 600; }
 .label { font-family: var(--mono); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); font-weight: 500; }
 .dashed-chip { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border: 1px dashed var(--ink-2); color: var(--ink-2); }
-.pill { display: inline-flex; align-items: center; min-height: 46px; padding: 0 22px; border: 1.5px solid var(--ink); border-radius: 999px; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 15px; }
+.pill { display: inline-flex; align-items: center; min-height: 46px; padding: 0 22px; border: 1.5px solid var(--ink); border-radius: 999px; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 15px; transition: transform var(--t-press) var(--ease-out); }
+.pill:active { transform: scale(.97); }
 .pill.solid { background: var(--ink); color: var(--paper); }
 .pill.solid:hover { color: var(--paper); }
+/* The Star on GitHub pill carries the same mark, at the same size, as the GitHub link in the nav. */
+.pill.gh { gap: 8px; }
+.pill.gh svg { width: 16px; height: 16px; flex: none; }
 .codeblock { margin: 0; padding: 16px 18px; background: var(--paper-2); border: 1px solid var(--rule); overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.65; color: var(--ink); }
 .codeblock .t { color: var(--teal); }
 .codeblock .d { color: var(--ink-3); }
@@ -230,10 +240,10 @@ code { font-family: var(--mono); font-size: .92em; }
 /* voices */
 .sleeves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 28px; }
 .sleeve { position: relative; overflow: hidden; background: var(--paper-2); border: 1.5px solid var(--ink); padding: 24px 24px 22px; min-height: 420px; display: flex; flex-direction: column; }
-.disc { position: absolute; right: -90px; top: -90px; width: 250px; height: 250px; border-radius: 50%; background: repeating-radial-gradient(circle, var(--ink) 0 2px, var(--ink-2) 2px 3px); display: grid; place-items: center; }
-.disc i { width: 84px; height: 84px; border-radius: 50%; background: var(--paper); display: grid; place-items: center; }
+.disc { --d: min(250px, 42vw, max(72px, (100vw - 272px) / .64)); position: absolute; right: calc(var(--d) * -.36); top: calc(var(--d) * -.36); width: var(--d); height: var(--d); border-radius: 50%; background: repeating-radial-gradient(circle, var(--ink) 0 2px, var(--ink-2) 2px 3px); display: grid; place-items: center; }
+.disc i { width: calc(var(--d) * .336); height: calc(var(--d) * .336); border-radius: 50%; background: var(--paper); display: grid; place-items: center; }
 .disc.teal i { background: var(--teal-wash); }
-.disc i::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+.disc i::after { content: ""; width: calc(var(--d) * .032); height: calc(var(--d) * .032); border-radius: 50%; background: var(--ink); }
 .sleeve .cat { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--ink-2); }
 .sleeve h3 { margin: 56px 0 0; font-family: var(--display); font-size: clamp(44px, 5.6vw, 62px); font-weight: 600; letter-spacing: -.012em; line-height: 1; }
 .chip { align-self: flex-start; margin-top: 12px; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 4px 8px; border: 1px solid var(--ink); }
