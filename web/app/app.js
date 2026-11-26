@@ -1,8 +1,13 @@
-import { action, cap, card, chip, client, confirmTyped, form, h, mount, num, route, shell, size, stopPolling, table } from '/ui/ui.js';
+import { action, cap, card, chip, client, dialog, docsLinks, form, h, mount, notify, num, route, sentence, shell, size, stopPolling, table } from '/ui/ui.js';
 import { secretPanel, siteView } from '/ui/site.js';
 
 let me = null;
 let fresh = null;
+let shellFor = null;
+let shellView = null;
+let saves = 0; // bumped whenever a site is stored through setSite; stale revalidations drop out
+let applying = false; // true while revalidate writes its own response back through setSite
+const cache = new Map();
 const api = client({ onUnauthorized: () => { me = null; } });
 
 const NOTICES = {
@@ -16,7 +21,7 @@ const newPassword = { name: 'password', label: 'Password', type: 'password', req
 
 function verifyNotice() {
   return h('p', { class: 'notice' }, `Confirm your email address before adding a site. We sent a link to ${me.email}. `,
-    action('Send it again', async () => { await api('POST', '/v1/me/verify-email'); window.alert('Mail sent.'); }));
+    action('Send it again', async () => { await api('POST', '/v1/me/verify-email'); notify('Mail sent.'); }));
 }
 
 async function verifyPage(token) {
@@ -139,17 +144,43 @@ function sitesPage(sites) {
       }));
 }
 
-async function sitePage(id, tab) {
-  const [site, engines] = await Promise.all([api('GET', `/v1/me/sites/${id}`), api('GET', '/v1/me/engines')]);
+async function sitePage(id, tab, setting) {
+  const entry = cache.get(id) || { site: null, engines: null };
   const secret = fresh && fresh.id === id ? fresh.secret : null;
   if (!secret) fresh = null;
+  const view = siteView({
+    api, base: `/v1/me/sites/${id}`, site: entry.site, tab, setting, engines: entry.engines || [], operator: false,
+    link: (t) => `#/sites/${id}/${t}`,
+    setSite: (site) => { if (!applying) saves++; cache.set(id, { ...(cache.get(id) || { engines: [] }), site }); },
+    afterDelete: () => { cache.delete(id); shellFor = null; shellView = null; location.hash = '#/sites'; },
+  });
+  shellFor = id;
+  shellView = view;
   mount(
     h('p', { class: 'small' }, h('a', { href: '#/sites', text: '← All sites' })),
     secret && secretPanel(secret),
-    siteView({
-      api, base: `/v1/me/sites/${id}`, site, tab, engines, operator: false,
-      link: (t) => `#/sites/${id}/${t}`, reload: render, afterDelete: () => { location.hash = '#/sites'; },
-    }));
+    view.root);
+  if (entry.site && entry.engines) return revalidate(id);
+  const [site, engines] = await Promise.all([api('GET', `/v1/me/sites/${id}`), api('GET', '/v1/me/engines')]);
+  cache.set(id, { site, engines });
+  if (shellFor !== id) return;
+  view.setEngines(engines);
+  view.setSite(site);
+  revalidate(id);
+}
+
+function revalidate(id) {
+  const mark = saves;
+  api('GET', `/v1/me/sites/${id}`).then((site) => {
+    if (saves !== mark) return; // a save landed while this was in flight; its response is stale
+    const entry = cache.get(id);
+    const changed = !entry || JSON.stringify(entry.site) !== JSON.stringify(site);
+    cache.set(id, { ...(entry || { engines: [] }), site });
+    if (shellFor !== id || !shellView) return;
+    applying = true;
+    try { shellView.setSite(site); } finally { applying = false; }
+    if (changed && !shellView.isDirty()) shellView.rerender();
+  }).catch((err) => { if (err.status === 401) { shellFor = null; shellView = null; render(); } });
 }
 
 function accountPage() {
@@ -160,13 +191,20 @@ function accountPage() {
     form([
       { name: 'current_password', label: 'Current password', type: 'password', required: true, autocomplete: 'current-password' },
       { name: 'new_password', label: 'New password', type: 'password', required: true, minLength: 10, maxLength: 72, autocomplete: 'new-password', hint: '10 to 72 characters. Other devices are logged out.' },
-    ], { submit: 'Change password', done: 'Password changed', onSubmit: async (v, el) => { await api('PATCH', '/v1/me', v); el.reset(); } }),
+    ], {
+      submit: 'Change password', done: 'Password changed', save: true,
+      onSubmit: async (v, el) => { await api('PATCH', '/v1/me', v); el.reset(); },
+    }),
     h('h2', { text: 'Delete account' }),
     h('p', { class: 'lede', text: 'Deletes your account, every site, their audio and their podcast feeds.' }),
     form([{ name: 'password', label: 'Password', type: 'password', required: true, autocomplete: 'current-password' }], {
       submit: 'Delete my account', kind: 'danger', done: '',
       onSubmit: async (v) => {
-        if (!confirmTyped(me.email, 'Delete your account and all its sites?')) return;
+        const ok = await dialog({
+          title: 'Delete your account and all its sites?', body: 'This cannot be undone.',
+          typeToConfirm: me.email, confirm: 'Delete my account', danger: true,
+        });
+        if (!ok) return;
         await api('DELETE', '/v1/me', v);
         me = null;
         location.hash = '#/signup';
@@ -183,8 +221,18 @@ async function logout() {
 }
 
 async function render() {
+  const [page = '', id, tab, setting] = route(location.hash);
+  if (page === 'sites' && id && shellFor === id) {
+    shellView.show(tab, setting);
+    revalidate(id);
+    return;
+  }
   stopPolling();
-  const [page = '', id, tab] = route(location.hash);
+  if (page !== 'sites' || !id) {
+    shellFor = null;
+    shellView = null;
+  }
+  if (shellFor !== id) docsLinks(null); // leaving a site page: no stale Docs links on other forms
   try {
     me = await api('GET', '/v1/me').catch((err) => { if (err.status === 401) return null; throw err; });
     if (!me && page !== 'verify' && page !== 'reset') return await signedOut(TITLES[page] ? page : 'login');
@@ -193,12 +241,14 @@ async function render() {
     else shell({ links: SIGNED_OUT });
     if (page === 'verify') return await verifyPage(id);
     if (page === 'reset') return resetPage(id);
-    if (page === 'sites' && id) return await sitePage(id, tab);
+    if (page === 'sites' && id) return await sitePage(id, tab, setting);
     if (page === 'account') return accountPage();
     const sites = await api('GET', '/v1/me/sites');
     return page === 'sites' ? sitesPage(sites) : overview(sites);
   } catch (err) {
-    mount(h('h1', { text: 'Something went wrong' }), h('p', { role: 'alert', text: err.message }),
+    shellFor = null;
+    shellView = null;
+    mount(h('h1', { text: 'Something went wrong' }), h('p', { role: 'alert', text: sentence(err.message) }),
       h('p', null, action('Try again', render, 'quiet')));
   }
 }

@@ -17,6 +17,8 @@ The full description is served at `/openapi.yaml`
 | `GET /v1/plans` | The public plans and the signup mode |
 | `/v1/auth/...` | Signup, login, logout, email confirmation, password reset |
 | `/v1/me...` | The signed-in customer's account and sites (session cookie) |
+| `POST /v1/me/sites/{id}/preview` | Run the real extractor on one page of the site: what would be read, why it would be rejected, and what each candidate selector matches |
+| `GET /v1/me/sites/{id}/preview/document` | The page as the server fetches it, sanitized for a sandboxed preview iframe |
 | `GET /app/` | The customer dashboard: sign up, log in, sites, usage, account |
 | `GET /` | The landing page, playground and badge spec |
 | `GET /healthz` | Liveness, with dependency states in the body |
@@ -30,7 +32,7 @@ Everything under `/admin/` needs `Authorization: Bearer $ADMIN_TOKEN`.
 
 | Route | Purpose |
 |---|---|
-| `/admin/sites...` | Sites, keys, quotas, feed settings, jobs, posts and revisions |
+| `/admin/sites...` | Sites, keys, quotas, feed settings, jobs, posts, revisions and the extraction preview |
 | `/admin/plans...` | Plans |
 | `/admin/accounts...` | Approve, suspend, re-plan and delete accounts; make a password reset link |
 | `GET /admin/overview`, `GET /admin/engines` | Queue and health figures; the engines and voices |

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PagePlayer — playground</title>
+<title>Playground | PagePlayer</title>
+<link rel="icon" href="/ui/favicon.svg" type="image/svg+xml">
 <meta name="description" content="Edit a paragraph and watch which audio chunks PagePlayer would regenerate.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap">
+<link rel="preload" href="/ui/fonts/AlloVariableFriendly.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/ui/fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../assets/tokens.css">
 <link rel="stylesheet" href="../assets/site.css">
 <script type="module" src="../assets/demo.js"></script>
@@ -16,7 +16,7 @@
 <nav class="nav ruled" aria-label="Main">
   <div class="wrap wide nav-row">
     <a class="wordmark" href="../"><span><span class="p">P</span>agePlayer</span><small>/ DEMO</small></a>
-    <button type="button" class="theme"><span>Day</span><span>Night</span></button>
+    <button type="button" class="theme" aria-label="Switch to night edition"><svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg><svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
   </div>
 </nav>
 
@@ -30,7 +30,7 @@
 
   <section class="section" aria-labelledby="d2">
     <div class="kicker"><span>The other half</span><span class="dashed-chip" style="padding:2px 8px">Mock app</span></div>
-    <h2 class="h2" id="d2" style="font-size:clamp(36px,5vw,60px)">The same audio, in a podcast app</h2>
+    <h2 class="h2" id="d2" style="font-size:clamp(34px,5vw,54px)">The same audio, in a podcast app</h2>
     <p class="lede" style="margin-bottom:40px">Every article becomes an episode in <code>/feed/{slug}.xml</code>. The app, the show and the episodes shown here are a mock.</p>
     <div class="pod-cols">
       <div class="phone-col">

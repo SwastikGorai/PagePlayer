@@ -67,8 +67,9 @@ func openApp(ctx context.Context) (*app, error) {
 
 func (a *app) service(pool *worker.Pool) *service.Service {
 	svc := &service.Service{
-		DB: a.db, Queue: a.queue, Blobs: a.blobs, Submit: a.submit, Pool: pool,
-		Fetcher: &extract.Fetcher{AllowPrivate: a.cfg.AllowPrivateFetch}, Mail: a.mail,
+		DB:       a.db, Queue: a.queue, Blobs: a.blobs, Submit: a.submit, Pool: pool,
+		Fetcher:  &extract.Fetcher{AllowPrivate: a.cfg.AllowPrivateFetch}, Mail: a.mail,
+		MinWords: a.cfg.MinArticleWords,
 		Cfg: service.Config{
 			PublicBaseURL: a.cfg.PublicBaseURL, AudioBaseURL: a.cfg.AudioBaseURL, PlaybackMode: a.cfg.PlaybackMode,
 			RevalidateTTL: a.cfg.RevalidateTTL, Version: version,

@@ -49,6 +49,12 @@ class Settings:
         )
 
 
+def kokoro_onnx_dir() -> str:
+    return os.getenv("KOKORO_ONNX_DIR") or os.path.join(
+        os.getenv("HF_HOME") or os.path.expanduser("~/.cache/huggingface"), "kokoro-onnx"
+    )
+
+
 def kokoro_voices_from_env() -> tuple[str, ...]:
     raw = os.getenv("KOKORO_VOICES") or ",".join(DEFAULT_KOKORO_VOICES)
     voices = tuple(v.strip() for v in raw.split(",") if v.strip())

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PagePlayer — badge spec and tokens</title>
+<title>Badge spec | PagePlayer</title>
+<link rel="icon" href="/ui/favicon.svg" type="image/svg+xml">
 <meta name="description" content="The PagePlayer badge in every state, with its measurements, keyboard behaviour and design tokens.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap">
+<link rel="preload" href="/ui/fonts/AlloVariableFriendly.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/ui/fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../assets/tokens.css">
 <link rel="stylesheet" href="../assets/site.css">
 <script type="module" src="../assets/badge-spec.js"></script>
@@ -16,7 +16,7 @@
 <nav class="nav ruled" aria-label="Main">
   <div class="wrap wide nav-row">
     <a class="wordmark" href="../"><span><span class="p">P</span>agePlayer</span><small>/ BADGE</small></a>
-    <button type="button" class="theme"><span>Day</span><span>Night</span></button>
+    <button type="button" class="theme" aria-label="Switch to night edition"><svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg><svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
   </div>
 </nav>
 
@@ -60,10 +60,10 @@
       <div>
         <span class="label">Type scale</span>
         <div class="scale">
-          <div><span style="font-family:var(--serif);font-size:44px;font-weight:600;line-height:1;letter-spacing:-.025em">Display</span><code>Newsreader 600 · 42–86 · lh .96</code></div>
-          <div><span style="font-family:var(--serif);font-size:32px;font-weight:600;line-height:1.05;letter-spacing:-.02em">Section</span><code>Newsreader 600 · 36–64 · lh 1</code></div>
-          <div><span style="font-family:var(--serif);font-size:19px">Article body</span><code>Newsreader 400 · 19 · lh 1.6</code></div>
-          <div><span>Interface</span><code>Geist 400–600 · 13–17</code></div>
+          <div><span style="font-family:var(--display);font-size:40px;font-weight:600;line-height:1;letter-spacing:-.012em">Display</span><code>Allo 600 · 40–80 · lh 1 · -.012em</code></div>
+          <div><span style="font-family:var(--display);font-size:34px;font-weight:600;line-height:1.02;letter-spacing:-.012em">Section</span><code>Allo 600 · 34–58 · lh 1.02 · -.012em</code></div>
+          <div><span style="font-size:17px">Article body</span><code>Allo 400 · 17 · lh 1.6</code></div>
+          <div><span>Interface</span><code>Allo 400–600 · 13–17</code></div>
           <div><span class="mono" style="font-size:12px;letter-spacing:.08em">LABEL · CODE</span><code>Geist Mono 400–600 · 10.5–13.5</code></div>
         </div>
       </div>

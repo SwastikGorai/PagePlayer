@@ -12,9 +12,9 @@ function applyTheme(theme) {
   root.dataset.theme = theme;
   if (!toggle) return;
   const night = theme === 'night';
-  toggle.children[0].classList.toggle('on', !night);
-  toggle.children[1].classList.toggle('on', night);
-  toggle.setAttribute('aria-label', night ? 'Night edition on. Switch to day edition' : 'Day edition on. Switch to night edition');
+  const label = night ? 'Night edition on. Switch to day edition' : 'Day edition on. Switch to night edition';
+  toggle.setAttribute('aria-label', label);
+  toggle.setAttribute('title', label);
 }
 
 let saved = null;

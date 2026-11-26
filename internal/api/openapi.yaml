@@ -333,6 +333,55 @@ paths:
         "404": {description: No such site, or it belongs to someone else}
         "409": {description: The domain is already verified for another site}
         "429": {description: Rate limit exceeded}
+  /v1/me/sites/{id}/preview:
+    post:
+      summary: What the extractor would make of one page
+      description: >
+        Fetches the URL the way the worker does - behind the same SSRF guard, only on the
+        site's verified domains - and runs the real extractor without queueing anything.
+        The fetched page is cached for two minutes, so the preview document endpoint reuses
+        the same fetch. Limited per account.
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PreviewInput"}
+      responses:
+        "200":
+          description: >
+            What would be read: paragraphs, words, the first paragraphs and how many
+            elements the content selector matches. problem says why the page would be
+            rejected; it is absent when the page would be accepted.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PreviewResult"}
+        "400": {description: "Not a verified domain of this site, an invalid selector, more than 8 candidates, or a page that is not HTML"}
+        "401": {description: Not signed in}
+        "404": {description: No such site, or it belongs to someone else}
+        "429": {description: Rate limit exceeded}
+  /v1/me/sites/{id}/preview/document:
+    get:
+      summary: The page as the server fetches it, for a sandboxed preview frame
+      description: >
+        Serves the page with its scripts and event handlers removed, the picker script and
+        stylesheet inlined, and a sandboxing CSP: scripts are limited to the picker's hash,
+        base-uri to the page's origin, and the document is sandboxed even when opened
+        directly. Point an iframe with sandbox="allow-scripts" at it after the JSON preview
+        has accepted the URL; a bad URL answers with the normal JSON error. The console has
+        no document endpoint because an iframe navigation cannot send its header.
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: url, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "text/html with Cache-Control no-store"}
+        "400": {description: "Not a verified domain of this site, or the page could not be fetched"}
+        "401": {description: Not signed in}
+        "404": {description: No such site, or it belongs to someone else}
+        "429": {description: Rate limit exceeded}
   /v1/me/sites/{id}/rotate-keys:
     post:
       summary: Replace the site key and the site secret of one of the account's sites
@@ -539,6 +588,26 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         "200": {description: Counts of queued and skipped URLs}
+  /admin/sites/{id}/preview:
+    post:
+      summary: What the extractor would make of one page of a site
+      description: The same preview the customer's dashboard uses; the console gets no preview document.
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PreviewInput"}
+      responses:
+        "200":
+          description: The extraction preview
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PreviewResult"}
+        "400": {description: "Not a verified domain of the site, an invalid selector, or a page that is not HTML"}
+        "404": {description: Unknown site}
   /admin/plans:
     get:
       summary: List every plan
@@ -712,3 +781,34 @@ components:
         feed_category: {type: string}
         feed_explicit: {type: boolean}
         feed_owner_email: {type: string}
+    PreviewInput:
+      type: object
+      required: [url]
+      properties:
+        url: {type: string, description: The page to fetch; its host must be one of the site's verified domains}
+        content_selector: {type: string, description: Empty lets readability pick the article}
+        exclude_selectors: {type: array, items: {type: string}}
+        candidates: {type: array, maxItems: 8, items: {type: string}, description: Alternative selectors to count matches for}
+    PreviewResult:
+      type: object
+      properties:
+        url: {type: string, description: The normalized URL}
+        final_url: {type: string, description: The URL after redirects}
+        title: {type: string}
+        mode: {type: string, enum: [auto, selector]}
+        paragraphs: {type: integer, description: Includes the title when it leads the text}
+        words: {type: integer}
+        chars: {type: integer, description: Characters of the extracted text}
+        first: {type: array, items: {type: string}, description: The first three paragraphs}
+        matches: {type: integer, description: "Elements matched by content_selector, 0 in auto mode"}
+        problem: {type: string, description: Why the page would be rejected; absent when it would be accepted}
+        min_words: {type: integer, description: "The configured minimum, for the UI's message"}
+        candidates:
+          type: array
+          items:
+            type: object
+            properties:
+              selector: {type: string}
+              valid: {type: boolean, description: False when the selector does not compile}
+              matches: {type: integer, description: Counted after the exclude selectors were removed}
+              problem: {type: string, description: Why the selector is invalid}

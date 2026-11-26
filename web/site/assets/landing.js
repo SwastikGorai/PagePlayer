@@ -185,9 +185,9 @@ function hero() {
 
 const WAY_HEIGHTS = [10, 16, 22, 14, 26, 18, 12, 20, 24, 15, 9, 19, 23, 13];
 const WAYS = [
-  ['Readers listen.', 'One badge on every article. Keyboard-accessible, loads async, about 6 KB gzipped.', 'Space, Enter and arrow keys', 'iiiiiirmmmmmmm'],
-  ['Podcast apps subscribe.', 'A real RSS feed with exact enclosure lengths, durations and stable GUIDs.', 'RSS 2.0 with iTunes tags', 'iiiiiiiiiiiiii'],
-  ['You pay for TTS once.', 'Same article, same voice: zero TTS calls on repeat.', 'Cached by content hash', 'tttttttttttttt'],
+  ['Readers listen.', 'A small listen button on every post. Light, fast, and easy to use with a keyboard.', 'Works on any site', 'iiiiiirmmmmmmm'],
+  ['Podcast apps subscribe.', 'Your archive becomes a show in Apple Podcasts, Spotify and every other app.', 'One feed, updated for you', 'iiiiiiiiiiiiii'],
+  ['You pay once per article.', 'A thousand listens cost the same as one. Edits only redo what changed.', 'Costs stay flat', 'tttttttttttttt'],
 ];
 
 function ways() {
@@ -406,14 +406,14 @@ function terminal() {
 
 const PRINCIPLE_HEIGHTS = [12, 18, 24, 15, 21, 26, 14];
 const PRINCIPLES = [
-  ['Zero TTS calls on repeat', 'ttttttt'],
-  ['Edits regenerate only what changed', 'tttittt'],
-  ['Visitors jump ahead of background work', 'rgggggg'],
-  ["Crash-safe: dead workers' jobs are recovered, finished chunks reused", 'tttxggg'],
-  ['SSRF-guarded fetching', 'iiixiii'],
-  ['No TTS spent on non-articles or duplicate URLs (rel=canonical, tracking params stripped)', 'iiixxxx'],
-  ['Per-site quotas and daily new-post caps', 'iiiiigg'],
-  ['Immutable, CDN-friendly audio URLs that never change once published', 'iiiiiii'],
+  ['Every article is voiced once, then plays forever', 'ttttttt'],
+  ['Edits update in seconds, not minutes', 'tttittt'],
+  ['Your readers always come first in line', 'rgggggg'],
+  ['Picks up where it left off if anything goes wrong', 'tttxggg'],
+  ['Only reads the sites you own', 'iiixiii'],
+  ['Skips home pages, tag pages and duplicates automatically', 'iiixxxx'],
+  ['Clear monthly limits, no surprise bills', 'iiiiigg'],
+  ['Audio links that never break', 'iiiiiii'],
 ];
 
 function principles() {
@@ -423,13 +423,13 @@ function principles() {
 /* ---------- 8 faq ---------- */
 
 const FAQ = [
-  ['Hosted or self-hosted?', 'The same software either way. Sign up and we run it; a plan sets your sites and monthly characters. Or run it yourself under Apache-2.0, with no account and no limits but your hardware.'],
-  ['Does it send my articles to a cloud AI?', 'No third-party AI service is involved. Self-hosted, speech is made on your own server and nothing leaves it. Hosted, our server fetches your public article and reads it with the same open models. No telemetry.'],
-  ['Do I need a GPU?', 'No. Hosted, you need no server at all. Self-hosted, CPU-only is the baseline; a GPU endpoint is optional.'],
+  ['Hosted or self-hosted?', 'Same product either way. Sign up and we run everything for you. Or run it on your own server for free, with no account and no limits.'],
+  ['Does it send my articles to a cloud AI?', 'No. Your text is never sent to an outside AI company. Self-hosted, nothing leaves your server. In our cloud, we read only your public article. No tracking.'],
+  ['Do I need a GPU?', 'No. In our cloud you need no server at all. Self-hosted, an ordinary server is enough.'],
   ['What languages?', 'English.'],
-  ["Can visitors' browsers inject text?", 'No. The server fetches and extracts the page itself; the badge only sends the URL.'],
-  ['What happens when I edit a post?', 'Only the changed paragraphs are re-synthesized; the feed GUID stays the same.'],
-  ['License?', 'Apache-2.0.'],
+  ['Can anyone make my site say something else?', 'No. PagePlayer reads the article straight from your site, never from the visitor.'],
+  ['What happens when I edit a post?', 'Only the paragraphs you changed are read again, and podcast apps see the same episode, updated.'],
+  ['Is it really open source?', 'Yes, under Apache-2.0. Use it, change it, run it anywhere.'],
 ];
 
 function accordion(container) {

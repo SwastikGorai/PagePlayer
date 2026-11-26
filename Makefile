@@ -86,7 +86,7 @@ test-go: test-db
 	go test ./...
 
 test-web:
-	node --test web/badge/badge.test.mjs web/site/site.test.mjs web/shared/ui.test.mjs
+	node --test web/badge/badge.test.mjs web/site/site.test.mjs web/shared/ui.test.mjs web/shared/settings.test.mjs web/shared/selector.test.mjs
 
 test: test-go test-web
 

@@ -1,0 +1,14 @@
+/* View panels: install, voice, feed, activity, danger. */
+
+.verify { margin: 14px 0 22px; }
+.verify .check { flex: none; width: 20px; height: 20px; color: var(--teal); }
+.verify-done { margin: 6px 0; }
+.field-extra { margin: 4px 0 0; color: var(--ink-3); font-size: 13px; }
+
+.speed-row { display: flex; align-items: center; gap: 12px; }
+.speed-row input[type="range"] { flex: 1; min-width: 120px; width: auto; min-height: 24px; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+.speed-row input[type="number"] { width: 90px; flex: none; }
+.speed-pace { font-variant-numeric: tabular-nums; }
+
+/* Feed: the address block's Copy row and the form's first field must not touch. */
+.feed-form { margin: 16px 0 0; }

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os/exec"
 	"regexp"
+	"sync"
 	"time"
 
 	"github.com/SwastikGorai/PagePlayer/internal/config"
@@ -69,14 +70,18 @@ type Config struct {
 }
 
 type Service struct {
-	DB      *store.DB
-	Queue   *queue.Queue
-	Blobs   store.BlobStore
-	Submit  *worker.Submitter
-	Pool    *worker.Pool
-	Fetcher *extract.Fetcher
-	Mail    mailer.Sender
-	Cfg     Config
+	DB       *store.DB
+	Queue    *queue.Queue
+	Blobs    store.BlobStore
+	Submit   *worker.Submitter
+	Pool     *worker.Pool
+	Fetcher  *extract.Fetcher
+	Mail     mailer.Sender
+	MinWords int
+	Cfg      Config
+
+	previewMu sync.Mutex
+	preview   *previewCache
 }
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
