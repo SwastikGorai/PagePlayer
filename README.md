@@ -1,10 +1,82 @@
-# PagePlayer
+<p align="center">
+  <img src="docs/images/banner.png" width="100%" alt="PagePlayer: every article you publish is already a podcast episode">
+</p>
 
-PagePlayer is an open-source, self-hosted article-to-podcast service. A site owner
-pastes one `<script>` badge into their pages; a visitor clicks it and hears the article
-read aloud. The same audio is published as an RSS feed that podcast apps can subscribe to.
+<p align="center">
+  <a href="https://pageplayer.isgoated.fyi"><img src="https://img.shields.io/badge/website-pageplayer.isgoated.fyi-E8462A?style=for-the-badge&labelColor=1B1A17" alt="Website"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-F4EFE6?style=for-the-badge&labelColor=1B1A17" alt="License: Apache-2.0"></a>
+</p>
 
-Everything runs on one machine, CPU only.
+<p align="center">
+  <a href="https://pageplayer.isgoated.fyi"><b>Website</b></a> &nbsp;·&nbsp;
+  <a href="#quick-start"><b>Quick start</b></a> &nbsp;·&nbsp;
+  <a href="#how-it-works"><b>How it works</b></a> &nbsp;·&nbsp;
+  <a href="#documentation"><b>Docs</b></a> &nbsp;·&nbsp;
+  <a href="web/badge/README.md"><b>The badge</b></a>
+</p>
+
+<hr>
+
+<p align="center">
+  <img src="docs/images/landing.png" width="900" alt="The PagePlayer landing page with the listen button under the headline">
+</p>
+
+<p align="center"><i>Add one line to your site. Readers press play, podcast apps subscribe, and you never record a thing.</i></p>
+
+<br>
+
+<table>
+<tr>
+<td align="center" width="25%"><b>Listen button</b><br><sub>One script tag. Playback starts while the rest is still being made.</sub></td>
+<td align="center" width="25%"><b>Podcast feed</b><br><sub>Your archive becomes a show in any podcast app.</sub></td>
+<td align="center" width="25%"><b>Instant updates</b><br><sub>Edit a post and only the changed paragraphs are read again.</sub></td>
+<td align="center" width="25%"><b>Yours to run</b><br><sub>One machine, CPU only. No outside AI, no telemetry.</sub></td>
+</tr>
+</table>
+
+## The badge
+
+<p align="center">
+  <img src="docs/images/badge.png" width="560" alt="The PagePlayer listen badge in light and dark themes">
+  <br><sub>One pill on every article. Follows the page's light or dark theme, works from the keyboard.</sub>
+</p>
+
+```html
+<script async src="https://your-host/badge.js" data-site-key="pk_..."></script>
+```
+
+## Cloud or self-hosted
+
+| | Cloud | Self-hosted |
+|---|:---:|:---:|
+| Setup | Sign up, paste one line | `docker compose up` |
+| Servers to run | None | One machine, CPU only |
+| Your articles go to | Your PagePlayer host, public pages only | Nowhere, stays on your server |
+
+## See it work
+
+<p align="center">
+  <img src="docs/images/playground.png" width="900" alt="The playground: edit a paragraph and see which chunks are re-synthesized">
+  <br><sub>The playground: edit a paragraph and watch only that part regenerate.</sub>
+</p>
+
+```mermaid
+flowchart LR
+    R(["Reader presses play"]) --> Q{"Is the audio<br>already made?"}
+    Q -- "Yes" --> P(["Plays right away"])
+    Q -- "No" --> F["Read the article<br>from your site"]
+    F --> V["Voice only the new<br>paragraphs"]
+    V --> S[("Save the audio")]
+    S --> P
+    S --> D(["Add to the podcast feed"])
+
+    classDef start fill:#E8462A,stroke:#B3321B,color:#FFF8F0
+    classDef step fill:#F4EFE6,stroke:#1B1A17,color:#1B1A17
+    classDef done fill:#1B1A17,stroke:#1B1A17,color:#FFF8F0
+    class R start
+    class Q,F,V,S step
+    class P,D done
+```
 
 ## How it works
 
@@ -19,7 +91,7 @@ Everything runs on one machine, CPU only.
 
 More in [docs/how-it-works.md](docs/how-it-works.md).
 
-## Main parts
+## Core parts
 
 | Part | Role |
 |---|---|
@@ -70,6 +142,17 @@ The feed is at `/feed/blog.xml`.
 | [The badge](web/badge/README.md) | Attributes, styling, Content-Security-Policy |
 | [The TTS sidecar](sidecar/README.md) | Engines, weights, its HTTP interface |
 
+## Credits
+
+PagePlayer stands on the shoulders of two excellent open-source speech models. Huge thanks to the people who build and share them.
+
+| Project | Used for | Links |
+|---|---|---|
+| **Kokoro** by hexgrad | The default voice engine | [GitHub](https://github.com/hexgrad/kokoro) · [Model](https://huggingface.co/hexgrad/Kokoro-82M) |
+| **Chatterbox** by Resemble AI | The optional expressive engine | [GitHub](https://github.com/resemble-ai/chatterbox) |
+
+PagePlayer is not affiliated with either project.
+
 ## License
 
-Apache-2.0 — see [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](LICENSE).
