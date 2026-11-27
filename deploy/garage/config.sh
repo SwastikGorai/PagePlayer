@@ -30,7 +30,8 @@ api_bind_addr = "[::]:3900"
 root_domain = ".s3.garage.localhost"
 
 [admin]
-api_bind_addr = "[::]:3903"
+# Loopback only: no other container of the stack calls the admin API.
+api_bind_addr = "127.0.0.1:3903"
 admin_token = "$(b64_32)"
 metrics_token = "$(b64_32)"
 TOML

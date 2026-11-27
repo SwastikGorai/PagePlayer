@@ -93,8 +93,8 @@ func (h *Handlers) ResendVerification(c *gin.Context) {
 
 func (h *Handlers) Forgot(c *gin.Context) {
 	var req EmailRequest
-	if h.limiter.reject(c, "forgot:"+c.ClientIP(), signupPerIPMin) || !bind(c, &req) ||
-		h.limiter.reject(c, "forgot:"+strings.ToLower(strings.TrimSpace(req.Email)), mailPerMin) {
+	if h.limiter.reject(c, "forgot-ip:"+c.ClientIP(), signupPerIPMin) || !bind(c, &req) ||
+		h.limiter.reject(c, "forgot-email:"+strings.ToLower(strings.TrimSpace(req.Email)), mailPerMin) {
 		return
 	}
 	h.svc.Forgot(req.Email)
@@ -116,8 +116,8 @@ func (h *Handlers) ResetLink(c *gin.Context) {
 
 func (h *Handlers) Login(c *gin.Context) {
 	var req CredentialsRequest
-	if h.limiter.reject(c, "login:"+c.ClientIP(), loginPerIPMin) || !bind(c, &req) ||
-		h.limiter.reject(c, "login:"+strings.ToLower(strings.TrimSpace(req.Email)), loginPerEmailMin) {
+	if h.limiter.reject(c, "login-ip:"+c.ClientIP(), loginPerIPMin) || !bind(c, &req) ||
+		h.limiter.reject(c, "login-email:"+strings.ToLower(strings.TrimSpace(req.Email)), loginPerEmailMin) {
 		return
 	}
 	account, token, err := h.svc.Login(c.Request.Context(), req.Email, req.Password)
@@ -209,7 +209,7 @@ func (h *Handlers) MySite(c *gin.Context) {
 
 func (h *Handlers) UpdateMySite(c *gin.Context) {
 	var in service.SiteInput
-	if !bind(c, &in) {
+	if h.limiter.reject(c, "preview:"+account(c).ID, previewPerMin) || !bind(c, &in) {
 		return
 	}
 	site, err := h.svc.UpdateSiteFor(c.Request.Context(), account(c).ID, c.Param("id"), in)

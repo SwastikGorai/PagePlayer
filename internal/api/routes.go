@@ -23,13 +23,12 @@ func newEngine(h *Handlers, cfg RouterConfig, log *slog.Logger) (*gin.Engine, *g
 	g := gin.New()
 	g.HandleMethodNotAllowed = true
 	if cfg.TrustProxy {
-		g.SetTrustedProxies([]string{"0.0.0.0/0", "::/0"})
+		g.SetTrustedProxies([]string{"127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7"})
 	} else {
 		g.SetTrustedProxies(nil)
 	}
 	g.Use(RequestLog(log), Preflight())
 
-	g.GET("/healthz", h.Health)
 	g.GET("/openapi.yaml", h.OpenAPI)
 	static := g.Group("/", StaticHeaders)
 	static.StaticFS("/ui", http.FS(web.Dir("shared")))
@@ -39,6 +38,7 @@ func newEngine(h *Handlers, cfg RouterConfig, log *slog.Logger) (*gin.Engine, *g
 
 func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 	g, static := newEngine(h, cfg, log)
+	g.GET("/healthz", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
 	g.GET("/badge.js", h.Badge)
 	g.GET("/audio/*key", h.Audio)
 	g.HEAD("/audio/*key", h.Audio)
@@ -69,7 +69,7 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		v1.POST("/resolve", h.limiter.PerIP(), h.Resolve)
 		v1.GET("/jobs/:id", h.limiter.PerIP(), h.Job)
 		v1.GET("/lookup", h.limiter.PerIP(), h.Lookup)
-		v1.POST("/sites/:id/revalidate", h.Revalidate)
+		v1.POST("/sites/:id/revalidate", h.limiter.PerIP(), h.Revalidate)
 	}
 
 	v1.GET("/plans", h.PublicPlans)
@@ -82,6 +82,8 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		auth.POST("/verify", h.VerifyEmail)
 		auth.POST("/forgot", h.Forgot)
 		auth.POST("/reset", h.ResetPassword)
+		auth.GET("/:provider/start", h.ProviderStart)
+		auth.GET("/:provider/callback", h.ProviderCallback)
 	}
 
 	me := g.Group("/v1/me", SameOrigin(), h.Session())
@@ -111,6 +113,7 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 
 func NewAdminRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 	g, static := newEngine(h, cfg, log)
+	g.GET("/healthz", h.Health)
 	g.GET("/", func(c *gin.Context) { c.Redirect(http.StatusFound, "/console/") })
 	static.StaticFS("/console", http.FS(web.Dir("console")))
 

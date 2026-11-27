@@ -17,6 +17,22 @@ sites belong to no account and have no plan.
 The landing page at `/` has "Sign up" and "Sign in" links to `/app/`. Customers use
 `/app/`. They see only their own sites and cannot set quotas.
 
+### Google and GitHub sign-in
+
+Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or `GITHUB_CLIENT_ID` and
+`GITHUB_CLIENT_SECRET`, and `/app/` shows "Continue with Google" or "Continue with GitHub".
+The provider must vouch for the email address: Google's verified flag, or GitHub's primary
+verified address. An unverified address is refused.
+
+| Case | What happens |
+|---|---|
+| New address | An account is made with the address already confirmed, then signed in. `SIGNUP_MODE` still applies: `approval` makes it pending, `closed` refuses it |
+| Address of a confirmed account | The provider is linked to that account and it signs in |
+| Address of an unconfirmed account | The provider is linked, the address is confirmed, and the account's password and sessions are removed, because whoever set them never proved the address |
+| A provider identity seen before | Signs in to its linked account, even if the provider's address has changed since |
+
+An account made this way has no password. Its owner can set one on the Account page.
+
 ## Plans
 
 Every account has a plan. A plan caps:
@@ -73,7 +89,7 @@ a link to pass on by hand.
 
 ## Rate limits
 
-Signup, login and reset are rate-limited per IP address. Behind a reverse proxy every
+Signup, login, provider sign-in and reset are rate-limited per IP address. Behind a reverse proxy every
 visitor has the proxy's address, so set `TRUST_PROXY_HEADERS=true` there or one busy
 visitor locks everyone out.
 

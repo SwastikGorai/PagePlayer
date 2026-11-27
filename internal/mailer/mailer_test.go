@@ -87,3 +87,15 @@ func TestNewSMTPRejectsBadSettings(t *testing.T) {
 		t.Fatalf("smtps defaults = %+v, %v", m, err)
 	}
 }
+
+func TestSMTPRefusesPlainTextToARemoteRelay(t *testing.T) {
+	addr, _ := serve(t)
+	m, err := NewSMTP("smtp://"+addr, "PagePlayer <noreply@pod.test>")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.host = "mail.test"
+	if err := m.Send(context.Background(), "a@example.com", "Reset", "secret link"); err == nil || !strings.Contains(err.Error(), "STARTTLS") {
+		t.Fatalf("send without STARTTLS = %v", err)
+	}
+}

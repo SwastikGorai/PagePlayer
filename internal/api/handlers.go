@@ -122,7 +122,7 @@ func (h *Handlers) Job(c *gin.Context) {
 
 func (h *Handlers) Revalidate(c *gin.Context) {
 	var req RevalidateRequest
-	if h.limiter.reject(c, "key:"+c.Param("id"), keyLimitPerMin) || !bind(c, &req) {
+	if h.limiter.reject(c, "revalidate:"+c.Param("id"), keyLimitPerMin) || !bind(c, &req) {
 		return
 	}
 	res, err := h.svc.Revalidate(c.Request.Context(), c.Param("id"), bearer(c), req.URL)
