@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/markbates/goth"
+
 	"github.com/SwastikGorai/PagePlayer/internal/config"
 	"github.com/SwastikGorai/PagePlayer/internal/extract"
 	"github.com/SwastikGorai/PagePlayer/internal/mailer"
@@ -77,6 +79,7 @@ type Service struct {
 	Pool     *worker.Pool
 	Fetcher  *extract.Fetcher
 	Mail     mailer.Sender
+	Logins   map[string]goth.Provider
 	MinWords int
 	Cfg      Config
 

@@ -324,3 +324,14 @@ func TestMailFromWithoutSender(t *testing.T) {
 	_, err := load(t, env, nil)
 	mustFailWith(t, err, "MAIL_FROM")
 }
+
+func TestLoginProviderNeedsBothHalves(t *testing.T) {
+	env := validEnv()
+	env["GOOGLE_CLIENT_ID"] = "id"
+	_, err := load(t, env, nil)
+	mustFailWith(t, err, "GOOGLE_CLIENT_SECRET")
+	env = validEnv()
+	env["GITHUB_CLIENT_SECRET"] = "secret"
+	_, err = load(t, env, nil)
+	mustFailWith(t, err, "GITHUB_CLIENT_ID")
+}

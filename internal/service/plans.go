@@ -32,6 +32,7 @@ type PublicPlans struct {
 	SignupMode config.SignupMode `json:"signup_mode"`
 	Plans      []store.Plan      `json:"plans"`
 	Mail       bool              `json:"mail"`
+	Providers  []string          `json:"providers"`
 	TermsURL   string            `json:"terms_url,omitempty"`
 	PrivacyURL string            `json:"privacy_url,omitempty"`
 }
@@ -40,6 +41,7 @@ type AccountView struct {
 	store.AccountRow
 	Plan                   store.Plan `json:"plan"`
 	NeedsEmailVerification bool       `json:"needs_email_verification"`
+	HasPassword            bool       `json:"has_password"`
 }
 
 type EngineView struct {
@@ -111,7 +113,7 @@ func (s *Service) PublicPlans(ctx context.Context) (PublicPlans, error) {
 	if mode == "" {
 		mode = config.SignupClosed
 	}
-	return PublicPlans{mode, plans, s.Mail != nil, s.Cfg.TermsURL, s.Cfg.PrivacyURL}, err
+	return PublicPlans{mode, plans, s.Mail != nil, s.LoginProviders(), s.Cfg.TermsURL, s.Cfg.PrivacyURL}, err
 }
 
 func (s *Service) Accounts(ctx context.Context, status, email string) ([]store.AccountRow, error) {
@@ -141,7 +143,7 @@ func (s *Service) AccountView(ctx context.Context, id string) (AccountView, erro
 		return AccountView{}, lookup(err)
 	}
 	plan, err := s.DB.PlanByID(ctx, row.PlanID)
-	return AccountView{row, plan, s.unverified(row.Account)}, err
+	return AccountView{row, plan, s.unverified(row.Account), row.PasswordHash != ""}, err
 }
 
 func (s *Service) UpdateAccount(ctx context.Context, id string, in AccountInput) (AccountView, error) {

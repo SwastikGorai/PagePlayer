@@ -113,3 +113,16 @@ func (db *DB) CountSitesByAccount(ctx context.Context, accountID string) (int, e
 func (db *DB) ListSitesByAccount(ctx context.Context, accountID string) ([]Site, error) {
 	return many[Site](ctx, db, `SELECT * FROM sites WHERE account_id = $1 ORDER BY created_at`, accountID)
 }
+
+func (db *DB) AccountByIdentity(ctx context.Context, provider, subject string) (Account, error) {
+	return one[Account](ctx, db, `
+		SELECT a.* FROM accounts a JOIN account_identities i ON i.account_id = a.id
+		WHERE i.provider = $1 AND i.subject = $2`, provider, subject)
+}
+
+func (db *DB) LinkIdentity(ctx context.Context, provider, subject, accountID string) error {
+	_, err := db.Pool.Exec(ctx, `
+		INSERT INTO account_identities (provider, subject, account_id) VALUES ($1, $2, $3)
+		ON CONFLICT DO NOTHING`, provider, subject, accountID)
+	return err
+}

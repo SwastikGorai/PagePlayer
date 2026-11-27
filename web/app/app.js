@@ -16,6 +16,42 @@ const NOTICES = {
 };
 
 const SIGNED_OUT = [['#/login', 'Log in'], ['#/signup', 'Sign up']];
+const PROVIDERS = {
+  google: { name: 'Google', paths: [
+    ['#4285F4', 'M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.45a5.5 5.5 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.57-5.17 3.57-8.81z'],
+    ['#34A853', 'M12 24c3.24 0 5.96-1.07 7.94-2.9l-3.88-3.01c-1.07.72-2.45 1.15-4.06 1.15-3.13 0-5.78-2.11-6.72-4.95H1.27v3.1A12 12 0 0 0 12 24z'],
+    ['#FBBC05', 'M5.28 14.29a7.2 7.2 0 0 1 0-4.58V6.61H1.27a12 12 0 0 0 0 10.78l4.01-3.1z'],
+    ['#EA4335', 'M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44A11.5 11.5 0 0 0 12 0 12 12 0 0 0 1.27 6.61l4.01 3.1C6.22 6.88 8.87 4.77 12 4.77z'],
+  ] },
+  github: { name: 'GitHub', paths: [
+    ['currentColor', 'M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.07 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3z'],
+  ] },
+};
+
+function providerIcon({ paths }) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const [fill, d] of paths) {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('fill', fill);
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+function providerButtons(providers, verb) {
+  const known = providers.filter((p) => PROVIDERS[p]);
+  if (!known.length) return false;
+  return h('div', { class: 'providers' },
+    h('p', { class: 'small muted', id: 'providers-label', text: `${verb} with` }),
+    h('div', { class: 'provider-row', role: 'group', 'aria-labelledby': 'providers-label' }, known.map((p) =>
+      h('a', { class: 'provider', href: `/v1/auth/${p}/start`, 'aria-label': `${verb} with ${PROVIDERS[p].name}`, title: `${verb} with ${PROVIDERS[p].name}` },
+        providerIcon(PROVIDERS[p])))),
+    h('p', { class: 'divider small muted' }, h('span', { text: 'or use your email' })));
+}
 const TITLES = { signup: 'Give your articles a voice', login: 'Log in', forgot: 'Reset your password' };
 const newPassword = { name: 'password', label: 'Password', type: 'password', required: true, minLength: 10, maxLength: 72, autocomplete: 'new-password', hint: '10 to 72 characters.' };
 
@@ -53,7 +89,9 @@ function planFacts(plan) {
 
 async function signedOut(view) {
   shell({ links: SIGNED_OUT, current: `#/${view}` });
-  const { signup_mode: mode, plans, mail, terms_url: terms, privacy_url: privacy } = await api('GET', '/v1/plans');
+  const { signup_mode: mode, plans, mail, providers = [], terms_url: terms, privacy_url: privacy } = await api('GET', '/v1/plans');
+  const loginError = new URLSearchParams(location.search).get('login_error');
+  if (loginError) history.replaceState(null, '', location.pathname + location.hash);
   const email = { name: 'email', label: 'Email', type: 'email', required: true, autocomplete: 'username' };
   const credentials = (autocomplete) => [email, { ...newPassword, autocomplete }];
   const enter = (path) => async (v) => {
@@ -77,6 +115,7 @@ async function signedOut(view) {
     ? h('p', { class: 'notice', text: 'Sign-ups are closed on this service. If you already have an account, log in.' })
     : [
       mode === 'approval' && h('p', { class: 'notice', text: 'New accounts are approved by a person before they can add a site.' }),
+      providerButtons(providers, 'Sign up'),
       form(credentials('new-password'), { submit: 'Create account', done: '', onSubmit: enter('/v1/auth/signup') }),
       (terms || privacy) && h('p', { class: 'small' }, 'By creating an account you accept the ',
         terms && h('a', { href: terms, text: 'terms' }), terms && privacy && ' and the ',
@@ -89,7 +128,8 @@ async function signedOut(view) {
       ? [h('div', { class: 'plans' }, plans.map((p) => h('div', { class: 'card' },
         h('div', { class: 'label', text: p.price_label || 'Plan' }), h('h3', { text: p.name }),
         p.description && h('p', { class: 'small', text: p.description }), planFacts(p)))), signup]
-      : [form(credentials('current-password'), { submit: 'Log in', done: '', onSubmit: enter('/v1/auth/login') }),
+      : [loginError && h('p', { class: 'notice', role: 'alert', text: loginError }), providerButtons(providers, 'Log in'),
+        form(credentials('current-password'), { submit: 'Log in', done: '', onSubmit: enter('/v1/auth/login') }),
         mail && h('p', { class: 'small' }, h('a', { href: '#/forgot', text: 'Forgot your password?' }))]);
 }
 
@@ -187,17 +227,18 @@ function accountPage() {
   mount(
     h('h1', { text: 'Account' }),
     h('p', { class: 'lede', text: me.email }),
-    h('h2', { text: 'Change password' }),
+    h('h2', { text: me.has_password ? 'Change password' : 'Set a password' }),
+    !me.has_password && h('p', { class: 'small', text: 'You sign in with Google or GitHub. A password lets you log in with your email too.' }),
     form([
-      { name: 'current_password', label: 'Current password', type: 'password', required: true, autocomplete: 'current-password' },
+      me.has_password && { name: 'current_password', label: 'Current password', type: 'password', required: true, autocomplete: 'current-password' },
       { name: 'new_password', label: 'New password', type: 'password', required: true, minLength: 10, maxLength: 72, autocomplete: 'new-password', hint: '10 to 72 characters. Other devices are logged out.' },
-    ], {
-      submit: 'Change password', done: 'Password changed', save: true,
-      onSubmit: async (v, el) => { await api('PATCH', '/v1/me', v); el.reset(); },
+    ].filter(Boolean), {
+      submit: me.has_password ? 'Change password' : 'Set password', done: 'Password saved', save: true,
+      onSubmit: async (v, el) => { await api('PATCH', '/v1/me', { current_password: '', ...v }); me.has_password = true; el.reset(); },
     }),
     h('h2', { text: 'Delete account' }),
     h('p', { class: 'lede', text: 'Deletes your account, every site, their audio and their podcast feeds.' }),
-    form([{ name: 'password', label: 'Password', type: 'password', required: true, autocomplete: 'current-password' }], {
+    form([me.has_password && { name: 'password', label: 'Password', type: 'password', required: true, autocomplete: 'current-password' }].filter(Boolean), {
       submit: 'Delete my account', kind: 'danger', done: '',
       onSubmit: async (v) => {
         const ok = await dialog({

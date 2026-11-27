@@ -64,3 +64,5 @@ Postgres container still starts, so `POSTGRES_PASSWORD` must stay set.
 | `MAIL_FROM` | none | Required when `SMTP_URL` or `RESEND_API_KEY` is set |
 | `TERMS_URL`, `PRIVACY_URL` | none | Shown as links under the signup button |
 | `SIGNUP_EMAIL_DOMAINS_BLOCKED` | none | Comma-separated email domains that cannot sign up |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | none | Adds "Continue with Google". Set both, from an OAuth client in Google Cloud Console with the redirect URI `PUBLIC_BASE_URL/v1/auth/google/callback` |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | none | Adds "Continue with GitHub". Set both, from a GitHub OAuth App with the callback URL `PUBLIC_BASE_URL/v1/auth/github/callback` |

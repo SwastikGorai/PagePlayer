@@ -4,10 +4,16 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
+
+	"github.com/markbates/goth"
+	"github.com/markbates/goth/providers/github"
+	"github.com/markbates/goth/providers/google"
 
 	"github.com/SwastikGorai/PagePlayer/internal/config"
 	"github.com/SwastikGorai/PagePlayer/internal/extract"
@@ -69,7 +75,7 @@ func (a *app) service(pool *worker.Pool) *service.Service {
 	svc := &service.Service{
 		DB:       a.db, Queue: a.queue, Blobs: a.blobs, Submit: a.submit, Pool: pool,
 		Fetcher:  &extract.Fetcher{AllowPrivate: a.cfg.AllowPrivateFetch}, Mail: a.mail,
-		MinWords: a.cfg.MinArticleWords,
+		MinWords: a.cfg.MinArticleWords, Logins: a.logins(),
 		Cfg: service.Config{
 			PublicBaseURL: a.cfg.PublicBaseURL, AudioBaseURL: a.cfg.AudioBaseURL, PlaybackMode: a.cfg.PlaybackMode,
 			RevalidateTTL: a.cfg.RevalidateTTL, Version: version,
@@ -78,6 +84,24 @@ func (a *app) service(pool *worker.Pool) *service.Service {
 		},
 	}
 	return svc
+}
+
+func (a *app) logins() map[string]goth.Provider {
+	callback := func(name string) string {
+		return strings.TrimRight(a.cfg.PublicBaseURL, "/") + "/v1/auth/" + name + "/callback"
+	}
+	logins, client := map[string]goth.Provider{}, &http.Client{Timeout: 10 * time.Second}
+	if a.cfg.GoogleClientID != "" {
+		p := google.New(a.cfg.GoogleClientID, a.cfg.GoogleClientSecret.Reveal(), callback("google"), "email")
+		p.HTTPClient = client
+		logins["google"] = p
+	}
+	if a.cfg.GitHubClientID != "" {
+		p := github.New(a.cfg.GitHubClientID, a.cfg.GitHubClientSecret.Reveal(), callback("github"), "read:user", "user:email")
+		p.HTTPClient = client
+		logins["github"] = p
+	}
+	return logins
 }
 
 func (a *app) retention() time.Duration {

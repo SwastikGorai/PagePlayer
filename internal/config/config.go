@@ -86,6 +86,11 @@ type Config struct {
 	TermsURL            string
 	PrivacyURL          string
 	BlockedEmailDomains []string
+
+	GoogleClientID     string
+	GoogleClientSecret Secret
+	GitHubClientID     string
+	GitHubClientSecret Secret
 }
 
 func Load() (*Config, error) {
@@ -137,6 +142,16 @@ func LoadFrom(lookup LookupFunc, readFile ReadFileFunc) (*Config, error) {
 			c.BlockedEmailDomains = append(c.BlockedEmailDomains, d)
 		}
 	}
+	c.GoogleClientID = l.str("GOOGLE_CLIENT_ID", "")
+	c.GoogleClientSecret = l.secret("GOOGLE_CLIENT_SECRET", false)
+	c.GitHubClientID = l.str("GITHUB_CLIENT_ID", "")
+	c.GitHubClientSecret = l.secret("GITHUB_CLIENT_SECRET", false)
+	if (c.GoogleClientID == "") != (c.GoogleClientSecret == "") {
+		l.fail("GOOGLE_CLIENT_ID", "and GOOGLE_CLIENT_SECRET must be set together")
+	}
+	if (c.GitHubClientID == "") != (c.GitHubClientSecret == "") {
+		l.fail("GITHUB_CLIENT_ID", "and GITHUB_CLIENT_SECRET must be set together")
+	}
 	switch {
 	case (c.ResendAPIKey != "" || c.SMTPURL != "") && c.MailFrom == "":
 		l.fail("MAIL_FROM", "is required when RESEND_API_KEY or SMTP_URL is set")
@@ -185,6 +200,10 @@ func (c *Config) Redacted() string {
 	w("TERMS_URL", c.TermsURL)
 	w("PRIVACY_URL", c.PrivacyURL)
 	w("SIGNUP_EMAIL_DOMAINS_BLOCKED", strings.Join(c.BlockedEmailDomains, ","))
+	w("GOOGLE_CLIENT_ID", c.GoogleClientID)
+	w("GOOGLE_CLIENT_SECRET", c.GoogleClientSecret)
+	w("GITHUB_CLIENT_ID", c.GitHubClientID)
+	w("GITHUB_CLIENT_SECRET", c.GitHubClientSecret)
 	return b.String()
 }
 

@@ -82,6 +82,8 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		auth.POST("/verify", h.VerifyEmail)
 		auth.POST("/forgot", h.Forgot)
 		auth.POST("/reset", h.ResetPassword)
+		auth.GET("/:provider/start", h.ProviderStart)
+		auth.GET("/:provider/callback", h.ProviderCallback)
 	}
 
 	me := g.Group("/v1/me", SameOrigin(), h.Session())

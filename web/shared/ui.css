@@ -74,6 +74,16 @@ input[aria-invalid], select[aria-invalid], textarea[aria-invalid] { border-color
 .btn .saved .check { width: 15px; height: 15px; }
 .flash { outline: 2px solid transparent; outline-offset: 2px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.providers { max-width: 420px; margin: 0 0 8px; }
+.providers > p { margin: 0 0 10px; }
+.provider-row { display: flex; gap: 12px; }
+.provider { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: 1.5px solid var(--rule); border-radius: 999px; background: var(--surface); color: var(--ink); transition: transform var(--t-press) var(--ease-out), border-color 150ms var(--ease-out); }
+.provider svg { width: 22px; height: 22px; }
+@media (hover: hover) { .provider:hover { border-color: var(--ink-3); } }
+.provider:active { transform: scale(.95); }
+.provider:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.providers > .divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 4px; }
+.divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--rule); }
 
 .swap-out { position: absolute; top: 0; left: 0; right: 0; height: var(--h, auto); overflow: hidden; pointer-events: none; }
 

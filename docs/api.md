@@ -16,6 +16,7 @@ The full description is served at `/openapi.yaml`
 | `GET /badge.js` | The badge |
 | `GET /v1/plans` | The public plans and the signup mode |
 | `/v1/auth/...` | Signup, login, logout, email confirmation, password reset |
+| `GET /v1/auth/{google,github}/start`, `/callback` | One-click sign-in; enabled per provider by its client ID and secret |
 | `/v1/me...` | The signed-in customer's account and sites (session cookie) |
 | `POST /v1/me/sites/{id}/preview` | Run the real extractor on one page of the site: what would be read, why it would be rejected, and what each candidate selector matches |
 | `GET /v1/me/sites/{id}/preview/document` | The page as the server fetches it, sanitized for a sandboxed preview iframe |
