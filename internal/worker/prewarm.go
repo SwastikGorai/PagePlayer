@@ -70,6 +70,14 @@ func Prewarm(ctx context.Context, submit *Submitter, f *extract.Fetcher, site st
 	if site.SitemapURL == "" {
 		return res, fmt.Errorf("site %s has no sitemap_url", site.Slug)
 	}
+	if site.Status != store.SiteActive {
+		return res, ErrSuspended
+	}
+	if limits, err := submit.DB.Limits(ctx, site.ID); err != nil {
+		return res, err
+	} else if !limits.AccountActive {
+		return res, ErrSuspended
+	}
 	root, err := readSitemap(ctx, f, site, site.SitemapURL)
 	if err != nil {
 		return res, err

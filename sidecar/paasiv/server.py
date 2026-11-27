@@ -95,7 +95,9 @@ class SpeechServer:
         self.status, self.error = "loading", None
         self.in_flight = self.waiting = 0
 
-        self.app = FastAPI(title="paasiv TTS sidecar", lifespan=self._lifespan)
+        self.app = FastAPI(
+            title="paasiv TTS sidecar", lifespan=self._lifespan, openapi_url=None
+        )
         self.app.add_exception_handler(RequestValidationError, self._bad_body)
         self.app.get("/health")(self.health)
         self.app.get("/v1/voices")(self.voices)

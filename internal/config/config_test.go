@@ -316,3 +316,11 @@ func TestResendSettings(t *testing.T) {
 		t.Error("RESEND_API_KEY is printed")
 	}
 }
+
+func TestMailFromWithoutSender(t *testing.T) {
+	env := validEnv()
+	env["SIGNUP_MODE"] = "approval"
+	env["MAIL_FROM"] = "PagePlayer <noreply@pod.test>"
+	_, err := load(t, env, nil)
+	mustFailWith(t, err, "MAIL_FROM")
+}

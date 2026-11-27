@@ -9,11 +9,11 @@ info:
 paths:
   /healthz:
     get:
-      summary: Liveness, with dependency states in the body
-      description: Always 200 while the process is up. The body names the database, blob store, ffmpeg and each TTS endpoint.
+      summary: Liveness
+      description: Always 200 while the process is up. The body is {"status":"ok"}; the dependency report is served on the operator port.
       responses:
         "200":
-          description: Dependency report
+          description: The process is up
   /v1/resolve:
     post:
       summary: Ask for the audio of one article

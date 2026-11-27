@@ -9,7 +9,7 @@ copy. A secret can come from a file instead: set `NAME_FILE=/path` in place of `
 |---|---|---|
 | `PUBLIC_BASE_URL` | required | The address visitors use, e.g. `https://audio.example.com` |
 | `AUDIO_BASE_URL` | `PUBLIC_BASE_URL` + `/audio` | Where audio is served from, for example a CDN |
-| `TRUST_PROXY_HEADERS` | `false` | Read the visitor's address from proxy headers. Set it only behind a reverse proxy you control |
+| `TRUST_PROXY_HEADERS` | `false` | Read the visitor's address from `X-Forwarded-For`, trusting only proxies on loopback and private addresses. Set it only behind a reverse proxy you control |
 | `PUBLIC_DOMAIN`, `CONSOLE_DOMAIN` | none | Only for `make up-hosted` and `make up-cloudflare`; see [Hosting](hosting.md) |
 | `TUNNEL_TOKEN` | none | Only for `make up-cloudflare`: the token of the Cloudflare Tunnel |
 
@@ -59,7 +59,7 @@ Postgres container still starts, so `POSTGRES_PASSWORD` must stay set.
 | `ADMIN_TOKEN` | none | The bearer token for `/admin/` and the console |
 | `SIGNUP_MODE` | `closed` | `closed`, `approval` or `open`; see [Accounts and plans](accounts-and-plans.md) |
 | `SESSION_TTL` | `720h` | How long a customer stays signed in |
-| `SMTP_URL` | none | `smtp://` uses STARTTLS on port 587, `smtps://` uses TLS on port 465. Required for `SIGNUP_MODE=open` unless `RESEND_API_KEY` is set |
+| `SMTP_URL` | none | `smtp://` uses STARTTLS on port 587 and refuses to send if a non-localhost relay does not offer it; `smtps://` uses TLS on port 465. Required for `SIGNUP_MODE=open` unless `RESEND_API_KEY` is set |
 | `RESEND_API_KEY` | none | Sends mail through Resend's HTTPS API instead of SMTP — use this where SMTP ports are blocked, e.g. Railway. Takes precedence over `SMTP_URL` |
 | `MAIL_FROM` | none | Required when `SMTP_URL` or `RESEND_API_KEY` is set |
 | `TERMS_URL`, `PRIVACY_URL` | none | Shown as links under the signup button |

@@ -21,7 +21,7 @@ The full description is served at `/openapi.yaml`
 | `GET /v1/me/sites/{id}/preview/document` | The page as the server fetches it, sanitized for a sandboxed preview iframe |
 | `GET /app/` | The customer dashboard: sign up, log in, sites, usage, account |
 | `GET /` | The landing page, playground and badge spec |
-| `GET /healthz` | Liveness, with dependency states in the body |
+| `GET /healthz` | Liveness: `{"status":"ok"}` only; the dependency report is on port 8081 |
 
 The badge's three routes (`resolve`, `jobs`, `lookup`) answer only when the request's
 `Origin` is one of the site's registered domains.

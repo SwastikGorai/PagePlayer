@@ -52,13 +52,17 @@ func TestEmailVerificationAndReset(t *testing.T) {
 	if resp.StatusCode != 202 || len(resp.Cookies()) != 0 {
 		t.Fatalf("signup with mail = %d, cookies %v", resp.StatusCode, resp.Cookies())
 	}
-	first := tokenIn(t, nextMail(t, f), "verify")
+	tokenIn(t, nextMail(t, f), "verify")
 
 	post("/v1/auth/signup", credentials(email, second), 202)
-	token := tokenIn(t, nextMail(t, f), "verify")
-	post("/v1/auth/verify", `{"token":"`+first+`"}`, 400)
+	if m := nextMail(t, f); m.Subject != "You already have an account" {
+		t.Fatalf("re-signup of an unconfirmed address = %+v", m)
+	}
+	if status, _ := e.call("POST", "/v1/auth/login", "", credentials(email, second)); status != 401 {
+		t.Fatal("re-signup replaced the password:", status)
+	}
 
-	cookie := e.login(email, second)
+	cookie := e.login(email, testPassword)
 	if _, me := e.as(cookie, "GET", "/v1/me", ""); me["needs_email_verification"] != true {
 		t.Fatalf("unverified me = %v", me)
 	}
@@ -68,22 +72,26 @@ func TestEmailVerificationAndReset(t *testing.T) {
 	if status, _ := e.as(cookie, "POST", "/v1/me/verify-email", ""); status != 200 {
 		t.Fatal("resend", status)
 	}
-	token = tokenIn(t, nextMail(t, f), "verify")
+	token := tokenIn(t, nextMail(t, f), "verify")
 
 	post("/v1/auth/verify", `{"token":"`+token+`"}`, 200)
 	post("/v1/auth/verify", `{"token":"`+token+`"}`, 400)
 	if _, me := e.as(cookie, "GET", "/v1/me", ""); me["needs_email_verification"] != false {
 		t.Fatalf("verified me = %v", me)
 	}
-	if status, body := e.as(cookie, "POST", "/v1/me/sites", site); status != 201 {
-		t.Fatalf("verified site = %d %v", status, body)
+	status, created := e.as(cookie, "POST", "/v1/me/sites", site)
+	if status != 201 {
+		t.Fatalf("verified site = %d %v", status, created)
+	}
+	if status, body := e.as(cookie, "PATCH", "/v1/me/sites/"+created["id"].(string), `{"feed_image_url":"https://cdn.test/cover.png"}`); status != 400 {
+		t.Fatalf("artwork before a verified domain = %d %v", status, body)
 	}
 
 	post("/v1/auth/signup", credentials(email, "an attacker's password"), 202)
 	if m := nextMail(t, f); m.Subject != "You already have an account" || m.To != email {
 		t.Fatalf("mail for an existing account = %+v", m)
 	}
-	e.login(email, second)
+	e.login(email, testPassword)
 
 	post("/v1/auth/forgot", `{"email":"nobody@example.com"}`, 200)
 	post("/v1/auth/forgot", `{"email":"`+email+`"}`, 200)

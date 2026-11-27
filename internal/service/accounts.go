@@ -68,7 +68,7 @@ func (s *Service) Signup(ctx context.Context, email, password string) (store.Acc
 	}
 	account, err := s.DB.CreateAccount(ctx, email, string(hash), status)
 	if s.Mail != nil {
-		return store.Account{}, "", s.signupMail(ctx, account, err, email, string(hash))
+		return store.Account{}, "", s.signupMail(ctx, account, err, email)
 	}
 	if errors.Is(err, store.ErrNoRow) {
 		return store.Account{}, "", fail(Conflict, "an account with this email exists")
@@ -80,26 +80,16 @@ func (s *Service) Signup(ctx context.Context, email, password string) (store.Acc
 	return account, token, err
 }
 
-func (s *Service) signupMail(ctx context.Context, account store.Account, err error, email, hash string) error {
+func (s *Service) signupMail(ctx context.Context, account store.Account, err error, email string) error {
 	if err == nil {
 		return s.sendVerify(ctx, account)
 	}
 	if !errors.Is(err, store.ErrNoRow) {
 		return err
 	}
-	existing, err := s.DB.AccountByEmail(ctx, email)
-	if err != nil {
-		return err
-	}
-	if existing.EmailVerifiedAt != nil {
-		return s.Mail.Send(ctx, email, "You already have an account",
-			"Someone tried to sign up with this email address, which already has an account.\n\n"+
-				"Log in or reset your password here:\n"+s.appURL()+"\n\nIf this was not you, ignore this mail.")
-	}
-	if err := s.DB.SetPassword(ctx, existing.ID, hash, ""); err != nil {
-		return err
-	}
-	return s.sendVerify(ctx, existing)
+	return s.Mail.Send(ctx, email, "You already have an account",
+		"Someone tried to sign up with this email address, which already has an account.\n\n"+
+			"Log in or reset your password here:\n"+s.appURL()+"\n\nIf this was not you, ignore this mail.")
 }
 
 func (s *Service) unverified(account store.Account) bool {
@@ -145,8 +135,11 @@ func (s *Service) VerifyEmail(ctx context.Context, token string) error {
 }
 
 func (s *Service) Forgot(email string) {
+	if s.Mail == nil {
+		return
+	}
 	email, ok := normalizeEmail(email)
-	if !ok || s.Mail == nil {
+	if !ok {
 		return
 	}
 	go func() {
@@ -185,14 +178,14 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) err
 	if len(password) < minPasswordLen || len(password) > maxPasswordLen {
 		return fail(Invalid, "password must be 10 to 72 characters")
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcryptCost)
-	if err != nil {
-		return err
-	}
 	accountID, err := s.DB.UseToken(ctx, hashSecret(token), store.TokenReset)
 	if errors.Is(err, store.ErrNoRow) {
 		return errLink
 	}
+	if err != nil {
+		return err
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcryptCost)
 	if err != nil {
 		return err
 	}

@@ -157,6 +157,9 @@ func (s *Service) validate(ctx context.Context, site *store.Site, before store.S
 	if site.FeedImageURL == "" || site.FeedImageURL == before.FeedImageURL {
 		return nil
 	}
+	if len(site.Domains) == 0 {
+		return fail(Invalid, "feed_image_url can be set once one of the site's domains is verified")
+	}
 	page, err := s.Fetcher.Fetch(ctx, site.FeedImageURL, nil, "", "")
 	if err != nil || page.Status != http.StatusOK {
 		return fail(Invalid, "feed_image_url could not be fetched")

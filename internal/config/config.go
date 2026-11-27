@@ -142,6 +142,8 @@ func LoadFrom(lookup LookupFunc, readFile ReadFileFunc) (*Config, error) {
 		l.fail("MAIL_FROM", "is required when RESEND_API_KEY or SMTP_URL is set")
 	case c.ResendAPIKey == "" && c.SMTPURL == "" && c.SignupMode == SignupOpen:
 		l.fail("RESEND_API_KEY", "or SMTP_URL is required when SIGNUP_MODE=open, so new accounts can confirm their email")
+	case c.MailFrom != "" && c.ResendAPIKey == "" && c.SMTPURL == "":
+		l.fail("MAIL_FROM", "is set but neither RESEND_API_KEY nor SMTP_URL reached the server, so no mail would be sent")
 	}
 
 	if len(l.errs) > 0 {

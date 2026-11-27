@@ -436,12 +436,25 @@ func TestAudioStreaming(t *testing.T) {
 
 func TestHealthz(t *testing.T) {
 	e := setup(t)
-	status, body := e.call("GET", "/healthz", "", "")
+	if status, body := e.call("GET", "/healthz", "", ""); status != 200 || len(body) != 1 || body["status"] != "ok" {
+		t.Fatalf("public healthz = %d %v", status, body)
+	}
+	full := func() (int, map[string]any) {
+		resp, err := http.Get(e.adm.URL + "/healthz")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		out := map[string]any{}
+		json.NewDecoder(resp.Body).Decode(&out)
+		return resp.StatusCode, out
+	}
+	status, body := full()
 	if status != 200 || body["status"] != "ok" || body["database"] != "ok" || body["blob_store"] != "ok" || body["version"] != "test" {
 		t.Fatalf("healthz = %d %v", status, body)
 	}
 	e.s.DB.Close()
-	status, body = e.call("GET", "/healthz", "", "")
+	status, body = full()
 	if status != 200 || body["database"] == "ok" {
 		t.Fatalf("healthz with the database down = %d %v", status, body)
 	}
