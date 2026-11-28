@@ -166,7 +166,7 @@ services:
     profiles: ["tunnel"]
     command: tunnel --no-autoupdate --url http://app:8080 --metrics 0.0.0.0:20241
     ports:
-      - "127.0.0.1:20241:20241"
+      - "127.0.0.1:20244:20241"
 
   tunnel-console:
     image: cloudflare/cloudflared:latest

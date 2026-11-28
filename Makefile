@@ -2,7 +2,7 @@ export TEST_DATABASE_URL ?= postgres://postgres:test@127.0.0.1:54329/postgres?ss
 
 COMPOSE := docker compose
 quick-url = https://$(patsubst {"hostname":"%"},%,$(shell curl -s http://127.0.0.1:$(1)/quicktunnel))
-tunnel-url = $(call quick-url,20241)
+tunnel-url = $(call quick-url,20244)
 console-url = $(call quick-url,20242)
 
 .PHONY: help setup backend migrate frontend frontend-tunnel up up-tunnel down logs doctor url tunnel test test-db test-go test-web test-sidecar blog blog-url blog-down up-hosted down-hosted up-cloudflare down-cloudflare
@@ -63,7 +63,7 @@ frontend-tunnel: .env tunnel
 
 tunnel:
 	$(COMPOSE) --profile tunnel up -d tunnel tunnel-console
-	curl -sf --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:20241/ready http://127.0.0.1:20242/ready
+	curl -sf --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:20244/ready http://127.0.0.1:20242/ready
 
 url:
 	@echo Public URL:  $(tunnel-url)
@@ -93,8 +93,9 @@ test: test-go test-web
 test-sidecar:
 	cd sidecar && uv sync --frozen && uv run pytest -q
 
-blog: private export PAGEPLAYER_URL = $(tunnel-url)
+blog: private export PAGEPLAYER_URL = $(filter-out https://,$(tunnel-url))
 blog: .env
+	$(if $(PAGEPLAYER_URL),,$(error make blog: no public app URL. Run make up-tunnel first, or pass one: make blog PAGEPLAYER_URL=https://your-app.example.com))
 	$(BLOG) up -d
 	curl -sf --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:20243/ready
 	@$(MAKE) -s blog-url
