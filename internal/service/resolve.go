@@ -295,7 +295,7 @@ func (s *Service) Revalidate(ctx context.Context, siteID, secret, rawURL string)
 }
 
 func (s *Service) Audio(ctx context.Context, key string, opts store.GetOptions) (*store.Object, error) {
-	if (!strings.HasPrefix(key, "seg/") && !strings.HasPrefix(key, "rev/")) || store.ValidKey(key) != nil {
+	if (!strings.HasPrefix(key, "seg/") && !strings.HasPrefix(key, "rev/") && !strings.HasPrefix(key, "art/")) || store.ValidKey(key) != nil {
 		return nil, errNotFound
 	}
 	obj, err := s.Blobs.Get(ctx, key, opts)

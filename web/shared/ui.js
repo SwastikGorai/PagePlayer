@@ -4,11 +4,12 @@ import { SETTINGS } from './settings.js';
 export function client({ token, onUnauthorized = () => {}, fetchFn } = {}) {
   return async function api(method, path, body) {
     const headers = {};
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const raw = body instanceof Blob;
+    if (body !== undefined) headers['Content-Type'] = raw ? body.type : 'application/json';
     const bearer = token && token();
     if (bearer) headers.Authorization = `Bearer ${bearer}`;
     const res = await (fetchFn || fetch)(path, {
-      method, headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body),
+      method, headers, credentials: 'same-origin', body: body === undefined || raw ? body : JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) return data;

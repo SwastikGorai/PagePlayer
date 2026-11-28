@@ -32,6 +32,11 @@ type Site struct {
 	FeedCategory      string    `db:"feed_category" json:"feed_category"`
 	FeedExplicit      bool      `db:"feed_explicit" json:"feed_explicit"`
 	FeedOwnerEmail    string    `db:"feed_owner_email" json:"feed_owner_email"`
+	FeedLanguage      string    `db:"feed_language" json:"feed_language"`
+	FeedOwnerName     string    `db:"feed_owner_name" json:"feed_owner_name"`
+	FeedCopyright     string    `db:"feed_copyright" json:"feed_copyright"`
+	FeedNewURL        string    `db:"feed_new_url" json:"feed_new_url"`
+	FeedBlock         bool      `db:"feed_block" json:"feed_block"`
 	AccountID         *string   `db:"account_id" json:"account_id"`
 	PendingDomains    []string  `db:"pending_domains" json:"pending_domains"`
 }
@@ -116,12 +121,13 @@ func (db *DB) CreateSite(ctx context.Context, s Site) (Site, error) {
 		INSERT INTO sites (slug, name, site_key, secret_hash, domains, content_selector, exclude_selectors,
 			engine, voice, speed, quota_chars_per_day, max_new_posts_per_day, sitemap_url, feed_title,
 			feed_description, feed_author, feed_image_url, feed_category, feed_explicit, feed_owner_email, account_id,
-			pending_domains)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22) RETURNING *`,
+			pending_domains, feed_language, feed_owner_name, feed_copyright, feed_new_url, feed_block)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22,
+			$23, $24, $25, $26, $27) RETURNING *`,
 		s.Slug, s.Name, s.SiteKey, s.SecretHash, orEmpty(s.Domains), s.ContentSelector, orEmpty(s.ExcludeSelectors),
 		s.Engine, s.Voice, s.Speed, s.QuotaCharsPerDay, s.MaxNewPostsPerDay, s.SitemapURL, s.FeedTitle,
 		s.FeedDescription, s.FeedAuthor, s.FeedImageURL, s.FeedCategory, s.FeedExplicit, s.FeedOwnerEmail, s.AccountID,
-		orEmpty(s.PendingDomains))
+		orEmpty(s.PendingDomains), s.FeedLanguage, s.FeedOwnerName, s.FeedCopyright, s.FeedNewURL, s.FeedBlock)
 }
 
 func (db *DB) UpdateSite(ctx context.Context, s Site) (Site, error) {
@@ -130,12 +136,13 @@ func (db *DB) UpdateSite(ctx context.Context, s Site) (Site, error) {
 			voice = $7, speed = $8, quota_chars_per_day = $9, max_new_posts_per_day = $10, status = $11,
 			site_key = $12, secret_hash = $13, sitemap_url = $14, feed_title = $15, feed_description = $16,
 			feed_author = $17, feed_image_url = $18, feed_category = $19, feed_explicit = $20, feed_owner_email = $21,
-			pending_domains = $22
+			pending_domains = $22, feed_language = $23, feed_owner_name = $24, feed_copyright = $25, feed_new_url = $26,
+			feed_block = $27
 		WHERE id = $1 RETURNING *`,
 		s.ID, s.Name, orEmpty(s.Domains), s.ContentSelector, orEmpty(s.ExcludeSelectors), s.Engine,
 		s.Voice, s.Speed, s.QuotaCharsPerDay, s.MaxNewPostsPerDay, s.Status, s.SiteKey, s.SecretHash,
 		s.SitemapURL, s.FeedTitle, s.FeedDescription, s.FeedAuthor, s.FeedImageURL, s.FeedCategory, s.FeedExplicit, s.FeedOwnerEmail,
-		orEmpty(s.PendingDomains))
+		orEmpty(s.PendingDomains), s.FeedLanguage, s.FeedOwnerName, s.FeedCopyright, s.FeedNewURL, s.FeedBlock)
 }
 
 func (db *DB) VerifyDomain(ctx context.Context, siteID, domain string) error {

@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	_ "image/jpeg"
 	_ "image/png"
 	"net/http"
 	"net/mail"
 	"net/url"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -56,6 +58,11 @@ type SiteInput struct {
 	FeedCategory      *string   `json:"feed_category"`
 	FeedExplicit      *bool     `json:"feed_explicit"`
 	FeedOwnerEmail    *string   `json:"feed_owner_email"`
+	FeedLanguage      *string   `json:"feed_language"`
+	FeedOwnerName     *string   `json:"feed_owner_name"`
+	FeedCopyright     *string   `json:"feed_copyright"`
+	FeedNewURL        *string   `json:"feed_new_url"`
+	FeedBlock         *bool     `json:"feed_block"`
 }
 
 type SiteWithSecret struct {
@@ -99,6 +106,11 @@ func (in SiteInput) apply(site *store.Site) {
 	set(&site.FeedCategory, in.FeedCategory)
 	set(&site.FeedExplicit, in.FeedExplicit)
 	set(&site.FeedOwnerEmail, in.FeedOwnerEmail)
+	set(&site.FeedLanguage, in.FeedLanguage)
+	set(&site.FeedOwnerName, in.FeedOwnerName)
+	set(&site.FeedCopyright, in.FeedCopyright)
+	set(&site.FeedNewURL, in.FeedNewURL)
+	set(&site.FeedBlock, in.FeedBlock)
 }
 
 func (s *Service) validate(ctx context.Context, site *store.Site, before store.Site) error {
@@ -123,6 +135,18 @@ func (s *Service) validate(ctx context.Context, site *store.Site, before store.S
 		return fail(Invalid, fmt.Sprintf("engine %q is not in TTS_ENDPOINTS (have %s)", site.Engine, strings.Join(s.Pool.Engines(), ", ")))
 	case len(site.FeedCategory) > 100 || len(site.FeedTitle) > 255 || len(site.FeedDescription) > 4000:
 		return fail(Invalid, "feed_title, feed_category or feed_description is too long")
+	case len(site.FeedOwnerName) > 255 || len(site.FeedCopyright) > 255:
+		return fail(Invalid, "feed_owner_name or feed_copyright is too long")
+	case site.FeedLanguage != "" && !feed.ValidLanguage(site.FeedLanguage):
+		return fail(Invalid, "feed_language must be a lowercase language code such as en or en-us")
+	case site.FeedCategory != before.FeedCategory && site.FeedCategory != "" && !categoryOK(site.FeedCategory):
+		return fail(Invalid, "feed_category must be one of Apple Podcasts' categories, such as Technology or News > Tech News")
+	}
+	if site.FeedNewURL != "" {
+		u, err := url.Parse(site.FeedNewURL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return fail(Invalid, "feed_new_url must be an http(s) URL")
+		}
 	}
 	if site.AccountID != nil {
 		plan, err := s.planOf(ctx, *site.AccountID)
@@ -157,22 +181,76 @@ func (s *Service) validate(ctx context.Context, site *store.Site, before store.S
 	if site.FeedImageURL == "" || site.FeedImageURL == before.FeedImageURL {
 		return nil
 	}
+	if strings.HasPrefix(site.FeedImageURL, s.artworkBase(*site)) {
+		return nil
+	}
 	if len(site.Domains) == 0 {
 		return fail(Invalid, "feed_image_url can be set once one of the site's domains is verified")
+	}
+	if u, err := url.Parse(site.FeedImageURL); err != nil || !slices.Contains([]string{".jpg", ".jpeg", ".png"}, strings.ToLower(path.Ext(u.Path))) {
+		return fail(Invalid, "feed_image_url must end in .jpg, .jpeg or .png; Apple Podcasts rejects other artwork addresses")
 	}
 	page, err := s.Fetcher.Fetch(ctx, site.FeedImageURL, nil, "", "")
 	if err != nil || page.Status != http.StatusOK {
 		return fail(Invalid, "feed_image_url could not be fetched")
 	}
-	cfg, format, err := image.DecodeConfig(bytes.NewReader(page.Body))
-	if err != nil {
-		return fail(Invalid, "feed_image_url must be a JPEG or PNG image")
+	_, err = checkArtwork(page.Body)
+	return err
+}
+
+func checkArtwork(body []byte) (string, error) {
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(body))
+	if err != nil || (format != "jpeg" && format != "png") {
+		return "", fail(Invalid, "feed_image_url must be a JPEG or PNG image")
+	}
+	if cfg.ColorModel == color.CMYKModel {
+		return "", fail(Invalid, "feed_image_url is a CMYK image; podcast artwork must be RGB")
 	}
 	if cfg.Width != cfg.Height || cfg.Width < minImagePx || cfg.Width > maxImagePx {
-		return fail(Invalid, fmt.Sprintf("feed_image_url is a %dx%d %s; podcast artwork must be square, %d to %d px",
+		return "", fail(Invalid, fmt.Sprintf("feed_image_url is a %dx%d %s; podcast artwork must be square, %d to %d px",
 			cfg.Width, cfg.Height, format, minImagePx, maxImagePx))
 	}
-	return nil
+	return format, nil
+}
+
+func (s *Service) artworkBase(site store.Site) string {
+	return strings.TrimRight(s.Cfg.AudioBaseURL, "/") + "/art/" + site.ID + "/"
+}
+
+func (s *Service) UploadArtwork(ctx context.Context, id string, body []byte) (store.Site, error) {
+	site, err := s.Site(ctx, id)
+	if err != nil {
+		return site, err
+	}
+	return s.uploadArtwork(ctx, site, body)
+}
+
+func (s *Service) UploadArtworkFor(ctx context.Context, accountID, id string, body []byte) (store.Site, error) {
+	site, err := s.SiteFor(ctx, accountID, id)
+	if err != nil {
+		return site, err
+	}
+	return s.uploadArtwork(ctx, site, body)
+}
+
+func (s *Service) uploadArtwork(ctx context.Context, site store.Site, body []byte) (store.Site, error) {
+	format, err := checkArtwork(body)
+	if err != nil {
+		return site, err
+	}
+	sum := sha256.Sum256(body)
+	ext := map[string]string{"jpeg": ".jpg", "png": ".png"}[format]
+	name := hex.EncodeToString(sum[:12]) + ext
+	if err := s.Blobs.Put(ctx, "art/"+site.ID+"/"+name, body, "image/"+format); err != nil {
+		return site, err
+	}
+	addr := s.artworkBase(site) + name
+	return s.updateSite(ctx, site, SiteInput{FeedImageURL: &addr})
+}
+
+func categoryOK(v string) bool {
+	_, _, ok := feed.SplitCategory(v)
+	return ok
 }
 
 func normalizeDomains(domains []string) []string {

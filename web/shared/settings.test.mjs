@@ -6,8 +6,9 @@ const TABS = ['install', 'voice', 'content', 'feed', 'activity', 'danger', 'docs
 
 test('the registry covers exactly the site settings', () => {
   assert.deepEqual(Object.keys(SETTINGS).sort(), [
-    'content_selector', 'domains', 'engine', 'exclude_selectors', 'feed_author', 'feed_category', 'feed_description',
-    'feed_explicit', 'feed_image_url', 'feed_owner_email', 'feed_title', 'max_new_posts_per_day', 'name', 'quota_chars_per_day',
+    'content_selector', 'domains', 'engine', 'exclude_selectors', 'feed_author', 'feed_block', 'feed_category',
+    'feed_copyright', 'feed_description', 'feed_explicit', 'feed_image_url', 'feed_language', 'feed_new_url',
+    'feed_owner_email', 'feed_owner_name', 'feed_title', 'max_new_posts_per_day', 'name', 'quota_chars_per_day',
     'sitemap_url', 'slug', 'speed', 'status', 'voice',
   ]);
 });

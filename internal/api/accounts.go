@@ -216,6 +216,16 @@ func (h *Handlers) UpdateMySite(c *gin.Context) {
 	h.reply(c, http.StatusOK, site, err)
 }
 
+func (h *Handlers) UploadMyArtwork(c *gin.Context) {
+	if h.limiter.reject(c, "preview:"+account(c).ID, previewPerMin) {
+		return
+	}
+	if body, ok := artwork(c); ok {
+		site, err := h.svc.UploadArtworkFor(c.Request.Context(), account(c).ID, c.Param("id"), body)
+		h.reply(c, http.StatusOK, site, err)
+	}
+}
+
 func (h *Handlers) VerifyDomain(c *gin.Context) {
 	var req VerifyDomainRequest
 	if h.limiter.reject(c, "verify:"+account(c).ID, verifyPerMin) || !bind(c, &req) {

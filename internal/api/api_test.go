@@ -504,6 +504,14 @@ func TestFeedAndFeedSettings(t *testing.T) {
 	if again, _ := fetch(); again.Header.Get("ETag") != etag {
 		t.Fatal("the feed's ETag is not stable")
 	}
+	if again, _ := fetch("If-Modified-Since", resp.Header.Get("Last-Modified")); again.StatusCode != http.StatusNotModified {
+		t.Fatalf("feed with If-Modified-Since = %d", again.StatusCode)
+	}
+	head := e.request("HEAD", "/feed/blog.xml", "", "")
+	head.Body.Close()
+	if head.StatusCode != 200 || head.Header.Get("ETag") != etag {
+		t.Fatalf("HEAD feed = %d %v", head.StatusCode, head.Header)
+	}
 
 	post := "/admin/sites/" + e.site.ID + "/posts/" + rev.PostID
 	if status, _ := e.call("PATCH", post, "admin-token", `{}`); status != http.StatusBadRequest {
@@ -531,6 +539,11 @@ func TestFeedAndFeedSettings(t *testing.T) {
 	rejected := []string{
 		`{"feed_image_url":"` + images.URL + `/small.png"}`,
 		`{"feed_owner_email":"not an email"}`,
+		`{"feed_category":"Tech"}`,
+		`{"feed_category":"Arts > Tech News"}`,
+		`{"feed_language":"English"}`,
+		`{"feed_new_url":"ftp://elsewhere.test/feed.xml"}`,
+		`{"feed_image_url":"` + images.URL + `/cover.gif"}`,
 		`{"sitemap_url":"https://elsewhere.test/sitemap.xml"}`,
 	}
 	for _, body := range rejected {
@@ -539,15 +552,48 @@ func TestFeedAndFeedSettings(t *testing.T) {
 		}
 	}
 	status, body := e.call("PATCH", site, "admin-token", `{"feed_image_url":"`+images.URL+`/cover.png","feed_owner_email":"a@blog.test",
-		"feed_title":"Blog Radio","feed_category":"Technology","feed_explicit":true,"sitemap_url":"https://blog.test/sitemap.xml"}`)
+		"feed_title":"Blog Radio","feed_category":"News > Tech News","feed_explicit":true,"feed_language":"en-us","sitemap_url":"https://blog.test/sitemap.xml"}`)
 	if status != 200 || body["feed_title"] != "Blog Radio" {
 		t.Fatal(status, body)
 	}
 	_, xml = fetch()
-	for _, want := range []string{`<title>Blog Radio</title>`, `<itunes:category text="Technology">`, `<itunes:explicit>true</itunes:explicit>`,
+	for _, want := range []string{`<title>Blog Radio</title>`, `<itunes:category text="News">`, `<itunes:category text="Tech News">`, `<language>en-us</language>`, `<itunes:explicit>true</itunes:explicit>`,
 		`<itunes:email>a@blog.test</itunes:email>`, `<itunes:image href="` + images.URL + `/cover.png">`} {
 		if !strings.Contains(xml, want) {
 			t.Errorf("feed lacks %s:\n%s", want, xml)
 		}
+	}
+}
+
+func TestArtworkUpload(t *testing.T) {
+	e := setup(t)
+	encode := func(side int) string {
+		var buf bytes.Buffer
+		png.Encode(&buf, image.NewGray(image.Rect(0, 0, side, side)))
+		return buf.String()
+	}
+	path := "/admin/sites/" + e.site.ID + "/artwork"
+	if status, _ := e.call("PUT", path, "admin-token", encode(300)); status != http.StatusBadRequest {
+		t.Fatalf("small artwork = %d", status)
+	}
+	if status, _ := e.call("PUT", path, "admin-token", "not an image"); status != http.StatusBadRequest {
+		t.Fatalf("non-image = %d", status)
+	}
+	if status, _ := e.call("PUT", path, "admin-token", strings.Repeat("x", maxArtwork+1)); status != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversized artwork = %d", status)
+	}
+	status, body := e.call("PUT", path, "admin-token", encode(1400))
+	art, _ := body["feed_image_url"].(string)
+	prefix := "http://audio.test/audio/art/" + e.site.ID + "/"
+	if status != 200 || !strings.HasPrefix(art, prefix) || !strings.HasSuffix(art, ".png") {
+		t.Fatal(status, body)
+	}
+	resp := e.request("GET", "/audio/"+strings.TrimPrefix(art, "http://audio.test/audio/"), "", "")
+	resp.Body.Close()
+	if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "image/png" {
+		t.Fatalf("artwork served as %d %s", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+	if status, _ := e.call("PATCH", "/admin/sites/"+e.site.ID, "admin-token", `{"feed_title":"Still saves"}`); status != 200 {
+		t.Fatalf("saving with uploaded artwork = %d", status)
 	}
 }

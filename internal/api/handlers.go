@@ -3,11 +3,13 @@ package api
 import (
 	_ "embed"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -153,7 +155,7 @@ func (h *Handlers) Audio(c *gin.Context) {
 		c.Header("Content-Range", obj.ContentRange)
 	}
 	if obj.Status != http.StatusNotModified {
-		c.Header("Content-Type", audio.ContentType)
+		c.Header("Content-Type", contentType(key, obj.ContentType))
 		if obj.Size >= 0 {
 			c.Header("Content-Length", strconv.FormatInt(obj.Size, 10))
 		}
@@ -162,6 +164,29 @@ func (h *Handlers) Audio(c *gin.Context) {
 	c.Writer.WriteHeaderNow()
 	if c.Request.Method != http.MethodHead {
 		io.Copy(c.Writer, obj.Body)
+	}
+}
+
+func contentType(key, stored string) string {
+	if strings.HasPrefix(key, "art/") && (stored == "image/jpeg" || stored == "image/png") {
+		return stored
+	}
+	return audio.ContentType
+}
+
+func artwork(c *gin.Context) ([]byte, bool) {
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		writeError(c, http.StatusRequestEntityTooLarge, fmt.Sprintf("artwork must be at most %d MB", maxArtwork>>20))
+		return nil, false
+	}
+	return body, true
+}
+
+func (h *Handlers) UploadArtwork(c *gin.Context) {
+	if body, ok := artwork(c); ok {
+		site, err := h.svc.UploadArtwork(c.Request.Context(), c.Param("id"), body)
+		h.reply(c, http.StatusOK, site, err)
 	}
 }
 
@@ -181,11 +206,16 @@ func (h *Handlers) Feed(c *gin.Context) {
 	if !f.Modified.IsZero() {
 		c.Header("Last-Modified", f.Modified.UTC().Format(http.TimeFormat))
 	}
-	if c.GetHeader("If-None-Match") == f.ETag {
+	if inm := c.GetHeader("If-None-Match"); inm == f.ETag || inm == "" && notModifiedSince(c.GetHeader("If-Modified-Since"), f.Modified) {
 		c.Status(http.StatusNotModified)
 		return
 	}
 	c.Data(http.StatusOK, "application/rss+xml; charset=utf-8", f.Body)
+}
+
+func notModifiedSince(header string, modified time.Time) bool {
+	since, err := http.ParseTime(header)
+	return err == nil && !modified.IsZero() && !modified.Truncate(time.Second).After(since)
 }
 
 func (h *Handlers) CreateSite(c *gin.Context) {

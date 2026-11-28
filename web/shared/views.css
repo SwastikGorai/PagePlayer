@@ -12,3 +12,44 @@
 
 /* Feed: the address block's Copy row and the form's first field must not touch. */
 .feed-form { margin: 16px 0 0; }
+.feed-ready > .callout { margin: 20px 0 4px; }
+
+.feed-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
+@media (min-width: 900px) {
+  .feed-layout { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 48px; align-items: start; }
+  .show-preview { position: sticky; top: 24px; }
+}
+.show-preview { margin: 16px 0 0; }
+.show-preview .label, .show-card .label { margin: 0 0 10px; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+.show-card { padding: 20px; background: var(--surface); border: 1.5px solid var(--rule); }
+.show-head { display: flex; gap: 16px; align-items: flex-start; }
+.show-art { flex: none; display: grid; place-items: center; width: 112px; aspect-ratio: 1; overflow: hidden; background: var(--paper-2); border: 1px solid var(--rule); }
+.show-art img { width: 100%; height: 100%; object-fit: cover; }
+.show-art-wrap { position: relative; flex: none; }
+.show-art-wrap.drop { outline: 2px dashed var(--accent-ink); outline-offset: 3px; }
+.show-art-wrap.busy .show-art { opacity: .5; }
+.show-art-edit { position: absolute; inset: 0; display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.show-art-pencil { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); opacity: 0; transform: scale(.9); transition: opacity var(--t-press, 120ms) var(--ease-out), transform var(--t-press, 120ms) var(--ease-out); }
+.show-art-edit:hover .show-art-pencil, .show-art-edit:focus-visible .show-art-pencil, .show-art-wrap.drop .show-art-pencil { opacity: 1; transform: none; }
+.show-art-edit:hover, .show-art-edit:focus-visible { background: rgba(27, 26, 23, .18); }
+.show-art-edit:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.show-art-edit:active .show-art-pencil { transform: scale(.94); }
+.show-art-edit:disabled { cursor: progress; }
+@media (hover: none) { .show-art-pencil { opacity: 1; transform: none; } }
+.show-upload-status { margin: 10px 0 0; color: var(--ink-2); }
+.show-upload-status:empty { display: none; }
+.show-initial { font-family: var(--display); font-size: 44px; font-weight: 600; color: var(--ink-3); }
+.show-id { min-width: 0; }
+.show-title { margin: 2px 0 4px; font-family: var(--display); font-size: 20px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.show-author { margin: 0 0 8px; color: var(--accent-ink); font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.show-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--ink-3); }
+.show-missing { color: var(--accent-ink); }
+.show-e { display: inline-grid; place-items: center; width: 16px; height: 16px; font-size: 10px; font-weight: 700; background: var(--ink-3); color: var(--surface); border-radius: 2px; }
+.show-about { margin: 16px 0 20px; color: var(--ink-2); font-size: 14px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.show-episodes { margin: 0; padding: 0; list-style: none; }
+.show-episodes li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--rule); }
+.show-play { flex: none; width: 28px; height: 28px; border: 1.5px solid var(--ink-2); border-radius: 50%; position: relative; }
+.show-play::after { content: ""; position: absolute; left: 10px; top: 8px; border-style: solid; border-width: 5px 0 5px 8px; border-color: transparent transparent transparent var(--ink-2); }
+.show-ep { display: grid; min-width: 0; }
+.show-ep-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.show-ep-date { font-size: 12.5px; color: var(--ink-3); }

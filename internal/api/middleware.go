@@ -13,7 +13,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const maxBody = 64 << 10
+const (
+	maxBody    = 64 << 10
+	maxArtwork = 5 << 20
+)
 
 var (
 	ipLimitPerMin  = 300
@@ -37,7 +40,11 @@ func RequestLog(log *slog.Logger) gin.HandlerFunc {
 					"status", c.Writer.Status(), "ms", time.Since(start).Milliseconds())
 			}
 		}()
-		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBody)
+		limit := int64(maxBody)
+		if strings.HasSuffix(c.Request.URL.Path, "/artwork") {
+			limit = maxArtwork
+		}
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
 		c.Next()
 	}
 }

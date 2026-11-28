@@ -43,6 +43,7 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 	g.GET("/audio/*key", h.Audio)
 	g.HEAD("/audio/*key", h.Audio)
 	g.GET("/feed/:file", h.Feed)
+	g.HEAD("/feed/:file", h.Feed)
 	{
 		static.StaticFS("/app", http.FS(web.Dir("app")))
 		site := static.Group("/", SiteHeaders)
@@ -97,6 +98,7 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		me.POST("/sites", h.CreateMySite)
 		me.GET("/sites/:id", h.MySite)
 		me.PATCH("/sites/:id", h.UpdateMySite)
+		me.PUT("/sites/:id/artwork", h.UploadMyArtwork)
 		me.DELETE("/sites/:id", h.DeleteMySite)
 		me.POST("/sites/:id/verify-domain", h.VerifyDomain)
 		me.POST("/sites/:id/preview", h.Owned, h.PreviewMySite)
@@ -123,6 +125,7 @@ func NewAdminRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handle
 		admin.GET("/sites", h.ListSites)
 		admin.GET("/sites/:id", h.GetSite)
 		admin.PATCH("/sites/:id", h.UpdateSite)
+		admin.PUT("/sites/:id/artwork", h.UploadArtwork)
 		admin.DELETE("/sites/:id", h.DeleteSite)
 		admin.POST("/sites/:id/rotate-keys", h.RotateKeys)
 		admin.GET("/sites/:id/jobs", h.ListJobs)
