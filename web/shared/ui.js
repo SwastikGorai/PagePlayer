@@ -85,13 +85,26 @@ export function codeblock(text) {
   return h('div', null, h('pre', { class: 'codeblock', tabIndex: 0, text }), h('div', { class: 'row' }, copy, copied));
 }
 
+function revealable(input) {
+  const toggle = h('button', { type: 'button', class: 'pw-toggle', text: 'Show', 'aria-pressed': 'false', 'aria-controls': input.id, 'aria-label': 'Show password' });
+  toggle.addEventListener('click', () => {
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    toggle.textContent = show ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-pressed', String(show));
+    toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  });
+  return h('span', { class: 'pw' }, input, toggle);
+}
+
 function control(f) {
   const base = { name: f.name, id: `f-${f.name}`, required: f.required, disabled: f.disabled };
   if (f.options) {
-    return h('select', base, f.options.map((o) => {
+    const option = (o) => {
       const [value, label] = Array.isArray(o) ? o : [o, o];
       return h('option', { value, text: label, selected: String(value) === String(f.value ?? '') });
-    }));
+    };
+    return h('select', base, f.options.map((o) => (o && o.group ? h('optgroup', { label: o.group }, o.options.map(option)) : option(o))));
   }
   if (f.type === 'lines') return h('textarea', { ...base, value: (f.value || []).join('\n') });
   if (f.multiline) return h('textarea', { ...base, maxLength: f.maxLength, value: f.value ?? '' });
@@ -159,8 +172,7 @@ export function helpTrigger(name, label) {
   const card = h('div', { class: 'help-card', role: 'tooltip', id: `help-${name}`, hidden: true },
     h('p', { class: 'help-title', text: entry.label || label }),
     entry.what ? h('p', { class: 'help-body', text: entry.what }) : null,
-    entry.limit ? h('p', { class: 'help-limit', text: entry.limit }) : null,
-    h('p', { class: 'help-more' }, 'Read more ', h('span', { class: 'help-arrow', 'aria-hidden': 'true', text: '→' })));
+    entry.limit ? h('p', { class: 'help-limit', text: entry.limit }) : null);
   const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
   circle.setAttribute('cx', '12');
   circle.setAttribute('cy', '12');
@@ -324,7 +336,8 @@ export function form(fields, { submit = 'Save', done = 'Saved', kind = '', save 
         if (input.getAttribute('aria-invalid')) showProblem(f, values(el, fields));
       });
       if (f.render) return f.render(input, message);
-      return h('label', { class: 'field' }, h('span', { text: f.label }, helpTrigger(f.name, f.label)), input,
+      return h('label', { class: 'field' }, h('span', { text: f.label }, helpTrigger(f.name, f.label)),
+        f.type === 'password' ? revealable(input) : input,
         f.hint && h('small', { text: f.hint }), message);
     }
     input.addEventListener('change', markDirty);
@@ -387,6 +400,7 @@ export function form(fields, { submit = 'Save', done = 'Saved', kind = '', save 
       button.removeAttribute('aria-busy');
     }
   } }, rows, h('div', { class: 'row form-actions' }, button, discardButton), alert, status);
+  el.addEventListener('reset', () => el.querySelectorAll('.pw-toggle[aria-pressed="true"]').forEach((b) => b.click()));
   if (save) off();
   return el;
 }

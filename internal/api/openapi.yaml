@@ -312,7 +312,7 @@ paths:
       summary: Upload the podcast artwork
       description: >
         The body is the image itself. It must be a square RGB JPEG or PNG, 1400 to 3000 px,
-        at most 5 MB. The image is stored with the audio and feed_image_url is set to its address.
+        at most 3 MB. Images over 512 KB are re-encoded as JPEG to shrink them. The image is stored with the audio and feed_image_url is set to its address.
         The admin API has the same route at /admin/sites/{id}/artwork.
       security: [{session: []}]
       parameters:
@@ -326,7 +326,7 @@ paths:
         "200": {description: The updated site}
         "400": {description: Not a square RGB JPEG or PNG within the size limits}
         "404": {description: No such site, or it belongs to someone else}
-        "413": {description: Larger than 5 MB}
+        "413": {description: Larger than 3 MB}
   /v1/me/sites/{id}/verify-domain:
     post:
       summary: Prove control of a pending domain

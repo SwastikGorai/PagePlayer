@@ -4,8 +4,9 @@ import CATEGORIES from './podcast-categories.json' with { type: 'json' };
 
 const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 const LANGUAGE = /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/;
-const CATEGORY_OPTIONS = [['', 'None'], ...Object.entries(CATEGORIES).flatMap(([parent, subs]) =>
-  [parent, ...subs.map((sub) => `${parent} > ${sub}`)])];
+const CATEGORY_OPTIONS = [['', 'None'], ...Object.entries(CATEGORIES).map(([parent, subs]) =>
+  ({ group: parent, options: [[parent, subs.length ? `${parent} (general)` : parent], ...subs.map((sub) => [`${parent} > ${sub}`, sub])] }))];
+const CATEGORY_VALUES = CATEGORY_OPTIONS.flatMap((o) => (o.group ? o.options.map(([v]) => v) : [o[0]]));
 
 const httpURL = (v) => {
   if (!v) return '';
@@ -17,6 +18,7 @@ const artworkURL = (v) => httpURL(v) || (!v || /\.(jpe?g|png)$/i.test(new URL(v)
 
 export function missingForDirectories(site) {
   return [
+    !site.feed_description && 'a description',
     !site.feed_image_url && 'artwork',
     !site.feed_category && 'a category',
     !site.feed_owner_email && 'an owner email',
@@ -31,39 +33,68 @@ function readyNote(site) {
     h('p', { text: `Add ${gaps.join(', ')} before you submit the feed.` }));
 }
 
-const MAX_ARTWORK = 5 * 1024 * 1024;
+const MAX_UPLOAD = 3 * 1024 * 1024;
 
-function showPreview(ctx, onUpload) {
-  const art = h('div', { class: 'show-art' });
-  const status = h('p', { class: 'show-upload-status small', role: 'status' });
-  const picker = h('input', { type: 'file', accept: 'image/png,image/jpeg', hidden: true, onchange: () => upload(picker.files[0]) });
-  const button = h('button', {
-    class: 'show-art-edit', type: 'button', 'aria-label': 'Change artwork',
-    title: 'Change artwork: a square JPEG or PNG, 1400 to 3000 pixels', onclick: () => picker.click(),
-  });
-  button.innerHTML = '<span class="show-art-pencil"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M11.5 1.8l2.7 2.7-8.4 8.4-3.4.7.7-3.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>';
-  const artBox = h('div', { class: 'show-art-wrap' }, art, button, picker);
-  const upload = async (file) => {
-    picker.value = '';
-    if (!file) return;
-    if (!/^image\/(png|jpeg)$/.test(file.type)) { status.textContent = 'Use a JPEG or PNG image.'; return; }
-    if (file.size > MAX_ARTWORK) { status.textContent = 'The image must be at most 5 MB.'; return; }
-    button.disabled = true;
-    artBox.classList.add('busy');
-    status.textContent = 'Uploading…';
-    try {
-      onUpload(await ctx.api('PUT', `${ctx.base}/artwork`, file));
-      status.textContent = 'Artwork saved';
-    } catch (err) {
-      status.textContent = String(err.message).replace(/^feed_image_url (is|must)/, 'The image $1');
-    } finally {
-      button.disabled = false;
-      artBox.classList.remove('busy');
-    }
+async function checkArtworkFile(file) {
+  const { width, height } = await createImageBitmap(file);
+  if (width !== height) throw new Error(`The image must be square. This one is ${width} × ${height} pixels.`);
+  if (width < 1400 || width > 3000) throw new Error(`The image must be 1400 × 1400 to 3000 × 3000 pixels. This one is ${width} × ${height}.`);
+}
+
+function artworkField(ctx, onUpload) {
+  return (input, message) => {
+    const status = h('small', { class: 'art-status', role: 'status' });
+    const picker = h('input', { type: 'file', accept: 'image/png,image/jpeg', hidden: true, onchange: () => upload(picker.files[0]) });
+    const button = h('button', { class: 'btn quiet', type: 'button', text: 'Upload image', onclick: () => picker.click() });
+    const hint = h('small');
+    const swap = h('button', { class: 'link-btn small', type: 'button' });
+    const row = h('div', { class: 'art-row' }, input, button, picker);
+    const uploaded = (v) => !v || v.includes(`/art/${ctx.site.id}/`);
+    const setMode = (link) => {
+      input.hidden = !link;
+      button.hidden = link;
+      swap.textContent = link ? 'Upload an image instead' : 'Use an image address instead';
+      hint.textContent = link ? 'Square JPEG or PNG, 1400 to 3000 pixels, under 512 KB.' : 'Square JPEG or PNG, 1400 to 3000 pixels, up to 3 MB.';
+      row.dataset.mode = link ? 'link' : 'upload';
+    };
+    swap.addEventListener('click', () => {
+      const link = row.dataset.mode !== 'link';
+      setMode(link);
+      (link ? input : button).focus();
+    });
+    setMode(!uploaded(input.value));
+    const upload = async (file) => {
+      picker.value = '';
+      if (!file) return;
+      if (!/^image\/(png|jpeg)$/.test(file.type)) { status.textContent = 'Use a JPEG or PNG image.'; return; }
+      if (file.size > MAX_UPLOAD) { status.textContent = `The image is ${(file.size / 1048576).toFixed(1)} MB. Choose one up to 3 MB.`; return; }
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      button.textContent = 'Uploading…';
+      status.textContent = '';
+      try {
+        await checkArtworkFile(file);
+        onUpload(await ctx.api('PUT', `${ctx.base}/artwork`, file));
+        status.textContent = 'Artwork uploaded and saved.';
+      } catch (err) {
+        status.textContent = String(err.message).replace(/^feed_image_url (is|must)/, 'The image $1');
+      } finally {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        button.textContent = 'Upload image';
+      }
+    };
+    row.addEventListener('dragover', (event) => { event.preventDefault(); row.classList.add('drop'); });
+    row.addEventListener('dragleave', () => row.classList.remove('drop'));
+    row.addEventListener('drop', (event) => { event.preventDefault(); row.classList.remove('drop'); upload(event.dataTransfer.files[0]); });
+    return h('div', { class: 'field' },
+      h('label', { for: input.id }, 'Artwork', helpTrigger('feed_image_url', 'Artwork')),
+      row, hint, swap, status, message);
   };
-  artBox.addEventListener('dragover', (event) => { event.preventDefault(); artBox.classList.add('drop'); });
-  artBox.addEventListener('dragleave', () => artBox.classList.remove('drop'));
-  artBox.addEventListener('drop', (event) => { event.preventDefault(); artBox.classList.remove('drop'); upload(event.dataTransfer.files[0]); });
+}
+
+function showPreview(ctx) {
+  const art = h('div', { class: 'show-art' });
   const title = h('p', { class: 'show-title' });
   const author = h('p', { class: 'show-author' });
   const meta = h('p', { class: 'show-meta' });
@@ -72,8 +103,7 @@ function showPreview(ctx, onUpload) {
   const el = h('aside', { class: 'show-preview', 'aria-label': 'How podcast apps show the feed' },
     h('p', { class: 'label', text: 'Preview' }),
     h('div', { class: 'show-card' },
-      h('div', { class: 'show-head' }, artBox, h('div', { class: 'show-id' }, title, author, meta)),
-      status,
+      h('div', { class: 'show-head' }, art, h('div', { class: 'show-id' }, title, author, meta)),
       about,
       h('p', { class: 'label', text: 'Latest episodes' }),
       episodes));
@@ -87,7 +117,7 @@ function showPreview(ctx, onUpload) {
     meta.replaceChildren(
       v.feed_category ? v.feed_category.replace(' > ', ' · ') : h('span', { class: 'show-missing', text: 'No category' }),
       v.feed_explicit ? h('span', { class: 'show-e', title: 'Explicit', text: 'E' }) : '');
-    about.textContent = v.feed_description || `Audio versions of articles from ${ctx.site.name}, narrated by AI.`;
+    about.replaceChildren(v.feed_description || h('span', { class: 'show-missing', text: '(no description)' }));
     const url = artworkURL(v.feed_image_url) ? '' : v.feed_image_url;
     if (url === artURL) return;
     artURL = url;
@@ -127,8 +157,14 @@ export function feed(ctx) {
     setting('feed_title', { value: saved.feed_title, render: counted('feed_title', 'Title', 255) }),
     setting('feed_description', { value: saved.feed_description, multiline: true, render: counted('feed_description', 'Description', 4000) }),
     setting('feed_author', { value: saved.feed_author }),
-    setting('feed_image_url', { value: saved.feed_image_url, validate: artworkURL }),
-    setting('feed_category', { value: CATEGORY_OPTIONS.some(([v]) => v === saved.feed_category) ? saved.feed_category : '', options: CATEGORY_OPTIONS }),
+    setting('feed_image_url', { value: saved.feed_image_url, validate: artworkURL, render: artworkField(ctx, (updated) => {
+      saved = updated;
+      el.elements.feed_image_url.value = updated.feed_image_url;
+      readiness.replaceChildren(readyNote(saved));
+      ctx.setSite(updated);
+      sync();
+    }) }),
+    setting('feed_category', { value: CATEGORY_VALUES.includes(saved.feed_category) ? saved.feed_category : '', options: CATEGORY_OPTIONS }),
     setting('feed_language', { value: saved.feed_language, validate: (v) => !v || LANGUAGE.test(v) ? '' : 'Use a lowercase code such as en or en-us.' }),
     setting('feed_owner_name', { value: saved.feed_owner_name }),
     setting('feed_owner_email', { type: 'email', value: saved.feed_owner_email, validate: (v) => !v || EMAIL.test(v) ? '' : 'Use a plain address, such as name@example.com.' }),
@@ -153,13 +189,7 @@ export function feed(ctx) {
     },
   });
   el.classList.add('feed-form');
-  const preview = showPreview(ctx, (updated) => {
-    saved = updated;
-    el.elements.feed_image_url.value = updated.feed_image_url;
-    readiness.replaceChildren(readyNote(saved));
-    ctx.setSite(updated);
-    sync();
-  });
+  const preview = showPreview(ctx);
   const sync = () => {
     const v = {};
     for (const input of el.elements) if (input.name) v[input.name] = input.type === 'checkbox' ? input.checked : input.value;

@@ -75,7 +75,7 @@ export const SETTINGS = {
   feed_description: {
     tab: 'feed', label: 'Description', limits: { maxLength: 4000 },
     what: 'Describes the show in podcast apps.',
-    how: 'One or two sentences on what a listener gets. Empty means “Audio versions of articles from {site name}, narrated by AI.”',
+    how: 'One or two sentences on what a listener gets. Apple Podcasts and Spotify require one.',
     example: 'Every article from My Blog, narrated for listeners in a hurry.', limit: 'Up to 4000 characters.',
   },
   feed_author: {
@@ -87,8 +87,8 @@ export const SETTINGS = {
   feed_image_url: {
     tab: 'feed', label: 'Artwork address', hint: 'A square JPEG or PNG, 1400 to 3000 pixels on each side.',
     what: 'The cover artwork podcast apps show for the show.',
-    how: 'Upload a square JPEG or PNG from the preview, or host one anywhere and paste its address. Uploaded artwork is stored with the audio, so it cannot break if another host moves it. The server checks the shape and size either way.',
-    example: 'https://blog.example.com/cover.jpg', limit: 'Square JPEG or PNG, 1400 to 3000 pixels on each side.',
+    how: 'Upload a square JPEG or PNG with the button beside the address, or host one anywhere and paste its address. Uploaded artwork is stored with the audio, so it cannot break if another host moves it. The server checks the shape and size either way.',
+    example: 'https://blog.example.com/cover.jpg', limit: 'Square JPEG or PNG, 1400 to 3000 pixels on each side, uploads up to 3 MB, compressed to about 512 KB; linked images should already be under 512 KB.',
   },
   feed_category: {
     tab: 'feed', label: 'Category',

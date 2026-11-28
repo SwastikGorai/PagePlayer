@@ -151,9 +151,6 @@ func Build(site store.Site, items []store.FeedItem, selfURL, audioBaseURL string
 		name = site.Name
 	}
 	description := site.FeedDescription
-	if description == "" {
-		description = "Audio versions of articles from " + site.Name + ", narrated by AI."
-	}
 	language := site.FeedLanguage
 	if language == "" {
 		language = "en"

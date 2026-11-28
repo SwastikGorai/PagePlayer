@@ -15,7 +15,7 @@ import (
 
 const (
 	maxBody    = 64 << 10
-	maxArtwork = 5 << 20
+	maxArtwork = 3 << 20
 )
 
 var (

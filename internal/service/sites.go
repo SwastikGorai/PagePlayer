@@ -9,7 +9,8 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	_ "image/jpeg"
+	"image/draw"
+	"image/jpeg"
 	_ "image/png"
 	"net/http"
 	"net/mail"
@@ -213,6 +214,38 @@ func checkArtwork(body []byte) (string, error) {
 	return format, nil
 }
 
+const artworkTarget = 512 << 10
+
+func compressArtwork(body []byte, format string) ([]byte, string) {
+	if len(body) <= artworkTarget {
+		return body, format
+	}
+	img, _, err := image.Decode(bytes.NewReader(body))
+	if err != nil {
+		return body, format
+	}
+	if o, ok := img.(interface{ Opaque() bool }); ok && !o.Opaque() {
+		flat := image.NewRGBA(img.Bounds())
+		draw.Draw(flat, flat.Bounds(), image.White, image.Point{}, draw.Src)
+		draw.Draw(flat, flat.Bounds(), img, img.Bounds().Min, draw.Over)
+		img = flat
+	}
+	best, bestFormat := body, format
+	for _, q := range []int{85, 75, 65, 55} {
+		var out bytes.Buffer
+		if jpeg.Encode(&out, img, &jpeg.Options{Quality: q}) != nil {
+			break
+		}
+		if out.Len() < len(best) {
+			best, bestFormat = out.Bytes(), "jpeg"
+		}
+		if out.Len() <= artworkTarget {
+			break
+		}
+	}
+	return best, bestFormat
+}
+
 func (s *Service) artworkBase(site store.Site) string {
 	return strings.TrimRight(s.Cfg.AudioBaseURL, "/") + "/art/" + site.ID + "/"
 }
@@ -238,6 +271,7 @@ func (s *Service) uploadArtwork(ctx context.Context, site store.Site, body []byt
 	if err != nil {
 		return site, err
 	}
+	body, format = compressArtwork(body, format)
 	sum := sha256.Sum256(body)
 	ext := map[string]string{"jpeg": ".jpg", "png": ".png"}[format]
 	name := hex.EncodeToString(sum[:12]) + ext
