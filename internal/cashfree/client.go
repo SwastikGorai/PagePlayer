@@ -150,7 +150,7 @@ func (c *client) CreateSubscription(ctx context.Context, in SubscriptionInput) (
 		},
 	}
 	if in.FirstChargeTime != nil {
-		first := in.FirstChargeTime.UTC().Format(timeFormat)
+		first := in.FirstChargeTime.UTC().Format(time.RFC3339) // the API demands ISO8601, not "2006-01-02 15:04:05"
 		req.SubscriptionFirstChargeTime = &first
 	}
 	if in.ReturnURL != "" {

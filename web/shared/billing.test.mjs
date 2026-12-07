@@ -1,6 +1,6 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { billingBanner, billingView, planPrice, price } from './billing.js';
+import { billingBanner, billingView, handleBillingReturn, planPrice, price, subscribeDialog } from './billing.js';
 
 // A DOM just complete enough for h(), action() and notify(): billing.js and
 // the ui.js kit it uses never touch anything richer at render time.
@@ -45,6 +45,7 @@ class El {
     return Promise.all((this.listeners.click || []).map((fn) => fn({ preventDefault() {} })));
   }
   focus() {} blur() {}
+  showModal() {} close() {}
   remove() {
     if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
   }
@@ -210,4 +211,105 @@ test('the page states render their copy', () => {
 
   assert.match(view({ status: 'granted', plan: pro }, fakeApi(() => ({}))).textContent, /provided by the operator/);
   assert.match(view({ status: 'revoked', plan: pro }, fakeApi(() => ({}))).textContent, /ended by the operator/);
+});
+
+
+
+test('the trial state offers subscribe, and a fresh checkout gates it', () => {
+  const trial = { status: 'trial', plan: pro, trial_ends_at: '2026-12-13T10:00:00Z' };
+  const root = view(trial, fakeApi(() => ({})));
+  assert.ok(button(root, 'Subscribe now — $5.00/month'), 'the trial offers a subscribe');
+
+  const pending = view({ ...trial, pending_checkout: true }, fakeApi(() => ({})));
+  assert.ok(button(pending, 'Cancel this attempt'));
+  assert.ok(!button(pending, 'Subscribe now — $5.00/month'), 'a fresh checkout gates the button');
+
+  const stale = view({ ...trial, pending_checkout: true, stale_auth: true }, fakeApi(() => ({})));
+  assert.ok(button(stale, 'Subscribe now — $5.00/month'), 'a stale checkout reopens it');
+});
+
+test('the ended state offers a plain subscribe', () => {
+  const root = view({ status: 'ended', plan: pro, price_cents: 500 }, fakeApi(() => ({})));
+  assert.ok(button(root, 'Subscribe'), 'the ended state resubscribes');
+});
+
+test('the pending_auth state explains itself and offers a retry only when stale', () => {
+  const root = view({ status: 'pending_auth', plan: pro, pending_checkout: true }, fakeApi(() => ({})));
+  assert.match(root.textContent, /Waiting for your bank’s approval/);
+  assert.ok(button(root, 'Cancel this attempt'));
+  assert.ok(!button(root, 'Try again'), 'fresh: no retry');
+
+  const stale = view({ status: 'pending_auth', plan: pro, pending_checkout: true, stale_auth: true }, fakeApi(() => ({})));
+  assert.ok(button(stale, 'Try again'));
+});
+
+test('cancelling an attempt drops only the pending checkout', async () => {
+  const api = fakeApi(() => ({}));
+  const refreshes = [];
+  const root = view({ status: 'trial', plan: pro, trial_ends_at: '2026-12-13T10:00:00Z', pending_checkout: true },
+    api, { refresh: () => { refreshes.push(1); } });
+  await button(root, 'Cancel this attempt').click();
+  assert.deepEqual(api.calls, [{ method: 'POST', path: '/v1/me/billing/checkout/cancel', body: undefined }]);
+  assert.equal(refreshes.length, 1);
+});
+
+test('the subscribe dialog previews, posts and opens the checkout', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const api = fakeApi((method, path) => {
+      if (path.startsWith('/v1/me/billing/preview')) {
+        return { next_charge_iso: '2026-12-14T10:00:00Z', next_charge_approx: false, price_cents: 500 };
+      }
+      return { subscription_session_id: 'sess-9', cf_env: 'sandbox' };
+    });
+    const seen = {};
+    globalThis.Cashfree = (opts) => {
+      seen.mode = opts.mode;
+      return { subscriptionsCheckout: async (o) => { seen.checkout = o; return {}; } };
+    };
+    try {
+      const flow = subscribeDialog({ plan: pro, api, refresh: () => {} });
+      await new Promise((resolve) => { setImmediate(resolve); }); // let the preview land and the dialog mount
+      // the preview lands before the dialog posts anything
+      assert.equal(api.calls.length, 1);
+      assert.equal(api.calls[0].path, `/v1/me/billing/preview?plan_id=${pro.id}`);
+      assert.match(document.body.textContent, /First charge: on .* — \$5\.00\./);
+      assert.match(document.body.textContent, /3 sites · 2,000,000 characters a month/);
+      assert.match(document.body.textContent, /For busy sites/);
+      const [name, phone] = document.body.querySelectorAll('input');
+      name.value = 'A';
+      phone.value = '+15550001111';
+      document.body.querySelectorAll('form')[0].listeners.submit[0]({ preventDefault() {} });
+      mock.timers.tick(250); // the dialog's close transition
+      await flow;
+      assert.deepEqual(api.calls[1], { method: 'POST', path: '/v1/me/billing/subscribe',
+        body: { plan_id: 'pro-1', name: 'A', phone: '+15550001111' } });
+      assert.deepEqual(seen, { mode: 'sandbox', checkout: { subsSessionId: 'sess-9', redirectTarget: '_self' } });
+    } finally {
+      delete globalThis.Cashfree;
+      document.body.replaceChildren();
+    }
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('the checkout return clears the flag and asks for a reconcile', async () => {
+  const renders = [];
+  const replaced = [];
+  globalThis.location = { search: '?billing=return', hash: '', pathname: '/app/' };
+  globalThis.history = { replaceState: (...args) => replaced.push(args) };
+  try {
+    assert.equal(await handleBillingReturn({ render: (opts) => { renders.push(opts); } }), true);
+    assert.deepEqual(renders, [{ reconcile: true }]);
+    assert.equal(globalThis.location.hash, '#/billing');
+    assert.deepEqual(replaced, [[null, '', '/app/']]);
+
+    globalThis.location = { search: '', hash: '#/', pathname: '/app/' };
+    assert.equal(await handleBillingReturn({ render: (opts) => { renders.push(opts); } }), false);
+    assert.equal(renders.length, 1);
+  } finally {
+    delete globalThis.location;
+    delete globalThis.history;
+  }
 });

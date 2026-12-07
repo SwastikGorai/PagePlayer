@@ -309,3 +309,17 @@ func StaticHeaders(c *gin.Context) {
 	c.Header("Cache-Control", "no-cache")
 	c.Next()
 }
+
+// AppHeaders serves the signed-in app, the only page allowed to load the
+// Cashfree checkout SDK and submit to its hosted checkout. Chrome enforces
+// form-action on redirect hops too, so both the gateway (sandbox/api) and the
+// checkout UI hosts (payments-test/payments) must be listed; the SDK injects
+// its loader styles, so style-src needs 'unsafe-inline'. The console stays on
+// StaticHeaders.
+func AppHeaders(c *gin.Context) {
+	c.Header("Content-Security-Policy", "default-src 'self'; img-src 'self' https:; script-src 'self' https://sdk.cashfree.com; style-src 'self' 'unsafe-inline'; frame-src 'self' https://sdk.cashfree.com; base-uri 'none'; form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com https://payments-test.cashfree.com https://payments.cashfree.com; frame-ancestors 'none'")
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Referrer-Policy", "same-origin")
+	c.Header("Cache-Control", "no-cache")
+	c.Next()
+}

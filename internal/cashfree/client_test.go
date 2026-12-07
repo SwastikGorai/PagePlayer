@@ -146,7 +146,7 @@ func TestCreateSubscriptionRequest(t *testing.T) {
 	body := rt.bodies[0]
 	for _, want := range []string{
 		`"subscription_id":"pp-sub-1"`, `"customer_email":"a@example.com"`, `"customer_phone":"+15550001111"`,
-		`"plan_id":"pp-plan-pro-500-1"`, `"subscription_first_charge_time":"2026-12-13 10:00:00"`,
+		`"plan_id":"pp-plan-pro-500-1"`, `"subscription_first_charge_time":"2026-12-13T10:00:00Z"`,
 		`"return_url":"http://pod.test/app/?billing=return"`,
 	} {
 		if !strings.Contains(body, want) {

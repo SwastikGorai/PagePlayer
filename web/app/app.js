@@ -1,6 +1,6 @@
-import { action, cap, card, chip, client, dialog, docsLinks, form, h, mount, notify, num, route, sentence, shell, size, stopPolling, table } from '/ui/ui.js';
+import { action, cap, card, chip, client, dialog, docsLinks, every, form, h, mount, notify, num, route, sentence, shell, size, stopPolling, table } from '/ui/ui.js';
 import { secretPanel, siteView } from '/ui/site.js';
-import { billingBanner, billingView, planFacts, planPrice } from '/ui/billing.js';
+import { billingBanner, billingView, handleBillingReturn, planFacts, planPrice } from '/ui/billing.js';
 
 let me = null;
 let fresh = null;
@@ -217,10 +217,13 @@ function revalidate(id) {
   }).catch((err) => { if (err.status === 401) { shellFor = null; shellView = null; render(); } });
 }
 
-async function billingPage() {
+async function billingPage(opts = {}) {
   let billing, plans;
   try {
-    [billing, plans] = await Promise.all([api('GET', '/v1/me/billing'), api('GET', '/v1/plans')]);
+    [billing, plans] = await Promise.all([
+      api('GET', '/v1/me/billing' + (opts.reconcile ? '?reconcile=1' : '')),
+      api('GET', '/v1/plans'),
+    ]);
   } catch (err) {
     if (err.status === 404) return location.hash = '#/'; // billing turned off since the nav was drawn
     throw err;
@@ -231,6 +234,9 @@ async function billingPage() {
       billing, plans: plans.plans, billingOn: plans.billing, me, api,
       refresh: async () => { me = null; await render(); },
     }));
+  // each tick re-enters render(), which stops the poll first; a status that
+  // is no longer pending_auth simply never re-arms it
+  if (billing.status === 'pending_auth') every(2000, () => render().catch(() => {}));
 }
 
 function accountPage() {
@@ -271,7 +277,7 @@ async function logout() {
   render();
 }
 
-async function render() {
+async function render(opts) {
   const [page = '', id, tab, setting] = route(location.hash);
   if (page === 'sites' && id && shellFor === id) {
     shellView.show(tab, setting);
@@ -298,7 +304,7 @@ async function render() {
     if (page === 'reset') return resetPage(id);
     if (page === 'sites' && id) return await sitePage(id, tab, setting);
     if (page === 'account') return accountPage();
-    if (page === 'billing' && me.billing && me.billing.on) return await billingPage();
+    if (page === 'billing' && me.billing && me.billing.on) return await billingPage(opts);
     const sites = await api('GET', '/v1/me/sites');
     return page === 'sites' ? sitesPage(sites) : overview(sites);
   } catch (err) {
@@ -310,4 +316,4 @@ async function render() {
 }
 
 addEventListener('hashchange', render);
-render();
+if (!(await handleBillingReturn({ render }))) render();
