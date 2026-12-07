@@ -72,6 +72,9 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		v1.GET("/lookup", h.limiter.PerIP(), h.Lookup)
 		v1.POST("/sites/:id/revalidate", h.limiter.PerIP(), h.Revalidate)
 	}
+	if h.svc.Cfg.BillingOn {
+		v1.POST("/billing/webhook", h.BillingWebhook)
+	}
 
 	v1.GET("/plans", h.PublicPlans)
 

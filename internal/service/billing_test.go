@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SwastikGorai/PagePlayer/internal/cashfree"
 	"github.com/SwastikGorai/PagePlayer/internal/mailer"
 	"github.com/SwastikGorai/PagePlayer/internal/store"
 	"github.com/SwastikGorai/PagePlayer/internal/store/storetest"
@@ -126,6 +127,8 @@ func TestStartTrialConvertsAbandonedCheckout(t *testing.T) {
 	a := verified(t, db, "a@test")
 	pending := "pp-" + a.ID + "-1"
 	price := 500
+	cf := cashfree.NewFake("")
+	s.Cashfree = cf
 	storetest.BillingRow(t, db, store.BillingRow{
 		AccountID: a.ID, PlanID: free.ID, Status: store.BillingPending,
 		PendingSubscriptionID: &pending, PendingPlanID: &pro.ID, PendingPriceCents: &price,
@@ -135,11 +138,33 @@ func TestStartTrialConvertsAbandonedCheckout(t *testing.T) {
 		t.Fatal(err)
 	}
 	row, _ := db.BillingRowByAccount(bctx, a.ID)
-	if row.Status != store.BillingTrial || row.PendingSubscriptionID != nil {
+	if row.Status != store.BillingTrial || row.PendingSubscriptionID != nil || len(row.CancelRetryIDs) != 0 {
 		t.Fatalf("converted row = %+v", row)
 	}
-	// no Cashfree client yet: the abandoned mandate joins the retry list
-	if len(row.CancelRetryIDs) != 1 || row.CancelRetryIDs[0] != pending {
+	if len(cf.Cancelled) != 1 || cf.Cancelled[0] != pending {
+		t.Fatalf("cancelled = %v", cf.Cancelled)
+	}
+}
+
+func TestStartTrialKeepsFailedCancelForRetry(t *testing.T) {
+	s, db := billingService(t)
+	free, _ := db.PlanBySlug(bctx, "free")
+	pro := syncedPro(t, db)
+	a := verified(t, db, "a@test")
+	pending := "pp-" + a.ID + "-1"
+	cf := cashfree.NewFake("")
+	cf.CancelErr = errors.New("cashfree is down")
+	s.Cashfree = cf
+	storetest.BillingRow(t, db, store.BillingRow{
+		AccountID: a.ID, PlanID: free.ID, Status: store.BillingPending,
+		PendingSubscriptionID: &pending, PendingPlanID: &pro.ID,
+	})
+
+	if err := s.StartTrial(bctx, a, pro.ID); err != nil {
+		t.Fatal(err)
+	}
+	row, _ := db.BillingRowByAccount(bctx, a.ID)
+	if row.Status != store.BillingTrial || len(row.CancelRetryIDs) != 1 || row.CancelRetryIDs[0] != pending {
 		t.Fatalf("retry list = %v", row.CancelRetryIDs)
 	}
 }

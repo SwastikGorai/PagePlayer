@@ -90,6 +90,30 @@ paths:
         "401": {description: Invalid site secret}
         "403": {description: Unregistered domain or suspended site}
         "429": {description: New-post cap reached}
+  /v1/billing/webhook:
+    post:
+      summary: Cashfree webhook receiver
+      description: >
+        Authenticated by the x-webhook-signature header — Base64 HMAC-SHA256
+        of the timestamp followed by the raw body — plus a 5-minute timestamp
+        window; never by session. Duplicate deliveries are accepted and commit
+        once. Unknown ids, unknown types and payload-version mismatches answer
+        200 with applied=false so Cashfree stops retrying; only a failed commit
+        answers 5xx and is retried. Only when subscription billing is on.
+      parameters:
+        - {name: x-webhook-timestamp, in: header, required: true, schema: {type: string}}
+        - {name: x-webhook-signature, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: The Cashfree event, pinned to payload version 2025-01-01
+      responses:
+        "200": {description: "Processed, already processed, or deliberately skipped (applied=false)"}
+        "400": {description: Missing headers, bad signature, or a timestamp outside the 5-minute window; nothing recorded}
+        "404": {description: Billing is off on this instance}
   /v1/auth/signup:
     post:
       summary: Create a customer account and sign in

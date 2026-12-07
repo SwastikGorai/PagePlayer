@@ -3,9 +3,11 @@ package api
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
+	"github.com/SwastikGorai/PagePlayer/internal/cashfree"
 	"github.com/SwastikGorai/PagePlayer/internal/extract"
 	"github.com/SwastikGorai/PagePlayer/internal/mailer"
 	"github.com/SwastikGorai/PagePlayer/internal/queue"
@@ -22,7 +24,7 @@ func setupBilling(t *testing.T) *env {
 	blobs := store.NewMem()
 	s := &service.Service{
 		DB: db, Queue: q, Blobs: blobs, Submit: &worker.Submitter{DB: db, Queue: q, DefaultCap: 3},
-		Fetcher: &extract.Fetcher{AllowPrivate: true},
+		Fetcher: &extract.Fetcher{AllowPrivate: true}, Cashfree: cashfree.NewFake("test-webhook-secret"),
 		Cfg: service.Config{PublicBaseURL: "http://pod.test", AudioBaseURL: "http://audio.test/audio", PlaybackMode: "auto",
 			RevalidateTTL: time.Hour, Version: "test", SignupMode: "open", SessionTTL: time.Hour,
 			BillingOn: true, BillingTrial: 7 * 24 * time.Hour, BillingGrace: 72 * time.Hour},
@@ -214,6 +216,41 @@ func accountIDOf(e *env, cookie string) string {
 	return me["id"].(string)
 }
 
+func TestBillingWebhook(t *testing.T) {
+	e := setupBilling(t)
+	a := e.signup("a@example.com")
+	body := `{"type":"SUBSCRIPTION_STATUS","data":{"subscription_id":"pp-` + accountIDOf(e, a) + `-1"}}`
+	now := strconv.FormatInt(time.Now().Unix(), 10)
+	signed := func(secret, timestamp, body string) []string {
+		return []string{"x-webhook-timestamp", timestamp, "x-webhook-signature", cashfree.Signature(secret, timestamp, body)}
+	}
+
+	if status, resp := e.call("POST", "/v1/billing/webhook", "", body, signed("test-webhook-secret", now, body)...); status != http.StatusOK {
+		t.Fatalf("signed webhook = %d %v", status, resp)
+	}
+	if status, resp := e.call("POST", "/v1/billing/webhook", "", body, signed("test-webhook-secret", now, body)...); status != http.StatusOK {
+		t.Fatalf("replayed webhook = %d %v", status, resp)
+	}
+
+	old := strconv.FormatInt(time.Now().Add(-10*time.Minute).Unix(), 10)
+	for _, tc := range []struct {
+		name    string
+		body    string
+		headers []string
+	}{
+		{"wrong secret", body, signed("other", now, body)},
+		{"tampered body", body + " ", signed("test-webhook-secret", now, body)},
+		{"stale timestamp", body, signed("test-webhook-secret", old, body)},
+		{"missing headers", body, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if status, resp := e.call("POST", "/v1/billing/webhook", "", tc.body, tc.headers...); status != http.StatusBadRequest {
+				t.Fatalf("status = %d %v", status, resp)
+			}
+		})
+	}
+}
+
 func TestBillingRoutesStayOffWithoutCashfree(t *testing.T) {
 	e := setup(t)
 	a := e.signup("a@example.com")
@@ -222,5 +259,8 @@ func TestBillingRoutesStayOffWithoutCashfree(t *testing.T) {
 	}
 	if status, _ := e.as(a, "GET", "/v1/me/billing", ""); status != http.StatusNotFound {
 		t.Fatalf("billing view with billing off = %d, want 404", status)
+	}
+	if status, _ := e.call("POST", "/v1/billing/webhook", "", `{}`); status != http.StatusNotFound {
+		t.Fatalf("webhook with billing off = %d, want 404", status)
 	}
 }

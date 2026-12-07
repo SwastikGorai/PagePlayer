@@ -23,3 +23,17 @@ func (h *Handlers) BillingPreview(c *gin.Context) {
 	preview, err := h.svc.BillingPreview(c.Request.Context(), account(c), c.Query("plan_id"))
 	h.reply(c, http.StatusOK, preview, err)
 }
+
+func (h *Handlers) BillingWebhook(c *gin.Context) {
+	body, err := c.GetRawData()
+	if err != nil {
+		writeError(c, http.StatusBadRequest, "unreadable webhook body")
+		return
+	}
+	err = h.svc.VerifyWebhook(c.GetHeader("x-webhook-timestamp"), string(body), c.GetHeader("x-webhook-signature"))
+	if err != nil {
+		writeError(c, http.StatusBadRequest, "invalid webhook signature")
+		return
+	}
+	c.Status(http.StatusOK)
+}

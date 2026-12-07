@@ -78,7 +78,14 @@ func (s *Service) trialFallback(ctx context.Context, account store.Account) stri
 
 // Best-effort mandate cancellation; false means the id joins the retry list.
 func (s *Service) cancelMandate(ctx context.Context, subscriptionID string) bool {
-	return false // the Cashfree client arrives with subscribe
+	return s.Cashfree != nil && s.Cashfree.CancelSubscription(ctx, subscriptionID) == nil
+}
+
+func (s *Service) VerifyWebhook(timestamp, body, signature string) error {
+	if s.Cashfree == nil {
+		return errors.New("billing is off")
+	}
+	return s.Cashfree.VerifyWebhook(timestamp, body, signature)
 }
 
 type NextCharge struct {
