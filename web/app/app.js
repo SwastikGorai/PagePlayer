@@ -225,7 +225,7 @@ async function billingPage(opts = {}) {
       api('GET', '/v1/plans'),
     ]);
   } catch (err) {
-    if (err.status === 404) return location.hash = '#/'; // billing turned off since the nav was drawn
+    if (err.status === 404) return location.hash = '#/';
     throw err;
   }
   mount(
@@ -234,8 +234,6 @@ async function billingPage(opts = {}) {
       billing, plans: plans.plans, billingOn: plans.billing, me, api,
       refresh: async () => { me = null; await render(); },
     }));
-  // each tick re-enters render(), which stops the poll first; a status that
-  // is no longer pending_auth simply never re-arms it
   if (billing.status === 'pending_auth') every(2000, () => render().catch(() => {}));
 }
 

@@ -2,8 +2,6 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { billingBanner, billingView, handleBillingReturn, planPrice, price, subscribeDialog } from './billing.js';
 
-// A DOM just complete enough for h(), action() and notify(): billing.js and
-// the ui.js kit it uses never touch anything richer at render time.
 class El {
   constructor(tag) {
     this.tagName = tag.toUpperCase();
@@ -157,7 +155,7 @@ test('starting a trial posts once and refreshes once', async () => {
   const btn = button(root, 'Start 7-day free trial');
 
   const first = btn.click();
-  const blocked = btn.click(); // a second click while the request is in flight
+  const blocked = btn.click();
   await blocked;
   assert.equal(api.calls.length, 1);
   assert.deepEqual(api.calls[0], { method: 'POST', path: '/v1/me/billing/trial', body: { plan_id: pro.id } });
@@ -269,8 +267,7 @@ test('the subscribe dialog previews, posts and opens the checkout', async () => 
     };
     try {
       const flow = subscribeDialog({ plan: pro, api, refresh: () => {} });
-      await new Promise((resolve) => { setImmediate(resolve); }); // let the preview land and the dialog mount
-      // the preview lands before the dialog posts anything
+      await new Promise((resolve) => { setImmediate(resolve); });
       assert.equal(api.calls.length, 1);
       assert.equal(api.calls[0].path, `/v1/me/billing/preview?plan_id=${pro.id}`);
       assert.match(document.body.textContent, /First charge: on .* — \$5\.00\./);
@@ -280,7 +277,7 @@ test('the subscribe dialog previews, posts and opens the checkout', async () => 
       name.value = 'A';
       phone.value = '+15550001111';
       document.body.querySelectorAll('form')[0].listeners.submit[0]({ preventDefault() {} });
-      mock.timers.tick(250); // the dialog's close transition
+      mock.timers.tick(250);
       await flow;
       assert.deepEqual(api.calls[1], { method: 'POST', path: '/v1/me/billing/subscribe',
         body: { plan_id: 'pro-1', name: 'A', phone: '+15550001111' } });

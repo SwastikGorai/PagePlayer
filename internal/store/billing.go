@@ -9,8 +9,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// granted (operator comp) and revoked (operator cutoff) are terminal.
-// A subscribe writes pending columns only, never a status.
 const (
 	BillingGranted  = "granted"
 	BillingTrial    = "trial"
@@ -30,7 +28,6 @@ var (
 	ErrPlanInUse          = errors.New("store: the plan is referenced by billing rows")
 )
 
-// One row per account; no row means never trialed and never subscribed.
 type BillingRow struct {
 	ID                    string     `db:"id" json:"id"`
 	AccountID             string     `db:"account_id" json:"account_id"`
@@ -60,8 +57,6 @@ type BillingRow struct {
 	UpdatedAt             time.Time  `db:"updated_at" json:"updated_at"`
 }
 
-// An abandoned checkout: a subscribe that never reached a mandate.
-// Such a row converts to a trial; the §5 matrix rejects everything else.
 func (r BillingRow) Fresh() bool {
 	return r.Status == BillingPending && r.SubscriptionID == nil &&
 		r.MandateChargedAt == nil && r.CurrentPeriodEnd == nil && r.TrialEndsAt == nil
@@ -73,10 +68,6 @@ func (db *DB) BillingRowByAccount(ctx context.Context, accountID string) (Billin
 	return one[BillingRow](ctx, db, `SELECT * FROM billing_subscriptions WHERE account_id = $1`, accountID)
 }
 
-// Starts the trial on a missing row or converts an abandoned checkout and
-// moves the account onto the paid plan, in one transaction. retryPending is
-// the abandoned checkout's mandate whose Cashfree cancellation failed; it
-// joins the retry list for the sweeper.
 func (db *DB) BeginBillingTrial(ctx context.Context, accountID, planID, fallbackPlanID string, trialEnds time.Time, retryPending string) (BillingRow, error) {
 	tx, err := db.Pool.Begin(ctx)
 	if err != nil {
@@ -117,7 +108,7 @@ func (db *DB) BeginBillingTrial(ctx context.Context, accountID, planID, fallback
 	}
 	if saved, err = pgx.CollectExactlyOneRow(rows, pgx.RowToStructByName[BillingRow]); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return BillingRow{}, ErrBillingNotEligible // a racing request started the trial first
+			return BillingRow{}, ErrBillingNotEligible
 		}
 		return BillingRow{}, err
 	}
@@ -128,14 +119,10 @@ func (db *DB) BeginBillingTrial(ctx context.Context, accountID, planID, fallback
 	return saved, tx.Commit(ctx)
 }
 
-// The fresh-pending window: a double-click guard, nothing more.
 const BillingPendingSupersede = time.Minute
 
 var ErrPlanUnsynced = errors.New("store: the plan is not synced to cashfree")
 
-// subscribeEligible is the row-state gate for a new checkout: an active row
-// only ever takes a replacement, a pending checkout must be stale enough to
-// supersede, and operator states never take one.
 func subscribeEligible(row BillingRow, replace bool) bool {
 	switch row.Status {
 	case BillingTrial, BillingEnded, BillingCanceled, BillingExpired, BillingPastDue:
@@ -149,11 +136,6 @@ func subscribeEligible(row BillingRow, replace bool) bool {
 	return false
 }
 
-// The subscribe write: pending columns only — status, the live mandate and
-// every user-facing date are untouched until Cashfree confirms. The synced
-// plan and its price are read in the same transaction, so a concurrent
-// re-sync cannot split what Cashfree bills from what the row snapshots.
-// Returns the saved row, the Cashfree plan id and the price it bills.
 func (db *DB) BeginBillingSubscribe(ctx context.Context, accountID, planID, subscriptionID, phone string,
 	firstCharge *time.Time, replace bool, retryPending string) (BillingRow, string, int, error) {
 	tx, err := db.Pool.Begin(ctx)
@@ -208,9 +190,6 @@ func (db *DB) BeginBillingSubscribe(ctx context.Context, accountID, planID, subs
 	return saved, cfPlanID, cfPrice, tx.Commit(ctx)
 }
 
-// Clears an in-flight checkout — only when the pending id still matches, so a
-// newer checkout survives — and deletes a fresh row that never got further.
-// Idempotent: nothing pending is not an error.
 func (db *DB) ClearBillingPending(ctx context.Context, accountID, subscriptionID string) error {
 	tag, err := db.Pool.Exec(ctx, `
 		DELETE FROM billing_subscriptions WHERE account_id = $1 AND pending_subscription_id = $2
@@ -227,8 +206,6 @@ func (db *DB) ClearBillingPending(ctx context.Context, accountID, subscriptionID
 	return err
 }
 
-// A cancellation Cashfree refused: the mandate stays listed until the
-// sweeper or a webhook confirms it dead. An id already listed is a no-op.
 func (db *DB) AppendBillingCancelRetry(ctx context.Context, accountID, subscriptionID string) error {
 	_, err := db.Pool.Exec(ctx, `
 		UPDATE billing_subscriptions SET cancel_retry_ids = array_append(cancel_retry_ids, $2), updated_at = now()
@@ -236,17 +213,12 @@ func (db *DB) AppendBillingCancelRetry(ctx context.Context, accountID, subscript
 	return err
 }
 
-// Records which Cashfree plan the billing amount follows. The write only
-// lands while the local price still matches the one that was published, so a
-// re-sync can never point the row at an amount the plan no longer has.
 func (db *DB) SavePlanSync(ctx context.Context, planID, cashfreePlanID string, priceCents int) (Plan, error) {
 	return one[Plan](ctx, db, `
 		UPDATE plans SET cashfree_plan_id = $2, cashfree_plan_price_cents = $3
 		WHERE id = $1 AND price_cents = $3 RETURNING *`, planID, cashfreePlanID, priceCents)
 }
 
-// Operator to-dos. The account id has no FK on purpose: the alert outlives
-// the deleted account row.
 type BillingAlert struct {
 	ID             int64      `db:"id" json:"id"`
 	Kind           string     `db:"kind" json:"kind"`

@@ -85,7 +85,6 @@ func TestVerifyWebhook(t *testing.T) {
 			}
 		})
 	}
-	// just inside the window
 	err := verifyWebhook("whsec_test", itoa(now-4*60), body, Signature("whsec_test", itoa(now-4*60), body))
 	if err != nil {
 		t.Fatalf("4 minutes old = %v", err)
@@ -163,8 +162,6 @@ func TestCreateSubscriptionRequest(t *testing.T) {
 		t.Fatalf("path = %s", rt.paths[0])
 	}
 
-	// without a first charge time the field is omitted: Cashfree charges as
-	// soon as the mandate is active
 	if _, err := c.CreateSubscription(context.Background(), SubscriptionInput{
 		SubscriptionID: "pp-sub-2", PlanID: "p", PlanName: "Pro", Currency: "USD", AmountCents: 500,
 		CustomerEmail: "b@example.com", CustomerPhone: "+15550001112",

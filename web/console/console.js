@@ -130,7 +130,7 @@ async function plans(id) {
       form(fields, {
         submit: id === 'new' ? 'Create plan' : 'Save plan',
         onSubmit: async (v) => {
-          if (!v.price_cents) delete v.price_cents; // 0 leaves the plan unpriced
+          if (!v.price_cents) delete v.price_cents;
           if (id === 'new') { await api('POST', '/admin/plans', v); location.hash = '#/plans'; }
           else { await api('PATCH', `/admin/plans/${id}`, v); await render(); }
         },
@@ -147,8 +147,6 @@ async function plans(id) {
     h('p', null, h('a', { class: 'btn', href: '#/plans/new', text: 'New plan' })));
 }
 
-// The Cashfree sync line: a priced plan needs a published twin before anyone
-// can subscribe, and a price edit unsyncs until this runs again.
 function cashfreePlan(plan, id) {
   if (plan.price_cents == null) return null;
   if (plan.cashfree_plan_price_cents != null) {

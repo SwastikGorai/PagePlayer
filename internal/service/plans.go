@@ -13,7 +13,6 @@ import (
 	"github.com/SwastikGorai/PagePlayer/internal/store"
 )
 
-// optional tells a JSON null apart from an absent field.
 type optional[T any] struct {
 	set   bool
 	value *T
@@ -172,7 +171,7 @@ func (s *Service) PublicPlans(ctx context.Context) (PublicPlans, error) {
 	}
 	trialDays := 0
 	if s.Cfg.BillingOn {
-		trialDays = int(math.Ceil(s.Cfg.BillingTrial.Hours() / 24)) // 36h is a 2-day trial, not 1
+		trialDays = int(math.Ceil(s.Cfg.BillingTrial.Hours() / 24))
 		if s.Cfg.BillingTrial <= 0 {
 			trialDays = 7
 		}
@@ -250,8 +249,6 @@ func (s *Service) UpdateAccount(ctx context.Context, id string, in AccountInput)
 	if err != nil {
 		return view, fail(Invalid, "plan_id is not a plan")
 	}
-	// Priced plans enter through a subscription or a grant; a bare plan_id
-	// write would fall back in the guard the moment it landed.
 	if plan.PriceCents != nil && planID != view.PlanID {
 		return view, fail(Invalid, "priced plans are assigned by the billing grant flow")
 	}

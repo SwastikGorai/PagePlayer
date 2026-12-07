@@ -17,14 +17,10 @@ const (
 	billingFCDMinLead = 48 * time.Hour
 )
 
-// Cashfree requires a phone for every subscription mandate.
 var phonePattern = regexp.MustCompile(`^\+?[0-9]{7,15}$`)
 
 var errTrialUsed = fail(Conflict, "this account already used its trial or has a subscription")
 
-// Starts the 7-day trial: the row and accounts.plan_id only; no Cashfree call.
-// Eligibility per the §5 matrix — no row, or a fresh abandoned checkout that
-// converts; everything else refuses.
 func (s *Service) StartTrial(ctx context.Context, account store.Account, planID string) error {
 	if err := checkID(planID); err != nil {
 		return err
@@ -70,8 +66,6 @@ func (s *Service) StartTrial(ctx context.Context, account store.Account, planID 
 	return nil
 }
 
-// The plan the guard falls back to when the trial lapses: the plan the account
-// is on now, when that one is unpriced; the default plan otherwise.
 func (s *Service) trialFallback(ctx context.Context, account store.Account) string {
 	if plan, err := s.DB.PlanByID(ctx, account.PlanID); err == nil && plan.PriceCents == nil {
 		return plan.ID
@@ -82,7 +76,6 @@ func (s *Service) trialFallback(ctx context.Context, account store.Account) stri
 	return ""
 }
 
-// Best-effort mandate cancellation; false means the id joins the retry list.
 func (s *Service) cancelMandate(ctx context.Context, subscriptionID string) bool {
 	return s.Cashfree != nil && s.Cashfree.CancelSubscription(ctx, subscriptionID) == nil
 }
@@ -91,7 +84,7 @@ type SubscribeInput struct {
 	PlanID string `json:"plan_id"`
 	Name   string `json:"name"`
 	Phone  string `json:"phone"`
-	Intent string `json:"intent"` // "replace": a new card for a live subscription
+	Intent string `json:"intent"`
 }
 
 type SubscribeView struct {
@@ -101,10 +94,6 @@ type SubscribeView struct {
 	NextChargeApprox bool       `json:"next_charge_approx"`
 }
 
-// Subscribe opens a hosted checkout: pending columns only — status, the live
-// mandate and every user-facing date stay untouched until Cashfree confirms.
-// The write happens before the Cashfree call, so no event can arrive for a
-// subscription that does not exist; a failed call cleans up after itself.
 func (s *Service) Subscribe(ctx context.Context, account store.Account, in SubscribeInput) (SubscribeView, error) {
 	var out SubscribeView
 	if err := checkID(in.PlanID); err != nil {
@@ -131,8 +120,6 @@ func (s *Service) Subscribe(ctx context.Context, account store.Account, in Subsc
 	if err == nil && !subscribeAllowed(row, in.Intent == "replace") {
 		return out, subscribeRefusal(row)
 	}
-	// A stale checkout is superseded: cancel it best-effort first, a failure
-	// joins the retry list inside the write.
 	var retryPending string
 	if err == nil && row.PendingSubscriptionID != nil && stalePending(row) {
 		if !s.cancelMandate(ctx, *row.PendingSubscriptionID) {
@@ -160,7 +147,7 @@ func (s *Service) Subscribe(ctx context.Context, account store.Account, in Subsc
 		CustomerPhone: phone, FirstChargeTime: fcd, ReturnURL: s.billingReturnURL(),
 	})
 	if err != nil {
-		s.DB.ClearBillingPending(ctx, account.ID, subID) // best-effort: the user may retry at once
+		s.DB.ClearBillingPending(ctx, account.ID, subID)
 		return out, err
 	}
 	out.SessionID, out.CFEnv = session.SessionID, s.Cfg.CashfreeEnv
@@ -204,10 +191,6 @@ func (s *Service) billingReturnURL() string {
 	return strings.TrimRight(s.Cfg.PublicBaseURL, "/") + "/app/?billing=return"
 }
 
-// SyncPlan publishes the plan's price at Cashfree. Plan ids are versioned and
-// never reused: every sync mints pp-plan-<slug>-<price>-<n> with a monotonic
-// n, so re-syncing after any edit is always safe. The write only lands while
-// the local price still matches what was published.
 func (s *Service) SyncPlan(ctx context.Context, id string) (store.Plan, error) {
 	if err := checkID(id); err != nil {
 		return store.Plan{}, err
@@ -226,8 +209,6 @@ func (s *Service) SyncPlan(ctx context.Context, id string) (store.Plan, error) {
 	if err := s.Cashfree.CreatePlan(ctx, cfID, plan.Name, *plan.PriceCents, s.Cfg.CashfreeCurrency); err != nil {
 		return store.Plan{}, err
 	}
-	// A failed write below leaves an unreferenced Cashfree plan behind: ids
-	// are never reused, so the next sync simply mints a higher one.
 	saved, err := s.DB.SavePlanSync(ctx, plan.ID, cfID, *plan.PriceCents)
 	if err != nil {
 		if errors.Is(err, store.ErrNoRow) {
@@ -238,8 +219,6 @@ func (s *Service) SyncPlan(ctx context.Context, id string) (store.Plan, error) {
 	return saved, nil
 }
 
-// planVersion reads the monotonic counter off the current id, when it carries
-// one: pp-plan-<slug>-<price>-<n>.
 func planVersion(cfID *string, slug string) int {
 	if cfID == nil {
 		return 0
@@ -252,10 +231,6 @@ func planVersion(cfID *string, slug string) int {
 	return n
 }
 
-// CancelCheckout is the user's back-out button: it drops only the pending
-// checkout, never the live subscription. A cancel Cashfree refuses keeps the
-// checkout pending and listed for retry, and fails so the interface can say
-// so; nothing pending is an idempotent no-op.
 func (s *Service) CancelCheckout(ctx context.Context, account store.Account) error {
 	if !s.Cfg.BillingOn {
 		return errNotFound
@@ -356,8 +331,6 @@ func (s *Service) billingGrace() time.Duration {
 	return s.Cfg.BillingGrace
 }
 
-// The display derivation: every lapsed window renders ended; granted and
-// revoked always render as themselves.
 func billingDisplayStatus(row store.BillingRow, now time.Time, buffer, grace time.Duration) string {
 	until := func(t *time.Time, extra time.Duration) bool { return t != nil && !t.Add(extra).Before(now) }
 	switch row.Status {
@@ -436,8 +409,6 @@ func (s *Service) BillingPreview(ctx context.Context, account store.Account, pla
 	return out, nil
 }
 
-// The end of the period already granted: the truthful period while it runs,
-// or the trial end while the trial runs, whichever is later.
 func firstChargeBase(row store.BillingRow, now time.Time) *time.Time {
 	var base *time.Time
 	if row.CurrentPeriodEnd != nil && row.CurrentPeriodEnd.After(now) {
@@ -450,8 +421,6 @@ func firstChargeBase(row store.BillingRow, now time.Time) *time.Time {
 	return base
 }
 
-// The first charge never lands earlier than the granted period's end, and no
-// earlier than the minimum lead Cashfree can schedule a debit for.
 func nextCharge(base *time.Time, now time.Time) (*time.Time, bool) {
 	if base == nil {
 		return nil, true

@@ -199,10 +199,10 @@ func TestBillingAlertLifecycle(t *testing.T) {
 func TestLazyGuardTruthTable(t *testing.T) {
 	now := time.Now()
 	future, past := now.Add(24*time.Hour), now.Add(-72*time.Hour)
-	soon := now.Add(-47 * time.Hour)        // inside the 48h buffer
-	recent := now.Add(-49 * time.Hour)      // outside it
-	withinGrace := now.Add(-71 * time.Hour) // inside the 72h grace
-	pastGrace := now.Add(-73 * time.Hour)   // outside it
+	soon := now.Add(-47 * time.Hour)
+	recent := now.Add(-49 * time.Hour)
+	withinGrace := now.Add(-71 * time.Hour)
+	pastGrace := now.Add(-73 * time.Hour)
 
 	cases := []struct {
 		name          string
@@ -391,7 +391,6 @@ func TestBeginBillingTrialRace(t *testing.T) {
 	}
 }
 
-
 func synced(t *testing.T, db *store.DB, slug string, price int) store.Plan {
 	t.Helper()
 	plan, _, err := db.SavePlan(ctx, store.Plan{Slug: slug, Name: slug, IsPublic: true, MaxSites: 3, PriceCents: cents(price)})
@@ -407,7 +406,6 @@ func TestBeginBillingSubscribe(t *testing.T) {
 	pro := synced(t, db, "pro", 500)
 	future := time.Now().Add(20 * 24 * time.Hour).Round(time.Microsecond)
 
-	// fresh account: a pending_auth row, the account plan stays where it was
 	a := account(t, db, "a@test")
 	row, cfPlanID, price, err := db.BeginBillingSubscribe(ctx, a.ID, pro.ID, "pp-a-1", "+15550001111", &future, false, "")
 	if err != nil || row.Status != store.BillingPending || row.PendingSubscriptionID == nil || *row.PendingSubscriptionID != "pp-a-1" {
@@ -424,7 +422,6 @@ func TestBeginBillingSubscribe(t *testing.T) {
 		t.Fatalf("account moved to %s", got.PlanID)
 	}
 
-	// trial row: pending columns written, status and plan untouched
 	b := account(t, db, "b@test")
 	insertRow(t, db, store.BillingRow{AccountID: b.ID, PlanID: pro.ID, FallbackPlanID: &free.ID,
 		Status: store.BillingTrial, TrialEndsAt: &future})
@@ -434,12 +431,11 @@ func TestBeginBillingSubscribe(t *testing.T) {
 		t.Fatalf("trial subscribe = %+v %v", row, err)
 	}
 
-	// eligibility, re-checked inside the lock
 	for i, tc := range []struct {
 		status  string
-		live    bool // has a live mandate
-		pending bool // has an in-flight checkout
-		stale   bool // age the pending checkout past the supersede window
+		live    bool
+		pending bool
+		stale   bool
 		replace bool
 		want    error
 	}{
@@ -477,7 +473,6 @@ func TestBeginBillingSubscribe(t *testing.T) {
 		}
 	}
 
-	// a retry-listed cancel rides along into the write
 	d := account(t, db, "d@test")
 	insertRow(t, db, store.BillingRow{AccountID: d.ID, PlanID: pro.ID, FallbackPlanID: &free.ID, Status: store.BillingEnded})
 	row, _, _, err = db.BeginBillingSubscribe(ctx, d.ID, pro.ID, "pp-d-1", "+15550001111", nil, false, "pp-owe-1")
@@ -485,7 +480,6 @@ func TestBeginBillingSubscribe(t *testing.T) {
 		t.Fatalf("retry ride-along = %+v %v", row, err)
 	}
 
-	// unsynced plan: refused
 	e := account(t, db, "e@test")
 	unsynced, _, err := db.SavePlan(ctx, store.Plan{Slug: "unsynced", Name: "U", IsPublic: true, PriceCents: cents(500)})
 	if err != nil {
@@ -501,7 +495,6 @@ func TestClearBillingPending(t *testing.T) {
 	pro := synced(t, db, "pro", 500)
 	future := time.Now().Add(20 * 24 * time.Hour).Round(time.Microsecond)
 
-	// a fresh row that never got further is deleted outright
 	a := account(t, db, "a@test")
 	insertRow(t, db, store.BillingRow{AccountID: a.ID, PlanID: pro.ID, Status: store.BillingPending,
 		PendingSubscriptionID: ptr("pp-a-1"), PendingPlanID: &pro.ID})
@@ -512,7 +505,6 @@ func TestClearBillingPending(t *testing.T) {
 		t.Fatalf("fresh row survived: %v", err)
 	}
 
-	// a real row only loses its pending columns, and only when the id matches
 	b := account(t, db, "b@test")
 	insertRow(t, db, store.BillingRow{AccountID: b.ID, PlanID: pro.ID, Status: store.BillingTrial,
 		TrialEndsAt: &future, PendingSubscriptionID: ptr("pp-b-1"), PendingPlanID: &pro.ID})
@@ -531,7 +523,6 @@ func TestClearBillingPending(t *testing.T) {
 		t.Fatalf("cleared = %+v", row)
 	}
 
-	// nothing pending: a no-op, not an error
 	if err := db.ClearBillingPending(ctx, b.ID, "pp-b-1"); err != nil {
 		t.Fatalf("idempotent clear = %v", err)
 	}
@@ -569,7 +560,6 @@ func TestSavePlanSync(t *testing.T) {
 		t.Fatalf("sync write = %+v %v", saved, err)
 	}
 
-	// a moved price refuses: the sync can never point at a stale amount
 	if _, err := db.SavePlanSync(ctx, plan.ID, "pp-plan-pro-500-2", 500); err != nil {
 		t.Fatalf("matching re-sync = %v", err)
 	}

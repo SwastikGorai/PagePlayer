@@ -64,17 +64,10 @@ const (
 		FROM accounts a JOIN plans p ON p.id = a.plan_id `
 )
 
-// BillingPeriodBuffer is how long access outlasts the displayed period end,
-// so a missed webhook never cuts a paying customer off.
 const BillingPeriodBuffer = 48 * time.Hour
 
-// DefaultBillingGrace is the past-due window the guard uses when BillingGrace
-// is unset; the service derives the displayed status from the same constants.
 const DefaultBillingGrace = 72 * time.Hour
 
-// The §7 lazy guard: an account keeps its priced plan while the billing row
-// grants access; otherwise it falls back to the plan the trial started from
-// (when that stayed unpriced) or the default plan.
 const billingGuard = `CASE
 		WHEN a.id IS NULL THEN NULL
 		WHEN cur.price_cents IS NULL OR b.status IS NOT NULL AND (
@@ -112,8 +105,6 @@ func (db *DB) Limits(ctx context.Context, siteID string, grace time.Duration) (L
 		WHERE s.id = $3`, intervalSeconds(BillingPeriodBuffer), intervalSeconds(billingGrace(grace)), siteID)
 }
 
-// EffectivePlan is the plan the guard resolves for an account: the priced plan
-// while the billing row grants access, the fallback otherwise.
 func (db *DB) EffectivePlan(ctx context.Context, accountID string, grace time.Duration) (Plan, error) {
 	return one[Plan](ctx, db, `
 		SELECT p.* FROM accounts a
@@ -194,11 +185,6 @@ func (db *DB) DefaultPlan(ctx context.Context) (Plan, error) {
 	return one[Plan](ctx, db, `SELECT * FROM plans WHERE is_default`)
 }
 
-// Saves the plan together with the pricing rules: the default plan never
-// carries a price; a first price grandfathers every account already on the
-// plan with a granted row; a price that changes (or goes away) leaves the
-// plan unsynced; unpricing is refused while billing rows reference it.
-// Returns the saved plan and the number of grandfathered accounts.
 func (db *DB) SavePlan(ctx context.Context, p Plan) (Plan, int, error) {
 	tx, err := db.Pool.Begin(ctx)
 	if err != nil {
@@ -237,8 +223,6 @@ func (db *DB) SavePlan(ctx context.Context, p Plan) (Plan, int, error) {
 		p.CashfreePlanID, p.CashfreePlanPriceCents = old.CashfreePlanID, old.CashfreePlanPriceCents
 	}
 	if hadRow && old.PriceCents != nil && p.PriceCents != nil && *old.PriceCents != *p.PriceCents {
-		// Unsynced until re-synced. The id stays behind as the version
-		// counter, so synced ids are never reused after a price cycle.
 		p.CashfreePlanID, p.CashfreePlanPriceCents = old.CashfreePlanID, nil
 	}
 	if p.PriceCents == nil {

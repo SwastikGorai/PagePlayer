@@ -93,7 +93,6 @@ func BillingRow(t *testing.T, db *store.DB, row store.BillingRow) store.BillingR
 	return saved
 }
 
-// Fakes the synced state: the plan is priced and purchasable.
 func SyncedPlan(t *testing.T, db *store.DB, plan store.Plan, priceCents int) store.Plan {
 	t.Helper()
 	cfID := "pp-plan-" + plan.Slug + "-" + strconv.Itoa(priceCents) + "-1"

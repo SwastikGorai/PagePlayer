@@ -2,8 +2,6 @@ package cashfree
 
 import "context"
 
-// Fake records what billing asked Cashfree to do. VerifyWebhook is real, so
-// webhook tests sign bodies with Signature and the same secret.
 type Fake struct {
 	WebhookSecret string
 	Err           error

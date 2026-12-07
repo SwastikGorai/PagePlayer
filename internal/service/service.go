@@ -71,12 +71,10 @@ type Config struct {
 
 	BlockedEmailDomains []string
 
-	BillingOn    bool
-	BillingTrial time.Duration
-	BillingGrace time.Duration
-	CashfreeEnv  string
-	// CashfreeCurrency is the ISO code the plan and mandate are priced in; USD
-	// by default, INR while the sandbox E2E runs without international cards.
+	BillingOn        bool
+	BillingTrial     time.Duration
+	BillingGrace     time.Duration
+	CashfreeEnv      string
 	CashfreeCurrency string
 }
 

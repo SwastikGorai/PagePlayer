@@ -332,8 +332,6 @@ func (s *Service) CreateSiteFor(ctx context.Context, account store.Account, in S
 	return s.createSite(ctx, in, &account.ID)
 }
 
-// The effective plan, not accounts.plan_id: a lapsed trial or subscription is
-// already enforced on its fallback here, not only in the worker.
 func (s *Service) planOf(ctx context.Context, accountID string) (store.Plan, error) {
 	return s.DB.EffectivePlan(ctx, accountID, s.Cfg.BillingGrace)
 }

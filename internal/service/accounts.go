@@ -243,9 +243,6 @@ func (s *Service) DeleteAccount(ctx context.Context, id string) error {
 	return lookup(s.DB.DeleteAccount(ctx, id))
 }
 
-// A mandate Cashfree may still charge: the live subscription, an unfinished
-// checkout, or a cancellation still owed on the retry list. Terminal rows keep
-// no charge path. The full cancel-on-delete flow lands in Phase 5.
 func billingMandateLive(row store.BillingRow) bool {
 	if row.PendingSubscriptionID != nil || len(row.CancelRetryIDs) > 0 {
 		return true

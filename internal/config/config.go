@@ -359,7 +359,7 @@ func (l *loader) currency(key string) string {
 	if v := strings.TrimSpace(l.str(key, "")); v != "" {
 		return strings.ToUpper(v)
 	}
-	return "USD" // the product currency; sandbox can override to INR while international cards await activation
+	return "USD"
 }
 
 func countSet(set ...bool) int {

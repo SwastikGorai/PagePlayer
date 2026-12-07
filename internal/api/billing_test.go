@@ -68,7 +68,6 @@ func TestTrialEndpoint(t *testing.T) {
 		t.Fatalf("unpriced plan = %d %v", status, body)
 	}
 
-	// a session without a verified address, once the server sends mail
 	b := e.signup("b@example.com")
 	e.s.Mail = mailer.NewFake()
 	if status, body := e.as(b, "POST", "/v1/me/billing/trial", `{"plan_id":"`+pro.ID+`"}`); status != http.StatusForbidden {
@@ -114,7 +113,6 @@ func TestBillingViewAndPreview(t *testing.T) {
 		t.Fatalf("preview of an unpriced plan = %d %v", status, preview)
 	}
 
-	// a lapsed trial reads trial_ended
 	if _, err := e.s.DB.Pool.Exec(ctx, `UPDATE billing_subscriptions SET trial_ends_at = now() - interval '1 day' WHERE account_id = (SELECT id FROM accounts WHERE email = 'a@example.com')`); err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +176,6 @@ func TestAdminPlanPricing(t *testing.T) {
 		t.Fatalf("pricing the default = %d %v", status, body)
 	}
 
-	// an account already on the plan is grandfathered by the first price
 	a := e.signup("a@example.com")
 	if err := e.s.DB.UpdateAccount(ctx, accountIDOf(e, a), proID, "active"); err != nil {
 		t.Fatal(err)
@@ -192,7 +189,6 @@ func TestAdminPlanPricing(t *testing.T) {
 		t.Fatalf("grandfathered row = %+v, %v", row, err)
 	}
 
-	// unpricing is refused while a non-granted row still references the plan
 	b := e.signup("b@example.com")
 	ends := time.Now().Add(24 * time.Hour)
 	storetest.BillingRow(t, e.s.DB, store.BillingRow{AccountID: accountIDOf(e, b), PlanID: proID,
@@ -201,7 +197,6 @@ func TestAdminPlanPricing(t *testing.T) {
 		t.Fatalf("unpricing a plan in use = %d %v", status, body)
 	}
 
-	// a granted row alone does not block unpricing
 	if _, err := e.s.DB.Pool.Exec(ctx, `DELETE FROM billing_subscriptions WHERE account_id = $1`, accountIDOf(e, b)); err != nil {
 		t.Fatal(err)
 	}
@@ -286,12 +281,10 @@ func TestSubscribeEndpoint(t *testing.T) {
 		t.Fatalf("subscribe view = %v", body)
 	}
 
-	// a fresh pending refuses a second checkout
 	if status, _ := e.as(a, "POST", "/v1/me/billing/subscribe", `{"plan_id":"`+pro.ID+`","phone":"+15550001111"}`); status != http.StatusConflict {
 		t.Fatalf("double subscribe = %d, want 409", status)
 	}
 
-	// validation and unknown plans
 	if status, _ := e.as(a, "POST", "/v1/me/billing/subscribe", `{"plan_id":"`+pro.ID+`"}`); status != http.StatusBadRequest {
 		t.Fatalf("missing phone = %d, want 400", status)
 	}
@@ -299,7 +292,6 @@ func TestSubscribeEndpoint(t *testing.T) {
 		t.Fatalf("bad plan = %d, want 404", status)
 	}
 
-	// the back-out button drops only the pending checkout
 	if status, body := e.as(a, "POST", "/v1/me/billing/checkout/cancel", `{}`); status != http.StatusOK {
 		t.Fatalf("checkout cancel = %d %v", status, body)
 	}
@@ -326,7 +318,6 @@ func TestSyncPlanEndpoint(t *testing.T) {
 		t.Fatalf("sync = %d %v", status, body)
 	}
 
-	// billing off: the route answers 404
 	plain := setup(t)
 	if status, _ := plain.admin("POST", "/admin/plans/"+plain.plan("free")["id"].(string)+"/cashfree", ""); status != http.StatusNotFound {
 		t.Fatalf("sync with billing off = %d, want 404", status)

@@ -258,7 +258,6 @@ func TestBillingPreview(t *testing.T) {
 	pro := syncedPro(t, db)
 	a := verified(t, db, "a@test")
 
-	// no row: the charge lands as soon as Cashfree can schedule it
 	out, err := s.BillingPreview(bctx, a, pro.ID)
 	if err != nil || out.NextChargeIso != nil || !out.NextChargeApprox || out.PriceCents != 500 {
 		t.Fatalf("preview without a row = %+v, %v", out, err)
@@ -273,7 +272,6 @@ func TestBillingPreview(t *testing.T) {
 		t.Fatalf("preview on a running trial = %+v, %v", out, err)
 	}
 
-	// the trial ends too soon: the first charge clamps to the minimum lead
 	ending := time.Now().Add(2 * time.Hour)
 	if _, err := db.Pool.Exec(bctx, `UPDATE billing_subscriptions SET trial_ends_at = $2 WHERE account_id = $1`, a.ID, ending); err != nil {
 		t.Fatal(err)
@@ -284,13 +282,11 @@ func TestBillingPreview(t *testing.T) {
 		t.Fatalf("preview on an ending trial = %+v, %v", out, err)
 	}
 
-	// no side effects: the preview leaves the row alone
 	after, _ := db.BillingRowByAccount(bctx, a.ID)
 	if !after.TrialEndsAt.Equal(*row.TrialEndsAt) || !after.UpdatedAt.Equal(row.UpdatedAt) {
 		t.Fatalf("the preview changed the row: %+v", after)
 	}
 
-	// a future paid period wins over nothing
 	b := verified(t, db, "b@test")
 	period := time.Now().Add(20 * 24 * time.Hour).Round(time.Microsecond)
 	storetest.BillingRow(t, db, store.BillingRow{AccountID: b.ID, PlanID: pro.ID,
@@ -450,7 +446,6 @@ func TestSubscribe(t *testing.T) {
 		t.Fatalf("subscription id = %s", in.SubscriptionID)
 	}
 
-	// a fresh pending refuses a second checkout (double-click guard)
 	if _, err := s.Subscribe(bctx, a, SubscribeInput{PlanID: pro.ID, Phone: "+15550001111"}); kindOf(err) != Conflict {
 		t.Fatalf("double subscribe = %v", err)
 	}
@@ -502,7 +497,6 @@ func TestSubscribeSupersede(t *testing.T) {
 		t.Fatalf("row = %+v", row)
 	}
 
-	// a cancel that fails keeps the old mandate on the retry list
 	failed := *row.PendingSubscriptionID
 	if _, err := db.Pool.Exec(bctx,
 		`UPDATE billing_subscriptions SET pending_started_at = now() - interval '2 minutes' WHERE account_id = $1`, a.ID); err != nil {
@@ -532,7 +526,6 @@ func TestSubscribeFailureCleansUp(t *testing.T) {
 		t.Fatalf("the fresh row survived a failed create: %v", err)
 	}
 
-	// an existing row only loses its pending columns
 	b := verified(t, db, "b@test")
 	if err := s.StartTrial(bctx, b, pro.ID); err != nil {
 		t.Fatal(err)
@@ -639,7 +632,6 @@ func TestCancelCheckout(t *testing.T) {
 	pro := syncedPro(t, db)
 	future := time.Now().Add(24 * time.Hour)
 
-	// a pending checkout is cancelled and cleared
 	a := verified(t, db, "a@test")
 	pending := "pp-" + a.ID + "-1"
 	storetest.BillingRow(t, db, store.BillingRow{AccountID: a.ID, PlanID: pro.ID, Status: store.BillingPending,
@@ -654,7 +646,6 @@ func TestCancelCheckout(t *testing.T) {
 		t.Fatalf("the fresh row survived: %v", err)
 	}
 
-	// a row with a life of its own only loses the pending columns
 	b := verified(t, db, "b@test")
 	pending = "pp-" + b.ID + "-1"
 	storetest.BillingRow(t, db, store.BillingRow{AccountID: b.ID, PlanID: pro.ID, Status: store.BillingTrial,
@@ -667,7 +658,6 @@ func TestCancelCheckout(t *testing.T) {
 		t.Fatalf("row after cancel = %+v", row)
 	}
 
-	// a cancel Cashfree refuses keeps the checkout and queues the retry
 	c := verified(t, db, "c@test")
 	pending = "pp-" + c.ID + "-1"
 	storetest.BillingRow(t, db, store.BillingRow{AccountID: c.ID, PlanID: pro.ID, Status: store.BillingTrial,
@@ -681,7 +671,6 @@ func TestCancelCheckout(t *testing.T) {
 		t.Fatalf("row after a failed cancel = %+v", row)
 	}
 
-	// nothing in flight: an idempotent no-op
 	if err := s.CancelCheckout(bctx, b); err != nil {
 		t.Fatalf("nothing pending = %v", err)
 	}
@@ -700,12 +689,10 @@ func TestSyncPlan(t *testing.T) {
 	}
 	next := 500
 
-	// unpriced: refused
 	if _, err := s.SyncPlan(bctx, plan.ID); kindOf(err) != Invalid {
 		t.Fatalf("sync without a price = %v", err)
 	}
 
-	// first sync: version 1
 	if _, _, err := db.SavePlan(bctx, store.Plan{ID: plan.ID, Slug: "pro", Name: "Pro", IsPublic: true, MaxSites: 3, PriceCents: &next}); err != nil {
 		t.Fatal(err)
 	}
@@ -717,7 +704,6 @@ func TestSyncPlan(t *testing.T) {
 		t.Fatalf("cashfree plans = %v", cf.Plans)
 	}
 
-	// a price edit unsyncs; the next sync mints the next version
 	raised := 600
 	saved, _, err = db.SavePlan(bctx, store.Plan{ID: plan.ID, Slug: "pro", Name: "Pro", IsPublic: true, MaxSites: 3, PriceCents: &raised})
 	if err != nil || saved.Synced() {
@@ -728,7 +714,6 @@ func TestSyncPlan(t *testing.T) {
 		t.Fatalf("re-sync = %+v %v", saved, err)
 	}
 
-	// a failed cashfree call fails the sync
 	cf.Err = errors.New("cashfree is down")
 	if _, err := s.SyncPlan(bctx, plan.ID); err == nil {
 		t.Fatal("a failed create must fail")

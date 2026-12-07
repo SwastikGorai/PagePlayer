@@ -15,8 +15,6 @@ import (
 	cashfreepg "github.com/cashfree/cashfree-pg/v6"
 )
 
-// Client is everything billing needs from Cashfree. A nil Client means
-// billing is off.
 type Client interface {
 	CreatePlan(ctx context.Context, planID, name string, amountCents int, currency string) error
 	CreateSubscription(ctx context.Context, in SubscriptionInput) (SubscriptionOutput, error)
@@ -35,8 +33,8 @@ type SubscriptionInput struct {
 	CustomerEmail   string
 	CustomerName    string
 	CustomerPhone   string
-	FirstChargeTime *time.Time // nil: charge as soon as the mandate is active
-	ReturnURL       string     // where the hosted checkout lands the browser
+	FirstChargeTime *time.Time
+	ReturnURL       string
 }
 
 type SubscriptionOutput struct {
@@ -53,8 +51,8 @@ type SubscriptionState struct {
 
 type Payment struct {
 	PaymentID        string
-	Type             string // CHARGE or AUTH
-	Status           string // SUCCESS, FAILED, ...
+	Type             string
+	Status           string
 	AmountCents      int
 	Time             *time.Time
 	CFSubscriptionID string
@@ -68,7 +66,6 @@ const (
 
 var timeLayouts = []string{time.RFC3339, timeFormat, "2006-01-02"}
 
-// Signature is Cashfree's webhook scheme: Base64(HMAC-SHA256(secret, timestamp + rawBody)).
 func Signature(secret, timestamp, body string) string {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte(timestamp))
@@ -150,7 +147,7 @@ func (c *client) CreateSubscription(ctx context.Context, in SubscriptionInput) (
 		},
 	}
 	if in.FirstChargeTime != nil {
-		first := in.FirstChargeTime.UTC().Format(time.RFC3339) // the API demands ISO8601, not "2006-01-02 15:04:05"
+		first := in.FirstChargeTime.UTC().Format(time.RFC3339)
 		req.SubscriptionFirstChargeTime = &first
 	}
 	if in.ReturnURL != "" {
@@ -202,8 +199,6 @@ func (c *client) FetchSubscriptionPayments(ctx context.Context, subscriptionID s
 	return payments, nil
 }
 
-// CancelSubscription is idempotent: a mandate that is already cancelled at
-// Cashfree counts as cancelled.
 func (c *client) CancelSubscription(ctx context.Context, subscriptionID string) error {
 	req := cashfreepg.ManageSubscriptionRequest{SubscriptionId: subscriptionID, Action: cancelAction}
 	_, _, err := c.cf.SubsManageSubscriptionWithContext(ctx, subscriptionID, &req, nil, nil, c.http)

@@ -1,5 +1,3 @@
-// Billing UI: plan pricing, the overview banner and the #/billing page.
-// All state comes derived from the server; the frontend never re-derives it.
 
 import { action, cap, chip, dialog, h, notify, num, when } from './ui.js';
 
@@ -8,8 +6,6 @@ export const price = (cents) => `$${(Number(cents) / 100).toFixed(2)}`;
 const CF_SDK = 'https://sdk.cashfree.com/js/v3/cashfree.js';
 let cfScript = null;
 
-// Loads the Cashfree checkout SDK on first use — never before a subscribe
-// click. One script serves both environments; Cashfree({mode}) picks one.
 export function ensureCashfree() {
   if (typeof globalThis.Cashfree === 'function') return Promise.resolve();
   if (!cfScript) {
@@ -18,7 +14,7 @@ export function ensureCashfree() {
       script.src = CF_SDK;
       script.onload = () => resolve();
       script.onerror = () => {
-        cfScript = null; // a failed load stays retryable
+        cfScript = null;
         reject(new Error('the cashfree checkout script could not be loaded'));
       };
       document.head.append(script);
@@ -27,14 +23,11 @@ export function ensureCashfree() {
   return cfScript;
 }
 
-// The subscribe flow: the first-charge line comes from the preview, the
-// server writes only a pending checkout, and Cashfree's hosted page takes
-// the card. The browser return URL is never trusted for state.
 export async function subscribeDialog({ plan, api, intent = '', refresh }) {
   let preview = null;
   try {
     preview = await api('GET', `/v1/me/billing/preview?plan_id=${plan.id}`);
-  } catch { // the line is optional; the subscribe still validates the plan
+  } catch {
   }
   const name = h('input', { type: 'text', autocomplete: 'name', placeholder: 'Name on the card' });
   const phone = h('input', { type: 'tel', autocomplete: 'tel', placeholder: '+15550001111',
@@ -65,7 +58,7 @@ export async function subscribeDialog({ plan, api, intent = '', refresh }) {
       notify(result.error.message || 'The checkout could not be opened.', 'error');
       await refresh?.();
     }
-  } catch { // a blocked script, a missing SDK global, a throw inside the SDK — none of these may be silent
+  } catch {
     notify('The checkout page could not be loaded — try again.', 'error');
     await refresh?.();
   }
@@ -77,9 +70,6 @@ const firstCharge = (preview) => {
   return `on ${when(preview.next_charge_iso)}`;
 };
 
-// The hosted checkout lands the browser back at ?billing=return. The URL is
-// never trusted for state: it only routes here, clears itself, and asks the
-// server to reconcile while the webhook lands.
 export async function handleBillingReturn({ render }) {
   const params = new URLSearchParams(location.search);
   if (params.get('billing') !== 'return') return false;
@@ -132,7 +122,6 @@ export function billingBanner(billing) {
 
 export const planFacts = (plan) => h('ul', null, facts(plan).map((f) => h('li', { text: f })));
 
-// The same facts, one line — the subscribe dialog's "what you're buying" line.
 const facts = (plan) => [
   `${cap(plan.max_sites)} ${plan.max_sites === 1 ? 'site' : 'sites'}`,
   `${cap(plan.chars_per_month)} characters a month`,
@@ -149,15 +138,12 @@ const STATUS_LABELS = {
   card_expired: 'Card expired',
 };
 
-// The #/billing page. ctx: { billing, plans, billingOn, me, api, refresh }.
 export function billingView(ctx) {
   const { billing, me, api, refresh } = ctx;
   const plans = ctx.plans || [];
   const info = ctx.billingOn || { on: false, trial_days: 0 };
 
   const quiet = (text) => h('p', { class: 'lede', text });
-  // A fresh pending checkout blocks a second one (double-click guard) until
-  // it goes stale, about a minute in.
   const canCheckout = () => !billing.pending_checkout || billing.stale_auth;
   const subscribe = () => subscribeDialog({ plan: billing.plan, api, refresh });
 
