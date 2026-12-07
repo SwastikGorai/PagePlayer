@@ -89,6 +89,7 @@ func (a *app) service(pool *worker.Pool) *service.Service {
 			SignupMode: a.cfg.SignupMode, SessionTTL: a.cfg.SessionTTL,
 			TermsURL: a.cfg.TermsURL, PrivacyURL: a.cfg.PrivacyURL, BlockedEmailDomains: a.cfg.BlockedEmailDomains,
 			BillingOn: a.cfg.BillingEnabled(), BillingTrial: a.cfg.BillingTrial, BillingGrace: a.cfg.BillingGrace,
+			CashfreeEnv: a.cfg.CashfreeEnv,
 		},
 	}
 	return svc

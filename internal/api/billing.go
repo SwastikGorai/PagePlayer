@@ -4,6 +4,8 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/SwastikGorai/PagePlayer/internal/service"
 )
 
 func (h *Handlers) StartTrial(c *gin.Context) {
@@ -12,6 +14,26 @@ func (h *Handlers) StartTrial(c *gin.Context) {
 		return
 	}
 	h.reply(c, http.StatusOK, gin.H{}, h.svc.StartTrial(c.Request.Context(), account(c), req.PlanID))
+}
+
+func (h *Handlers) Subscribe(c *gin.Context) {
+	var req SubscribeRequest
+	if !bind(c, &req) {
+		return
+	}
+	view, err := h.svc.Subscribe(c.Request.Context(), account(c), service.SubscribeInput{
+		PlanID: req.PlanID, Name: req.Name, Phone: req.Phone, Intent: req.Intent,
+	})
+	h.reply(c, http.StatusOK, view, err)
+}
+
+func (h *Handlers) CancelCheckout(c *gin.Context) {
+	h.reply(c, http.StatusOK, gin.H{}, h.svc.CancelCheckout(c.Request.Context(), account(c)))
+}
+
+func (h *Handlers) SyncPlan(c *gin.Context) {
+	plan, err := h.svc.SyncPlan(c.Request.Context(), c.Param("id"))
+	h.reply(c, http.StatusOK, plan, err)
 }
 
 func (h *Handlers) MyBilling(c *gin.Context) {

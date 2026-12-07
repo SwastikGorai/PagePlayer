@@ -52,3 +52,10 @@ type ErrorResponse struct {
 type TrialRequest struct {
 	PlanID string `json:"plan_id"`
 }
+
+type SubscribeRequest struct {
+	PlanID string `json:"plan_id"`
+	Name   string `json:"name"`
+	Phone  string `json:"phone"`
+	Intent string `json:"intent"`
+}

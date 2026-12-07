@@ -36,6 +36,7 @@ type SubscriptionInput struct {
 	CustomerName    string
 	CustomerPhone   string
 	FirstChargeTime *time.Time // nil: charge as soon as the mandate is active
+	ReturnURL       string     // where the hosted checkout lands the browser
 }
 
 type SubscriptionOutput struct {
@@ -151,6 +152,9 @@ func (c *client) CreateSubscription(ctx context.Context, in SubscriptionInput) (
 	if in.FirstChargeTime != nil {
 		first := in.FirstChargeTime.UTC().Format(timeFormat)
 		req.SubscriptionFirstChargeTime = &first
+	}
+	if in.ReturnURL != "" {
+		req.SubscriptionMeta = &cashfreepg.CreateSubscriptionRequestSubscriptionMeta{ReturnUrl: &in.ReturnURL}
 	}
 	entity, _, err := c.cf.SubsCreateSubscriptionWithContext(ctx, &req, nil, nil, c.http)
 	if err != nil {

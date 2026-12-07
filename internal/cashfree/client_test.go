@@ -135,7 +135,7 @@ func TestCreateSubscriptionRequest(t *testing.T) {
 	out, err := c.CreateSubscription(context.Background(), SubscriptionInput{
 		SubscriptionID: "pp-sub-1", PlanID: "pp-plan-pro-500-1", PlanName: "Pro", Currency: "USD",
 		AmountCents: 500, CustomerEmail: "a@example.com", CustomerName: "A", CustomerPhone: "+15550001111",
-		FirstChargeTime: &fcd,
+		FirstChargeTime: &fcd, ReturnURL: "http://pod.test/app/?billing=return",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -147,6 +147,7 @@ func TestCreateSubscriptionRequest(t *testing.T) {
 	for _, want := range []string{
 		`"subscription_id":"pp-sub-1"`, `"customer_email":"a@example.com"`, `"customer_phone":"+15550001111"`,
 		`"plan_id":"pp-plan-pro-500-1"`, `"subscription_first_charge_time":"2026-12-13 10:00:00"`,
+		`"return_url":"http://pod.test/app/?billing=return"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("body misses %s: %s", want, body)

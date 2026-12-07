@@ -115,6 +115,8 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 			me.GET("/billing", h.MyBilling)
 			me.GET("/billing/preview", h.BillingPreview)
 			me.POST("/billing/trial", h.StartTrial)
+			me.POST("/billing/subscribe", h.Subscribe)
+			me.POST("/billing/checkout/cancel", h.CancelCheckout)
 		}
 	}
 
@@ -147,6 +149,7 @@ func NewAdminRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handle
 		admin.GET("/plans", h.ListPlans)
 		admin.POST("/plans", h.CreatePlan)
 		admin.PATCH("/plans/:id", h.UpdatePlan)
+		admin.POST("/plans/:id/cashfree", h.SyncPlan)
 		admin.GET("/accounts", h.ListAccounts)
 		admin.GET("/accounts/:id", h.GetAccount)
 		admin.PATCH("/accounts/:id", h.UpdateAccount)

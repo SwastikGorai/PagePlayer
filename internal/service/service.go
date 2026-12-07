@@ -74,6 +74,7 @@ type Config struct {
 	BillingOn    bool
 	BillingTrial time.Duration
 	BillingGrace time.Duration
+	CashfreeEnv  string
 }
 
 type Service struct {

@@ -3,15 +3,23 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
 	"time"
 
+	"github.com/SwastikGorai/PagePlayer/internal/cashfree"
 	"github.com/SwastikGorai/PagePlayer/internal/store"
 )
 
 const (
-	billingFCDMinLead       = 48 * time.Hour
-	billingPendingSupersede = time.Minute
+	billingFCDMinLead = 48 * time.Hour
+	billingCurrency  = "USD"
 )
+
+// Cashfree requires a phone for every subscription mandate.
+var phonePattern = regexp.MustCompile(`^\+?[0-9]{7,15}$`)
 
 var errTrialUsed = fail(Conflict, "this account already used its trial or has a subscription")
 
@@ -80,6 +88,196 @@ func (s *Service) cancelMandate(ctx context.Context, subscriptionID string) bool
 	return s.Cashfree != nil && s.Cashfree.CancelSubscription(ctx, subscriptionID) == nil
 }
 
+type SubscribeInput struct {
+	PlanID string `json:"plan_id"`
+	Name   string `json:"name"`
+	Phone  string `json:"phone"`
+	Intent string `json:"intent"` // "replace": a new card for a live subscription
+}
+
+type SubscribeView struct {
+	SessionID        string     `json:"subscription_session_id"`
+	CFEnv            string     `json:"cf_env"`
+	NextChargeIso    *time.Time `json:"next_charge_iso"`
+	NextChargeApprox bool       `json:"next_charge_approx"`
+}
+
+// Subscribe opens a hosted checkout: pending columns only — status, the live
+// mandate and every user-facing date stay untouched until Cashfree confirms.
+// The write happens before the Cashfree call, so no event can arrive for a
+// subscription that does not exist; a failed call cleans up after itself.
+func (s *Service) Subscribe(ctx context.Context, account store.Account, in SubscribeInput) (SubscribeView, error) {
+	var out SubscribeView
+	if err := checkID(in.PlanID); err != nil {
+		return out, err
+	}
+	if !s.Cfg.BillingOn || s.Cashfree == nil {
+		return out, errNotFound
+	}
+	phone := strings.TrimSpace(in.Phone)
+	if !phonePattern.MatchString(phone) {
+		return out, fail(Invalid, "phone must be 7 to 15 digits, optionally starting with +")
+	}
+	plan, err := s.DB.PlanByID(ctx, in.PlanID)
+	if err != nil {
+		return out, lookup(err)
+	}
+	if !plan.IsPublic || plan.PriceCents == nil || !plan.Synced() {
+		return out, fail(Invalid, "this plan is not purchasable")
+	}
+	row, err := s.DB.BillingRowByAccount(ctx, account.ID)
+	if err != nil && !errors.Is(err, store.ErrNoRow) {
+		return out, err
+	}
+	if err == nil && !subscribeAllowed(row, in.Intent == "replace") {
+		return out, subscribeRefusal(row)
+	}
+	// A stale checkout is superseded: cancel it best-effort first, a failure
+	// joins the retry list inside the write.
+	var retryPending string
+	if err == nil && row.PendingSubscriptionID != nil && stalePending(row) {
+		if !s.cancelMandate(ctx, *row.PendingSubscriptionID) {
+			retryPending = *row.PendingSubscriptionID
+		}
+	}
+	fcd := firstChargeBase(row, time.Now())
+	if fcd != nil {
+		fcd, _ = nextCharge(fcd, time.Now())
+	}
+	subID := fmt.Sprintf("pp-%s-%d", account.ID, time.Now().UnixNano())
+	_, cfPlanID, cfPrice, err := s.DB.BeginBillingSubscribe(ctx, account.ID, plan.ID, subID, phone, fcd, in.Intent == "replace", retryPending)
+	if err != nil {
+		switch {
+		case errors.Is(err, store.ErrBillingNotEligible):
+			return out, fail(Conflict, "a billing change raced this request — try again")
+		case errors.Is(err, store.ErrPlanUnsynced):
+			return out, fail(Invalid, "this plan is not purchasable anymore")
+		}
+		return out, err
+	}
+	session, err := s.Cashfree.CreateSubscription(ctx, cashfree.SubscriptionInput{
+		SubscriptionID: subID, PlanID: cfPlanID, PlanName: plan.Name, Currency: billingCurrency,
+		AmountCents: cfPrice, CustomerEmail: account.Email, CustomerName: strings.TrimSpace(in.Name),
+		CustomerPhone: phone, FirstChargeTime: fcd, ReturnURL: s.billingReturnURL(),
+	})
+	if err != nil {
+		s.DB.ClearBillingPending(ctx, account.ID, subID) // best-effort: the user may retry at once
+		return out, err
+	}
+	out.SessionID, out.CFEnv = session.SessionID, s.Cfg.CashfreeEnv
+	out.NextChargeIso, out.NextChargeApprox = nextCharge(fcd, time.Now())
+	return out, nil
+}
+
+func stalePending(row store.BillingRow) bool {
+	return row.PendingStartedAt == nil || row.PendingStartedAt.Before(time.Now().Add(-store.BillingPendingSupersede))
+}
+
+func subscribeAllowed(row store.BillingRow, replace bool) bool {
+	switch row.Status {
+	case store.BillingTrial, store.BillingEnded, store.BillingCanceled, store.BillingExpired, store.BillingPastDue:
+		return true
+	case store.BillingPending:
+		return row.PendingSubscriptionID == nil || stalePending(row)
+	case store.BillingActive:
+		return replace
+	}
+	return false
+}
+
+func subscribeRefusal(row store.BillingRow) error {
+	switch row.Status {
+	case store.BillingRevoked:
+		return fail(Conflict, "billing for this account was ended by the operator")
+	case store.BillingGranted:
+		return fail(Conflict, "this account's plan is operator-provided")
+	case store.BillingPaused:
+		return fail(Conflict, "this subscription is paused")
+	case store.BillingActive:
+		return fail(Conflict, "already subscribed — replace the card instead")
+	case store.BillingPending:
+		return fail(Conflict, "a checkout is already in progress — cancel it or wait a minute")
+	}
+	return fail(Conflict, "this billing state cannot subscribe")
+}
+
+func (s *Service) billingReturnURL() string {
+	return strings.TrimRight(s.Cfg.PublicBaseURL, "/") + "/app/?billing=return"
+}
+
+// SyncPlan publishes the plan's price at Cashfree. Plan ids are versioned and
+// never reused: every sync mints pp-plan-<slug>-<price>-<n> with a monotonic
+// n, so re-syncing after any edit is always safe. The write only lands while
+// the local price still matches what was published.
+func (s *Service) SyncPlan(ctx context.Context, id string) (store.Plan, error) {
+	if err := checkID(id); err != nil {
+		return store.Plan{}, err
+	}
+	if !s.Cfg.BillingOn || s.Cashfree == nil {
+		return store.Plan{}, errNotFound
+	}
+	plan, err := s.DB.PlanByID(ctx, id)
+	if err != nil {
+		return store.Plan{}, lookup(err)
+	}
+	if plan.PriceCents == nil {
+		return store.Plan{}, fail(Invalid, "set a price before creating the plan in cashfree")
+	}
+	cfID := fmt.Sprintf("pp-plan-%s-%d-%d", plan.Slug, *plan.PriceCents, planVersion(plan.CashfreePlanID, plan.Slug)+1)
+	if err := s.Cashfree.CreatePlan(ctx, cfID, plan.Name, *plan.PriceCents, billingCurrency); err != nil {
+		return store.Plan{}, err
+	}
+	// A failed write below leaves an unreferenced Cashfree plan behind: ids
+	// are never reused, so the next sync simply mints a higher one.
+	saved, err := s.DB.SavePlanSync(ctx, plan.ID, cfID, *plan.PriceCents)
+	if err != nil {
+		if errors.Is(err, store.ErrNoRow) {
+			return store.Plan{}, fail(Conflict, "the price changed while syncing — sync again")
+		}
+		return store.Plan{}, err
+	}
+	return saved, nil
+}
+
+// planVersion reads the monotonic counter off the current id, when it carries
+// one: pp-plan-<slug>-<price>-<n>.
+func planVersion(cfID *string, slug string) int {
+	if cfID == nil {
+		return 0
+	}
+	m := regexp.MustCompile(`^pp-plan-` + regexp.QuoteMeta(slug) + `-[0-9]+-([0-9]+)$`).FindStringSubmatch(*cfID)
+	if m == nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(m[1])
+	return n
+}
+
+// CancelCheckout is the user's back-out button: it drops only the pending
+// checkout, never the live subscription. A cancel Cashfree refuses keeps the
+// checkout pending and listed for retry, and fails so the interface can say
+// so; nothing pending is an idempotent no-op.
+func (s *Service) CancelCheckout(ctx context.Context, account store.Account) error {
+	if !s.Cfg.BillingOn {
+		return errNotFound
+	}
+	row, err := s.DB.BillingRowByAccount(ctx, account.ID)
+	if err != nil && !errors.Is(err, store.ErrNoRow) {
+		return err
+	}
+	if err == nil && row.PendingSubscriptionID != nil {
+		id := *row.PendingSubscriptionID
+		if !s.cancelMandate(ctx, id) {
+			if err := s.DB.AppendBillingCancelRetry(ctx, account.ID, id); err != nil {
+				return err
+			}
+			return fail(Conflict, "the cancellation could not reach cashfree — it will be retried")
+		}
+		return s.DB.ClearBillingPending(ctx, account.ID, id)
+	}
+	return nil
+}
+
 func (s *Service) VerifyWebhook(timestamp, body, signature string) error {
 	if s.Cashfree == nil {
 		return errors.New("billing is off")
@@ -143,7 +341,7 @@ func (s *Service) BillingFor(ctx context.Context, account store.Account) (Billin
 	view.Status = billingDisplayStatus(row, time.Now(), store.BillingPeriodBuffer, s.billingGrace())
 	view.TrialEndsAt, view.CurrentPeriodEnd = row.TrialEndsAt, row.CurrentPeriodEnd
 	view.PendingCheckout = row.PendingSubscriptionID != nil
-	if row.PendingStartedAt != nil && view.PendingCheckout && row.PendingStartedAt.Before(time.Now().Add(-billingPendingSupersede)) {
+	if row.PendingStartedAt != nil && view.PendingCheckout && row.PendingStartedAt.Before(time.Now().Add(-store.BillingPendingSupersede)) {
 		view.StaleAuth = true
 	}
 	if view.Status == "active" && row.CurrentPeriodEnd != nil && row.CurrentPeriodEnd.After(time.Now()) {

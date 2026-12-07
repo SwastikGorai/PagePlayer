@@ -106,6 +106,7 @@ const PLAN_FIELDS = (p) => [
   { name: 'name', label: 'Name', value: p.name, required: true },
   { name: 'description', label: 'Description', value: p.description },
   { name: 'price_label', label: 'Price text', value: p.price_label, hint: 'Shown as written, for example $9 / month. Nothing is charged.' },
+  { name: 'price_cents', label: 'Price a month, in US cents', type: 'number', value: p.price_cents ?? 0, min: 0, hint: '500 is $5.00 a month. Charged only after the plan is created in Cashfree. 0 leaves the plan unpriced.' },
   { name: 'max_sites', label: 'Sites', type: 'number', value: p.max_sites ?? 0, min: 0, hint: '0 means no limit.' },
   { name: 'chars_per_month', label: 'Characters per month', type: 'number', value: p.chars_per_month ?? 0, min: 0, hint: '0 means no limit. An article of 1,500 words is about 9,000 characters.' },
   { name: 'max_new_posts_per_day', label: 'New articles per day, per site', type: 'number', value: p.max_new_posts_per_day ?? 0, min: 0, hint: '0 uses MAX_NEW_POSTS_PER_SITE_PER_DAY.' },
@@ -129,9 +130,12 @@ async function plans(id) {
       form(fields, {
         submit: id === 'new' ? 'Create plan' : 'Save plan',
         onSubmit: async (v) => {
-          if (id === 'new') { await api('POST', '/admin/plans', v); location.hash = '#/plans'; } else await api('PATCH', `/admin/plans/${id}`, v);
+          if (!v.price_cents) delete v.price_cents; // 0 leaves the plan unpriced
+          if (id === 'new') { await api('POST', '/admin/plans', v); location.hash = '#/plans'; }
+          else { await api('PATCH', `/admin/plans/${id}`, v); await render(); }
         },
-      }));
+      }),
+      id !== 'new' && cashfreePlan(plan, id));
   }
   mount(
     h('h1', { text: 'Plans' }),
@@ -141,6 +145,16 @@ async function plans(id) {
       p.engines.length ? p.engines.join(', ') : 'all', p.price_label,
     ])),
     h('p', null, h('a', { class: 'btn', href: '#/plans/new', text: 'New plan' })));
+}
+
+// The Cashfree sync line: a priced plan needs a published twin before anyone
+// can subscribe, and a price edit unsyncs until this runs again.
+function cashfreePlan(plan, id) {
+  if (plan.price_cents == null) return null;
+  if (plan.cashfree_plan_price_cents != null) {
+    return h('p', { class: 'small muted', text: `Cashfree plan ${plan.cashfree_plan_id} bills $${(plan.cashfree_plan_price_cents / 100).toFixed(2)} a month.` });
+  }
+  return action('Create in Cashfree', async () => { await api('POST', `/admin/plans/${id}/cashfree`); await render(); });
 }
 
 async function sites(accountID = '') {

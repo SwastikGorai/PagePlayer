@@ -27,7 +27,7 @@ func setupBilling(t *testing.T) *env {
 		Fetcher: &extract.Fetcher{AllowPrivate: true}, Cashfree: cashfree.NewFake("test-webhook-secret"),
 		Cfg: service.Config{PublicBaseURL: "http://pod.test", AudioBaseURL: "http://audio.test/audio", PlaybackMode: "auto",
 			RevalidateTTL: time.Hour, Version: "test", SignupMode: "open", SessionTTL: time.Hour,
-			BillingOn: true, BillingTrial: 7 * 24 * time.Hour, BillingGrace: 72 * time.Hour},
+			BillingOn: true, BillingTrial: 7 * 24 * time.Hour, BillingGrace: 72 * time.Hour, CashfreeEnv: "sandbox"},
 	}
 	public, admin := routers(s, "admin-token")
 	e := &env{t: t, s: s, srv: httptest.NewServer(public), adm: httptest.NewServer(admin), blob: blobs}
@@ -260,7 +260,75 @@ func TestBillingRoutesStayOffWithoutCashfree(t *testing.T) {
 	if status, _ := e.as(a, "GET", "/v1/me/billing", ""); status != http.StatusNotFound {
 		t.Fatalf("billing view with billing off = %d, want 404", status)
 	}
+	if status, _ := e.as(a, "POST", "/v1/me/billing/subscribe", `{}`); status != http.StatusNotFound {
+		t.Fatalf("subscribe with billing off = %d, want 404", status)
+	}
+	if status, _ := e.as(a, "POST", "/v1/me/billing/checkout/cancel", `{}`); status != http.StatusNotFound {
+		t.Fatalf("checkout cancel with billing off = %d, want 404", status)
+	}
 	if status, _ := e.call("POST", "/v1/billing/webhook", "", `{}`); status != http.StatusNotFound {
 		t.Fatalf("webhook with billing off = %d, want 404", status)
+	}
+}
+
+func TestSubscribeEndpoint(t *testing.T) {
+	e := setupBilling(t)
+	pro := e.syncedPlan("pro", 500)
+	a := e.signup("a@example.com")
+
+	status, body := e.as(a, "POST", "/v1/me/billing/subscribe",
+		`{"plan_id":"`+pro.ID+`","phone":"+15550001111","name":"A"}`)
+	if status != http.StatusOK {
+		t.Fatalf("subscribe = %d %v", status, body)
+	}
+	if body["subscription_session_id"] == nil || body["cf_env"] != "sandbox" ||
+		body["next_charge_iso"] != nil || body["next_charge_approx"] != true {
+		t.Fatalf("subscribe view = %v", body)
+	}
+
+	// a fresh pending refuses a second checkout
+	if status, _ := e.as(a, "POST", "/v1/me/billing/subscribe", `{"plan_id":"`+pro.ID+`","phone":"+15550001111"}`); status != http.StatusConflict {
+		t.Fatalf("double subscribe = %d, want 409", status)
+	}
+
+	// validation and unknown plans
+	if status, _ := e.as(a, "POST", "/v1/me/billing/subscribe", `{"plan_id":"`+pro.ID+`"}`); status != http.StatusBadRequest {
+		t.Fatalf("missing phone = %d, want 400", status)
+	}
+	if status, _ := e.as(a, "POST", "/v1/me/billing/subscribe", `{"plan_id":"not-a-uuid","phone":"+15550001111"}`); status != http.StatusNotFound {
+		t.Fatalf("bad plan = %d, want 404", status)
+	}
+
+	// the back-out button drops only the pending checkout
+	if status, body := e.as(a, "POST", "/v1/me/billing/checkout/cancel", `{}`); status != http.StatusOK {
+		t.Fatalf("checkout cancel = %d %v", status, body)
+	}
+	if status, body := e.as(a, "GET", "/v1/me/billing", ""); status != http.StatusOK || body["status"] != "none" {
+		t.Fatalf("billing after cancel = %d %v", status, body)
+	}
+}
+
+func TestSyncPlanEndpoint(t *testing.T) {
+	e := setupBilling(t)
+	status, pro := e.admin("POST", "/admin/plans", `{"slug":"pro","name":"Pro","max_sites":3}`)
+	if status != http.StatusCreated {
+		t.Fatalf("create plan = %d %v", status, pro)
+	}
+	proID := pro["id"].(string)
+	if status, _ := e.admin("POST", "/admin/plans/"+proID+"/cashfree", ""); status != http.StatusBadRequest {
+		t.Fatalf("sync without a price = %d, want 400", status)
+	}
+	if status, _ := e.admin("PATCH", "/admin/plans/"+proID, `{"price_cents":500}`); status != http.StatusOK {
+		t.Fatalf("price the plan = %d", status)
+	}
+	status, body := e.admin("POST", "/admin/plans/"+proID+"/cashfree", "")
+	if status != http.StatusOK || body["cashfree_plan_id"] != "pp-plan-pro-500-1" {
+		t.Fatalf("sync = %d %v", status, body)
+	}
+
+	// billing off: the route answers 404
+	plain := setup(t)
+	if status, _ := plain.admin("POST", "/admin/plans/"+plain.plan("free")["id"].(string)+"/cashfree", ""); status != http.StatusNotFound {
+		t.Fatalf("sync with billing off = %d, want 404", status)
 	}
 }

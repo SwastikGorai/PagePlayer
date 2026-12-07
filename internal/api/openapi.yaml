@@ -326,6 +326,53 @@ paths:
         "400": {description: The plan is not public or not synced at Cashfree}
         "401": {description: Not signed in}
         "404": {description: "Unknown plan, or billing is off on this instance"}
+  /v1/me/billing/subscribe:
+    post:
+      summary: Open a hosted checkout for a plan
+      description: >
+        Writes the pending columns only — status, the live mandate and every
+        user-facing date are untouched until Cashfree confirms the mandate.
+        The first charge lands on the end of the period already granted (the
+        trial end or a future paid period), never earlier than a 48-hour lead;
+        with no granted period it lands as soon as the mandate is active. A
+        pending checkout older than a minute is superseded (its mandate is
+        cancelled best-effort); a fresher one is refused as a double-click.
+        Only when subscription billing is on.
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_id, phone]
+              properties:
+                plan_id: {type: string, format: uuid}
+                name: {type: string, description: "The name on the card, optional"}
+                phone: {type: string, description: "7-15 digits, optionally starting with +; Cashfree requires it"}
+                intent: {type: string, enum: [replace], description: "A new card for a live subscription"}
+      responses:
+        "200":
+          description: "subscription_session_id (open the hosted checkout with it), cf_env, next_charge_iso and next_charge_approx"
+        "400": {description: "The plan is not purchasable, or the phone is not a phone"}
+        "401": {description: Not signed in}
+        "404": {description: "Unknown plan, or billing is off on this instance"}
+        "409": {description: "Granted, revoked, paused, already active without intent=replace, or a fresh checkout in flight"}
+  /v1/me/billing/checkout/cancel:
+    post:
+      summary: Back out of an in-flight checkout
+      description: >
+        Cancels only the pending mandate at Cashfree — the live subscription,
+        if any, is never touched — and clears the pending columns (a row that
+        never got further is deleted). Idempotent; a cancel Cashfree refuses
+        keeps the checkout pending and listed for retry. Only when
+        subscription billing is on.
+      security: [{session: []}]
+      responses:
+        "200": {description: "The checkout is gone, or there was none"}
+        "401": {description: Not signed in}
+        "404": {description: Billing is off on this instance}
+        "409": {description: "Cashfree could not be reached; the cancellation is queued for retry"}
   /v1/me/engines:
     get:
       summary: The TTS engines the account's plan allows, with their voices
@@ -753,6 +800,23 @@ paths:
         "200": {description: "The plan, plus grandfathered when a first price converted existing accounts"}
         "400": {description: "Invalid plan, a changed slug, removing the only default, pricing the default plan, or unpricing a plan still in use"}
         "404": {description: Unknown plan}
+  /admin/plans/{id}/cashfree:
+    post:
+      summary: Publish the plan's price at Cashfree
+      description: >
+        Creates a Cashfree plan with a versioned id — pp-plan-slug-price-n,
+        n monotonic per slug, ids never reused — and stores it with the price
+        it bills. Existing subscribers keep their row snapshot. Safe to run
+        after any price edit; the write only lands while the local price
+        still matches. Only when subscription billing is on.
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: The synced plan}
+        "400": {description: The plan has no price}
+        "404": {description: "Unknown plan, or billing is off on this instance"}
+        "409": {description: The price changed while syncing — sync again}
   /admin/accounts:
     get:
       summary: List accounts, newest first, with plan, site count and this month's characters

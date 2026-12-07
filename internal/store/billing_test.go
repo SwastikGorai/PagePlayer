@@ -333,8 +333,11 @@ func TestPlanPricingRules(t *testing.T) {
 		t.Fatalf("same price lost the sync: %+v, %v", saved, err)
 	}
 	saved, _, err = db.SavePlan(ctx, store.Plan{ID: pro.ID, Slug: "pro", Name: "Pro", IsPublic: true, PriceCents: cents(600)})
-	if err != nil || saved.CashfreePlanID != nil || saved.CashfreePlanPriceCents != nil {
-		t.Fatalf("price edit kept the sync: %+v, %v", saved, err)
+	if err != nil || saved.CashfreePlanPriceCents != nil || saved.CashfreePlanID == nil || *saved.CashfreePlanID != cfID {
+		t.Fatalf("price edit kept the synced price: %+v, %v", saved, err)
+	}
+	if saved.Synced() {
+		t.Fatalf("price edit left the plan purchasable: %+v", saved)
 	}
 
 	trialer, pending := account(t, db, "d@test"), account(t, db, "e@test")
@@ -385,5 +388,195 @@ func TestBeginBillingTrialRace(t *testing.T) {
 	row, err := db.BillingRowByAccount(ctx, a.ID)
 	if err != nil || row.Status != store.BillingTrial {
 		t.Fatalf("row = %+v, %v", row, err)
+	}
+}
+
+
+func synced(t *testing.T, db *store.DB, slug string, price int) store.Plan {
+	t.Helper()
+	plan, _, err := db.SavePlan(ctx, store.Plan{Slug: slug, Name: slug, IsPublic: true, MaxSites: 3, PriceCents: cents(price)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return storetest.SyncedPlan(t, db, plan, price)
+}
+
+func TestBeginBillingSubscribe(t *testing.T) {
+	db, _ := storetest.Open(t)
+	free, _ := db.PlanBySlug(ctx, "free")
+	pro := synced(t, db, "pro", 500)
+	future := time.Now().Add(20 * 24 * time.Hour).Round(time.Microsecond)
+
+	// fresh account: a pending_auth row, the account plan stays where it was
+	a := account(t, db, "a@test")
+	row, cfPlanID, price, err := db.BeginBillingSubscribe(ctx, a.ID, pro.ID, "pp-a-1", "+15550001111", &future, false, "")
+	if err != nil || row.Status != store.BillingPending || row.PendingSubscriptionID == nil || *row.PendingSubscriptionID != "pp-a-1" {
+		t.Fatalf("fresh subscribe = %+v %s %d %v", row, cfPlanID, price, err)
+	}
+	if cfPlanID != *pro.CashfreePlanID || price != 500 || row.PendingPriceCents == nil || *row.PendingPriceCents != 500 ||
+		row.PendingPlanID == nil || *row.PendingPlanID != pro.ID || row.PendingPhone == nil || *row.PendingPhone != "+15550001111" {
+		t.Fatalf("snapshot = %+v %s %d", row, cfPlanID, price)
+	}
+	if row.PendingFCD == nil || !row.PendingFCD.Equal(future) {
+		t.Fatalf("fcd = %v, want %v", row.PendingFCD, future)
+	}
+	if got, _ := db.AccountByID(ctx, a.ID); got.PlanID != free.ID {
+		t.Fatalf("account moved to %s", got.PlanID)
+	}
+
+	// trial row: pending columns written, status and plan untouched
+	b := account(t, db, "b@test")
+	insertRow(t, db, store.BillingRow{AccountID: b.ID, PlanID: pro.ID, FallbackPlanID: &free.ID,
+		Status: store.BillingTrial, TrialEndsAt: &future})
+	row, _, _, err = db.BeginBillingSubscribe(ctx, b.ID, pro.ID, "pp-b-1", "+15550001111", &future, false, "")
+	if err != nil || row.Status != store.BillingTrial || row.PlanID != pro.ID ||
+		row.PendingSubscriptionID == nil || *row.PendingSubscriptionID != "pp-b-1" {
+		t.Fatalf("trial subscribe = %+v %v", row, err)
+	}
+
+	// eligibility, re-checked inside the lock
+	for i, tc := range []struct {
+		status  string
+		live    bool // has a live mandate
+		pending bool // has an in-flight checkout
+		stale   bool // age the pending checkout past the supersede window
+		replace bool
+		want    error
+	}{
+		{status: store.BillingGranted, want: store.ErrBillingNotEligible},
+		{status: store.BillingRevoked, want: store.ErrBillingNotEligible},
+		{status: store.BillingPaused, want: store.ErrBillingNotEligible},
+		{status: store.BillingActive, live: true, want: store.ErrBillingNotEligible},
+		{status: store.BillingActive, live: true, replace: true},
+		{status: store.BillingPending, pending: true, want: store.ErrBillingNotEligible},
+		{status: store.BillingPending, pending: true, stale: true},
+		{status: store.BillingEnded},
+	} {
+		c := account(t, db, fmt.Sprintf("c%d@test", i))
+		row := store.BillingRow{AccountID: c.ID, PlanID: pro.ID, FallbackPlanID: &free.ID, Status: tc.status}
+		if tc.live {
+			row.SubscriptionID = ptr(fmt.Sprintf("pp-live-%d", i))
+		}
+		if tc.pending {
+			row.PendingSubscriptionID = ptr(fmt.Sprintf("pp-pending-%d", i))
+		}
+		insertRow(t, db, row)
+		if tc.pending {
+			age := "now()"
+			if tc.stale {
+				age = "now() - interval '2 minutes'"
+			}
+			if _, err := db.Pool.Exec(ctx,
+				`UPDATE billing_subscriptions SET pending_started_at = `+age+` WHERE account_id = $1`, c.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, _, _, err := db.BeginBillingSubscribe(ctx, c.ID, pro.ID, fmt.Sprintf("pp-next-%d", i), "+15550001111", nil, tc.replace, "")
+		if !errors.Is(err, tc.want) {
+			t.Fatalf("case %d (%s): err = %v, want %v", i, tc.status, err, tc.want)
+		}
+	}
+
+	// a retry-listed cancel rides along into the write
+	d := account(t, db, "d@test")
+	insertRow(t, db, store.BillingRow{AccountID: d.ID, PlanID: pro.ID, FallbackPlanID: &free.ID, Status: store.BillingEnded})
+	row, _, _, err = db.BeginBillingSubscribe(ctx, d.ID, pro.ID, "pp-d-1", "+15550001111", nil, false, "pp-owe-1")
+	if err != nil || len(row.CancelRetryIDs) != 1 || row.CancelRetryIDs[0] != "pp-owe-1" {
+		t.Fatalf("retry ride-along = %+v %v", row, err)
+	}
+
+	// unsynced plan: refused
+	e := account(t, db, "e@test")
+	unsynced, _, err := db.SavePlan(ctx, store.Plan{Slug: "unsynced", Name: "U", IsPublic: true, PriceCents: cents(500)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := db.BeginBillingSubscribe(ctx, e.ID, unsynced.ID, "pp-e-1", "+15550001111", nil, false, ""); !errors.Is(err, store.ErrPlanUnsynced) {
+		t.Fatalf("unsynced = %v", err)
+	}
+}
+
+func TestClearBillingPending(t *testing.T) {
+	db, _ := storetest.Open(t)
+	pro := synced(t, db, "pro", 500)
+	future := time.Now().Add(20 * 24 * time.Hour).Round(time.Microsecond)
+
+	// a fresh row that never got further is deleted outright
+	a := account(t, db, "a@test")
+	insertRow(t, db, store.BillingRow{AccountID: a.ID, PlanID: pro.ID, Status: store.BillingPending,
+		PendingSubscriptionID: ptr("pp-a-1"), PendingPlanID: &pro.ID})
+	if err := db.ClearBillingPending(ctx, a.ID, "pp-a-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.BillingRowByAccount(ctx, a.ID); !errors.Is(err, store.ErrNoRow) {
+		t.Fatalf("fresh row survived: %v", err)
+	}
+
+	// a real row only loses its pending columns, and only when the id matches
+	b := account(t, db, "b@test")
+	insertRow(t, db, store.BillingRow{AccountID: b.ID, PlanID: pro.ID, Status: store.BillingTrial,
+		TrialEndsAt: &future, PendingSubscriptionID: ptr("pp-b-1"), PendingPlanID: &pro.ID})
+	if err := db.ClearBillingPending(ctx, b.ID, "pp-b-2"); err != nil {
+		t.Fatalf("mismatched clear = %v", err)
+	}
+	row, _ := db.BillingRowByAccount(ctx, b.ID)
+	if row.PendingSubscriptionID == nil {
+		t.Fatal("mismatched clear dropped the pending checkout")
+	}
+	if err := db.ClearBillingPending(ctx, b.ID, "pp-b-1"); err != nil {
+		t.Fatal(err)
+	}
+	row, _ = db.BillingRowByAccount(ctx, b.ID)
+	if row.Status != store.BillingTrial || row.PendingSubscriptionID != nil || row.PendingPlanID != nil {
+		t.Fatalf("cleared = %+v", row)
+	}
+
+	// nothing pending: a no-op, not an error
+	if err := db.ClearBillingPending(ctx, b.ID, "pp-b-1"); err != nil {
+		t.Fatalf("idempotent clear = %v", err)
+	}
+}
+
+func TestAppendBillingCancelRetry(t *testing.T) {
+	db, _ := storetest.Open(t)
+	pro := synced(t, db, "pro", 500)
+	a := account(t, db, "a@test")
+	insertRow(t, db, store.BillingRow{AccountID: a.ID, PlanID: pro.ID, Status: store.BillingTrial})
+
+	if err := db.AppendBillingCancelRetry(ctx, a.ID, "pp-owe-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AppendBillingCancelRetry(ctx, a.ID, "pp-owe-1"); err != nil {
+		t.Fatal(err)
+	}
+	row, _ := db.BillingRowByAccount(ctx, a.ID)
+	if len(row.CancelRetryIDs) != 1 || row.CancelRetryIDs[0] != "pp-owe-1" {
+		t.Fatalf("retry list = %v", row.CancelRetryIDs)
+	}
+}
+
+func ptr(s string) *string { return &s }
+
+func TestSavePlanSync(t *testing.T) {
+	db, _ := storetest.Open(t)
+	plan, _, err := db.SavePlan(ctx, store.Plan{Slug: "pro", Name: "Pro", IsPublic: true, PriceCents: cents(500)})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	saved, err := db.SavePlanSync(ctx, plan.ID, "pp-plan-pro-500-1", 500)
+	if err != nil || !saved.Synced() || *saved.CashfreePlanID != "pp-plan-pro-500-1" || *saved.CashfreePlanPriceCents != 500 {
+		t.Fatalf("sync write = %+v %v", saved, err)
+	}
+
+	// a moved price refuses: the sync can never point at a stale amount
+	if _, err := db.SavePlanSync(ctx, plan.ID, "pp-plan-pro-500-2", 500); err != nil {
+		t.Fatalf("matching re-sync = %v", err)
+	}
+	if _, err := db.Pool.Exec(ctx, `UPDATE plans SET price_cents = 600 WHERE id = $1`, plan.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.SavePlanSync(ctx, plan.ID, "pp-plan-pro-500-3", 500); !errors.Is(err, store.ErrNoRow) {
+		t.Fatalf("sync against a moved price = %v", err)
 	}
 }

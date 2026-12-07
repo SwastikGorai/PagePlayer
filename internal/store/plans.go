@@ -237,10 +237,12 @@ func (db *DB) SavePlan(ctx context.Context, p Plan) (Plan, int, error) {
 		p.CashfreePlanID, p.CashfreePlanPriceCents = old.CashfreePlanID, old.CashfreePlanPriceCents
 	}
 	if hadRow && old.PriceCents != nil && p.PriceCents != nil && *old.PriceCents != *p.PriceCents {
-		p.CashfreePlanID, p.CashfreePlanPriceCents = nil, nil
+		// Unsynced until re-synced. The id stays behind as the version
+		// counter, so synced ids are never reused after a price cycle.
+		p.CashfreePlanID, p.CashfreePlanPriceCents = old.CashfreePlanID, nil
 	}
 	if p.PriceCents == nil {
-		p.CashfreePlanID, p.CashfreePlanPriceCents = nil, nil
+		p.CashfreePlanID, p.CashfreePlanPriceCents = old.CashfreePlanID, nil
 	}
 	grandfathered := 0
 	if firstPrice {
