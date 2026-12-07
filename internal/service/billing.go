@@ -15,7 +15,6 @@ import (
 
 const (
 	billingFCDMinLead = 48 * time.Hour
-	billingCurrency  = "USD"
 )
 
 // Cashfree requires a phone for every subscription mandate.
@@ -156,7 +155,7 @@ func (s *Service) Subscribe(ctx context.Context, account store.Account, in Subsc
 		return out, err
 	}
 	session, err := s.Cashfree.CreateSubscription(ctx, cashfree.SubscriptionInput{
-		SubscriptionID: subID, PlanID: cfPlanID, PlanName: plan.Name, Currency: billingCurrency,
+		SubscriptionID: subID, PlanID: cfPlanID, PlanName: plan.Name, Currency: s.Cfg.CashfreeCurrency,
 		AmountCents: cfPrice, CustomerEmail: account.Email, CustomerName: strings.TrimSpace(in.Name),
 		CustomerPhone: phone, FirstChargeTime: fcd, ReturnURL: s.billingReturnURL(),
 	})
@@ -224,7 +223,7 @@ func (s *Service) SyncPlan(ctx context.Context, id string) (store.Plan, error) {
 		return store.Plan{}, fail(Invalid, "set a price before creating the plan in cashfree")
 	}
 	cfID := fmt.Sprintf("pp-plan-%s-%d-%d", plan.Slug, *plan.PriceCents, planVersion(plan.CashfreePlanID, plan.Slug)+1)
-	if err := s.Cashfree.CreatePlan(ctx, cfID, plan.Name, *plan.PriceCents, billingCurrency); err != nil {
+	if err := s.Cashfree.CreatePlan(ctx, cfID, plan.Name, *plan.PriceCents, s.Cfg.CashfreeCurrency); err != nil {
 		return store.Plan{}, err
 	}
 	// A failed write below leaves an unreferenced Cashfree plan behind: ids

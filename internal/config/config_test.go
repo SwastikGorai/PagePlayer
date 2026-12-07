@@ -270,7 +270,7 @@ func TestBillingDefaults(t *testing.T) {
 	if c.BillingEnabled() {
 		t.Error("billing is on without any CASHFREE_* keys")
 	}
-	if c.CashfreeEnv != "sandbox" || c.BillingTrial != 168*time.Hour || c.BillingGrace != 72*time.Hour || c.BillingAlertEmail != "" {
+	if c.CashfreeEnv != "sandbox" || c.CashfreeCurrency != "USD" || c.BillingTrial != 168*time.Hour || c.BillingGrace != 72*time.Hour || c.BillingAlertEmail != "" {
 		t.Errorf("billing defaults: %+v", c)
 	}
 }
@@ -309,6 +309,7 @@ func TestCashfreeKeysMustArriveTogether(t *testing.T) {
 	}
 
 	env["CASHFREE_ENV"] = "production"
+	env["CASHFREE_CURRENCY"] = "inr"
 	env["BILLING_TRIAL"] = "24h"
 	env["BILLING_GRACE"] = "48h"
 	env["BILLING_ALERT_EMAIL"] = "ops@example.com"
@@ -316,7 +317,7 @@ func TestCashfreeKeysMustArriveTogether(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.CashfreeEnv != "production" || c.BillingTrial != 24*time.Hour || c.BillingGrace != 48*time.Hour || c.BillingAlertEmail != "ops@example.com" {
+	if c.CashfreeEnv != "production" || c.CashfreeCurrency != "INR" || c.BillingTrial != 24*time.Hour || c.BillingGrace != 48*time.Hour || c.BillingAlertEmail != "ops@example.com" {
 		t.Errorf("billing settings = %+v", c)
 	}
 }

@@ -96,6 +96,7 @@ type Config struct {
 	CashfreeClientSecret  Secret
 	CashfreeWebhookSecret Secret
 	CashfreeEnv           string
+	CashfreeCurrency      string
 	BillingTrial          time.Duration
 	BillingGrace          time.Duration
 	BillingAlertEmail     string
@@ -162,6 +163,7 @@ func LoadFrom(lookup LookupFunc, readFile ReadFileFunc) (*Config, error) {
 	c.CashfreeClientSecret = l.secret("CASHFREE_CLIENT_SECRET", false)
 	c.CashfreeWebhookSecret = l.secret("CASHFREE_WEBHOOK_SECRET", false)
 	c.CashfreeEnv = l.cashfreeEnv("CASHFREE_ENV")
+	c.CashfreeCurrency = l.currency("CASHFREE_CURRENCY")
 	c.BillingTrial = l.duration("BILLING_TRIAL", 168*time.Hour)
 	c.BillingGrace = l.duration("BILLING_GRACE", 72*time.Hour)
 	c.BillingAlertEmail = l.str("BILLING_ALERT_EMAIL", "")
@@ -230,6 +232,7 @@ func (c *Config) Redacted() string {
 	w("CASHFREE_CLIENT_SECRET", c.CashfreeClientSecret)
 	w("CASHFREE_WEBHOOK_SECRET", c.CashfreeWebhookSecret)
 	w("CASHFREE_ENV", c.CashfreeEnv)
+	w("CASHFREE_CURRENCY", c.CashfreeCurrency)
 	w("BILLING_TRIAL", c.BillingTrial)
 	w("BILLING_GRACE", c.BillingGrace)
 	w("BILLING_ALERT_EMAIL", c.BillingAlertEmail)
@@ -350,6 +353,13 @@ func (l *loader) cashfreeEnv(key string) string {
 	}
 	l.fail(key, fmt.Sprintf("must be sandbox or production, got %q", v))
 	return "sandbox"
+}
+
+func (l *loader) currency(key string) string {
+	if v := strings.TrimSpace(l.str(key, "")); v != "" {
+		return strings.ToUpper(v)
+	}
+	return "USD" // the product currency; sandbox can override to INR while international cards await activation
 }
 
 func countSet(set ...bool) int {

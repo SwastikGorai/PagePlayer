@@ -75,6 +75,9 @@ type Config struct {
 	BillingTrial time.Duration
 	BillingGrace time.Duration
 	CashfreeEnv  string
+	// CashfreeCurrency is the ISO code the plan and mandate are priced in; USD
+	// by default, INR while the sandbox E2E runs without international cards.
+	CashfreeCurrency string
 }
 
 type Service struct {
