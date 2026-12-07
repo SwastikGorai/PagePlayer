@@ -142,6 +142,12 @@ test('the none state offers a trial on purchasable plans only', () => {
   assert.equal(buttons.length, 1);
 });
 
+test('the trial copy follows the configured trial length', () => {
+  const root = view({ status: 'none', plan: free }, fakeApi(() => ({})), { ctx: { billingOn: { on: true, trial_days: 3 } } });
+  assert.match(root.textContent, /free for 3 days/);
+  assert.ok(root.querySelectorAll('button').some((b) => b.textContent.includes('Start 3-day free trial')));
+});
+
 test('starting a trial posts once and refreshes once', async () => {
   let release;
   const api = fakeApi(() => new Promise((resolve) => { release = resolve; }));

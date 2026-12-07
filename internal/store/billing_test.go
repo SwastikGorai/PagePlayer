@@ -357,3 +357,33 @@ func TestPlanPricingRules(t *testing.T) {
 		t.Fatalf("unprice with only granted rows = %+v, %v", saved, err)
 	}
 }
+
+func TestBeginBillingTrialRace(t *testing.T) {
+	db, _ := storetest.Open(t)
+	a := account(t, db, "race@test")
+	free, _ := db.PlanBySlug(ctx, "free")
+
+	const n = 4
+	errs := make(chan error, n)
+	for i := 0; i < n; i++ {
+		go func() {
+			_, err := db.BeginBillingTrial(ctx, a.ID, free.ID, free.ID, time.Now().Add(24*time.Hour), "")
+			errs <- err
+		}()
+	}
+	won := 0
+	for i := 0; i < n; i++ {
+		if err := <-errs; err == nil {
+			won++
+		} else if !errors.Is(err, store.ErrBillingNotEligible) {
+			t.Fatalf("racing start = %v", err)
+		}
+	}
+	if won != 1 {
+		t.Fatalf("winners = %d", won)
+	}
+	row, err := db.BillingRowByAccount(ctx, a.ID)
+	if err != nil || row.Status != store.BillingTrial {
+		t.Fatalf("row = %+v, %v", row, err)
+	}
+}

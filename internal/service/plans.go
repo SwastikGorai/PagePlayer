@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -171,7 +172,7 @@ func (s *Service) PublicPlans(ctx context.Context) (PublicPlans, error) {
 	}
 	trialDays := 0
 	if s.Cfg.BillingOn {
-		trialDays = int(s.Cfg.BillingTrial.Hours() / 24)
+		trialDays = int(math.Ceil(s.Cfg.BillingTrial.Hours() / 24)) // 36h is a 2-day trial, not 1
 		if s.Cfg.BillingTrial <= 0 {
 			trialDays = 7
 		}
@@ -226,7 +227,7 @@ func (s *Service) meBilling(ctx context.Context, accountID string) (MeBilling, e
 	if err != nil {
 		return billing, err
 	}
-	billing.Status = billingDisplayStatus(row, time.Now(), billingPeriodBuffer, s.billingGrace())
+	billing.Status = billingDisplayStatus(row, time.Now(), store.BillingPeriodBuffer, s.billingGrace())
 	billing.TrialEndsAt, billing.CurrentPeriodEnd = row.TrialEndsAt, row.CurrentPeriodEnd
 	return billing, nil
 }
@@ -245,8 +246,14 @@ func (s *Service) UpdateAccount(ctx context.Context, id string, in AccountInput)
 	if checkID(planID) != nil {
 		return view, fail(Invalid, "plan_id is not a plan")
 	}
-	if _, err := s.DB.PlanByID(ctx, planID); err != nil {
+	plan, err := s.DB.PlanByID(ctx, planID)
+	if err != nil {
 		return view, fail(Invalid, "plan_id is not a plan")
+	}
+	// Priced plans enter through a subscription or a grant; a bare plan_id
+	// write would fall back in the guard the moment it landed.
+	if plan.PriceCents != nil && planID != view.PlanID {
+		return view, fail(Invalid, "priced plans are assigned by the billing grant flow")
 	}
 	if err := s.DB.UpdateAccount(ctx, id, planID, status); err != nil {
 		return view, lookup(err)

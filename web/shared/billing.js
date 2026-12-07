@@ -45,7 +45,7 @@ export function billingBanner(billing) {
   }
 }
 
-const planFacts = (plan) => h('ul', null,
+export const planFacts = (plan) => h('ul', null,
   h('li', { text: `${cap(plan.max_sites)} ${plan.max_sites === 1 ? 'site' : 'sites'}` }),
   h('li', { text: `${cap(plan.chars_per_month)} characters a month` }),
   plan.max_new_posts_per_day > 0 && h('li', { text: `${num(plan.max_new_posts_per_day)} new articles a day per site` }),
@@ -60,11 +60,10 @@ const STATUS_LABELS = {
   card_expired: 'Card expired',
 };
 
-// The #/billing page. ctx: { billing, plans, billingOn, me, api, refresh, facts }.
+// The #/billing page. ctx: { billing, plans, billingOn, me, api, refresh }.
 export function billingView(ctx) {
   const { billing, me, api, refresh } = ctx;
   const plans = ctx.plans || [];
-  const facts = ctx.facts || planFacts;
   const info = ctx.billingOn || { on: false, trial_days: 0 };
 
   const quiet = (text) => h('p', { class: 'lede', text });
@@ -72,12 +71,12 @@ export function billingView(ctx) {
   switch (billing.status) {
     case 'none':
       return h('div', null,
-        h('p', { class: 'lede', text: 'Try every paid feature free for 7 days. No card required. Cancel anytime.' }),
+        h('p', { class: 'lede', text: `Try every paid feature free for ${info.trial_days} ${info.trial_days === 1 ? 'day' : 'days'}. No card required. Cancel anytime.` }),
         h('div', { class: 'plans' }, plans.map((p) => h('div', { class: 'card' },
           h('div', { class: 'label', text: p.price_label || 'Plan' }),
           h('h3', { text: p.name }),
           p.description && h('p', { class: 'small', text: p.description }),
-          facts(p),
+          planFacts(p),
           planPrice(p, info),
           p.purchasable && p.price_cents != null && trialCTA(p)))));
     case 'trial':
@@ -103,11 +102,6 @@ export function billingView(ctx) {
         h('p', null, statusLine(billing)));
   }
 
-  function statusLine(row) {
-    if (row.current_period_end) return `You keep access until ${when(row.current_period_end)}.`;
-    return 'No paid period is running.';
-  }
-
   function planCents(row, list) {
     if (row.price_cents != null) return row.price_cents;
     const match = list.find((p) => p.id === row.plan.id);
@@ -121,7 +115,7 @@ export function billingView(ctx) {
 
   function trialCTA(plan) {
     const note = h('p', { class: 'notice', role: 'alert', hidden: true });
-    const cta = action('Start 7-day free trial', async () => {
+    const cta = action(`Start ${info.trial_days}-day free trial`, async () => {
       try {
         await api('POST', '/v1/me/billing/trial', { plan_id: plan.id });
         await refresh();

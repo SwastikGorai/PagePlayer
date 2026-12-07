@@ -1,6 +1,6 @@
 import { action, cap, card, chip, client, dialog, docsLinks, form, h, mount, notify, num, route, sentence, shell, size, stopPolling, table } from '/ui/ui.js';
 import { secretPanel, siteView } from '/ui/site.js';
-import { billingBanner, billingView, planPrice } from '/ui/billing.js';
+import { billingBanner, billingView, planFacts, planPrice } from '/ui/billing.js';
 
 let me = null;
 let fresh = null;
@@ -78,14 +78,6 @@ function resetPage(token) {
         mount(h('h1', { text: 'Password changed' }), h('p', null, h('a', { class: 'btn', href: '#/login', text: 'Log in' })));
       },
     }));
-}
-
-function planFacts(plan) {
-  return h('ul', null,
-    h('li', { text: `${cap(plan.max_sites)} ${plan.max_sites === 1 ? 'site' : 'sites'}` }),
-    h('li', { text: `${cap(plan.chars_per_month)} characters a month` }),
-    plan.max_new_posts_per_day > 0 && h('li', { text: `${num(plan.max_new_posts_per_day)} new articles a day per site` }),
-    h('li', { text: plan.engines.length ? `Voices: ${plan.engines.join(', ')}` : 'Every voice engine' }));
 }
 
 async function signedOut(view) {
@@ -236,7 +228,7 @@ async function billingPage() {
   mount(
     h('h1', { text: 'Billing' }),
     billingView({
-      billing, plans: plans.plans, billingOn: plans.billing, me, api, facts: planFacts,
+      billing, plans: plans.plans, billingOn: plans.billing, me, api,
       refresh: async () => { me = null; await render(); },
     }));
 }

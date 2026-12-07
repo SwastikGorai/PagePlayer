@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -334,5 +335,89 @@ func TestStartTrialRejectsBadPlansAndUnverified(t *testing.T) {
 	s.Mail = mailer.NewFake()
 	if err := s.StartTrial(bctx, storetest.Account(t, db, "unverified@test"), pro.ID); kindOf(err) != Forbidden {
 		t.Fatalf("unverified = %v", err)
+	}
+}
+
+func TestSiteUpdateEnforcesEffectivePlan(t *testing.T) {
+	s, db := billingService(t)
+	plan, _, err := db.SavePlan(bctx, store.Plan{Slug: "pro", Name: "Pro", IsPublic: true, MaxSites: 3, Engines: []string{"chatterbox"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pro := storetest.SyncedPlan(t, db, plan, 500)
+	a := verified(t, db, "lapsed@test")
+	if err := s.StartTrial(bctx, a, pro.ID); err != nil {
+		t.Fatal(err)
+	}
+	site, err := db.CreateSite(bctx, store.Site{Slug: "lapsed", Name: "lapsed", SiteKey: "pk_l", SecretHash: "h",
+		Domains: []string{"127.0.0.1"}, Engine: "chatterbox", Speed: 1, AccountID: &a.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Pool.Exec(bctx, `UPDATE billing_subscriptions SET trial_ends_at = now() - interval '1 hour' WHERE account_id = $1`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	kokoro, chatterbox := "kokoro", "chatterbox"
+	if _, err := s.UpdateSiteFor(bctx, a.ID, site.ID, SiteInput{Engine: &kokoro}); err != nil {
+		t.Fatalf("kokoro on the fallback plan = %v", err)
+	}
+	_, err = s.UpdateSiteFor(bctx, a.ID, site.ID, SiteInput{Engine: &chatterbox})
+	if kindOf(err) != Invalid || !strings.Contains(err.Error(), "not in your plan") {
+		t.Fatalf("chatterbox on a lapsed trial = %v", err)
+	}
+}
+
+func TestDeleteAccountRefusesLiveMandate(t *testing.T) {
+	s, db := billingService(t)
+	free, _ := db.PlanBySlug(bctx, "free")
+	pro := syncedPro(t, db)
+	live1, live2, live3, pending, retry := "pp-live-1", "pp-live-2", "pp-live-3", "pp-pending-1", "pp-retry-1"
+	future := time.Now().Add(24 * time.Hour)
+
+	for i, tc := range []struct {
+		row  *store.BillingRow
+		want Kind
+	}{
+		{nil, 0},
+		{&store.BillingRow{Status: store.BillingTrial, TrialEndsAt: &future}, 0},
+		{&store.BillingRow{Status: store.BillingActive, SubscriptionID: &live1}, Conflict},
+		{&store.BillingRow{Status: store.BillingPastDue, SubscriptionID: &live2}, Conflict},
+		{&store.BillingRow{Status: store.BillingPending, PendingSubscriptionID: &pending}, Conflict},
+		{&store.BillingRow{Status: store.BillingTrial, CancelRetryIDs: []string{retry}}, Conflict},
+		{&store.BillingRow{Status: store.BillingCanceled, SubscriptionID: &live3, CurrentPeriodEnd: &future}, 0},
+	} {
+		a := storetest.Account(t, db, fmt.Sprintf("d%d@test", i))
+		if tc.row != nil {
+			row := *tc.row
+			row.AccountID, row.PlanID, row.FallbackPlanID = a.ID, pro.ID, &free.ID
+			storetest.BillingRow(t, db, row)
+		}
+		if err := s.DeleteAccount(bctx, a.ID); kindOf(err) != tc.want {
+			t.Fatalf("case %d (%+v): err = %v, want kind %d", i, tc.row, err, tc.want)
+		}
+	}
+}
+
+func TestUpdateAccountRejectsPricedPlanMove(t *testing.T) {
+	s, db := billingService(t)
+	pro := syncedPro(t, db)
+	free, _ := db.PlanBySlug(bctx, "free")
+	a := verified(t, db, "move@test")
+
+	if _, err := s.UpdateAccount(bctx, a.ID, AccountInput{PlanID: &pro.ID}); kindOf(err) != Invalid || !strings.Contains(err.Error(), "grant flow") {
+		t.Fatalf("move to a priced plan = %v", err)
+	}
+	if _, err := s.UpdateAccount(bctx, a.ID, AccountInput{PlanID: &free.ID}); err != nil {
+		t.Fatalf("move to a free plan = %v", err)
+	}
+}
+
+func TestPublicPlansTrialDaysRoundsUp(t *testing.T) {
+	s, _ := billingService(t)
+	s.Cfg.BillingTrial = 36 * time.Hour
+	out, err := s.PublicPlans(bctx)
+	if err != nil || !out.Billing.On || out.Billing.TrialDays != 2 {
+		t.Fatalf("billing info = %+v, %v", out.Billing, err)
 	}
 }

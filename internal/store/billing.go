@@ -112,9 +112,13 @@ func (db *DB) BeginBillingTrial(ctx context.Context, accountID, planID, fallback
 	} else {
 		rows, _ = tx.Query(ctx, `
 			INSERT INTO billing_subscriptions (account_id, plan_id, fallback_plan_id, status, trial_ends_at)
-			VALUES ($1, $2, NULLIF($3, '')::uuid, 'trial', $4) RETURNING *`, accountID, planID, fallbackPlanID, trialEnds)
+			VALUES ($1, $2, NULLIF($3, '')::uuid, 'trial', $4)
+			ON CONFLICT (account_id) DO NOTHING RETURNING *`, accountID, planID, fallbackPlanID, trialEnds)
 	}
 	if saved, err = pgx.CollectExactlyOneRow(rows, pgx.RowToStructByName[BillingRow]); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return BillingRow{}, ErrBillingNotEligible // a racing request started the trial first
+		}
 		return BillingRow{}, err
 	}
 	tag, err := tx.Exec(ctx, `UPDATE accounts SET plan_id = $2 WHERE id = $1`, accountID, planID)

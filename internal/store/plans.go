@@ -64,11 +64,13 @@ const (
 		FROM accounts a JOIN plans p ON p.id = a.plan_id `
 )
 
-// billingPeriodBuffer: how long access outlasts the displayed period end, so
-// a missed webhook never cuts a paying customer off.
-const billingPeriodBuffer = 48 * time.Hour
+// BillingPeriodBuffer is how long access outlasts the displayed period end,
+// so a missed webhook never cuts a paying customer off.
+const BillingPeriodBuffer = 48 * time.Hour
 
-const defaultBillingGrace = 72 * time.Hour
+// DefaultBillingGrace is the past-due window the guard uses when BillingGrace
+// is unset; the service derives the displayed status from the same constants.
+const DefaultBillingGrace = 72 * time.Hour
 
 // The §7 lazy guard: an account keeps its priced plan while the billing row
 // grants access; otherwise it falls back to the plan the trial started from
@@ -89,7 +91,7 @@ func intervalSeconds(d time.Duration) float64 { return d.Seconds() }
 
 func billingGrace(g time.Duration) time.Duration {
 	if g <= 0 {
-		return defaultBillingGrace
+		return DefaultBillingGrace
 	}
 	return g
 }
@@ -107,7 +109,7 @@ func (db *DB) Limits(ctx context.Context, siteID string, grace time.Duration) (L
 		LEFT JOIN plans fb ON fb.id = b.fallback_plan_id AND fb.price_cents IS NULL
 		LEFT JOIN plans dp ON dp.is_default
 		LEFT JOIN plans p ON p.id = `+billingGuard+`
-		WHERE s.id = $3`, intervalSeconds(billingPeriodBuffer), intervalSeconds(billingGrace(grace)), siteID)
+		WHERE s.id = $3`, intervalSeconds(BillingPeriodBuffer), intervalSeconds(billingGrace(grace)), siteID)
 }
 
 // EffectivePlan is the plan the guard resolves for an account: the priced plan
@@ -120,7 +122,7 @@ func (db *DB) EffectivePlan(ctx context.Context, accountID string, grace time.Du
 		LEFT JOIN plans fb ON fb.id = b.fallback_plan_id AND fb.price_cents IS NULL
 		LEFT JOIN plans dp ON dp.is_default
 		JOIN plans p ON p.id = `+billingGuard+`
-		WHERE a.id = $3`, intervalSeconds(billingPeriodBuffer), intervalSeconds(billingGrace(grace)), accountID)
+		WHERE a.id = $3`, intervalSeconds(BillingPeriodBuffer), intervalSeconds(billingGrace(grace)), accountID)
 }
 
 func (db *DB) ListAccounts(ctx context.Context, status, email string, limit int) ([]AccountRow, error) {

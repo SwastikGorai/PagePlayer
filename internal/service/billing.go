@@ -10,7 +10,6 @@ import (
 
 const (
 	billingFCDMinLead       = 48 * time.Hour
-	billingPeriodBuffer     = 48 * time.Hour
 	billingPendingSupersede = time.Minute
 )
 
@@ -141,7 +140,7 @@ func (s *Service) BillingFor(ctx context.Context, account store.Account) (Billin
 		return view, err
 	}
 	view.PriceCents = row.PriceCents
-	view.Status = billingDisplayStatus(row, time.Now(), billingPeriodBuffer, s.billingGrace())
+	view.Status = billingDisplayStatus(row, time.Now(), store.BillingPeriodBuffer, s.billingGrace())
 	view.TrialEndsAt, view.CurrentPeriodEnd = row.TrialEndsAt, row.CurrentPeriodEnd
 	view.PendingCheckout = row.PendingSubscriptionID != nil
 	if row.PendingStartedAt != nil && view.PendingCheckout && row.PendingStartedAt.Before(time.Now().Add(-billingPendingSupersede)) {
@@ -155,7 +154,7 @@ func (s *Service) BillingFor(ctx context.Context, account store.Account) (Billin
 
 func (s *Service) billingGrace() time.Duration {
 	if s.Cfg.BillingGrace <= 0 {
-		return 72 * time.Hour
+		return store.DefaultBillingGrace
 	}
 	return s.Cfg.BillingGrace
 }
