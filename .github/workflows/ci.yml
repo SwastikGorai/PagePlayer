@@ -30,7 +30,7 @@ jobs:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go test ./...
-      - run: node --test web/badge/badge.test.mjs web/site/site.test.mjs web/shared/ui.test.mjs
+      - run: node --test web/badge/badge.test.mjs web/site/site.test.mjs web/shared/ui.test.mjs web/shared/selector.test.mjs web/shared/billing.test.mjs
 
   sidecar-tests:
     runs-on: ubuntu-24.04

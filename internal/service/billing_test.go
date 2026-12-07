@@ -144,6 +144,136 @@ func TestStartTrialConvertsAbandonedCheckout(t *testing.T) {
 	}
 }
 
+func TestBillingForStatuses(t *testing.T) {
+	s, db := billingService(t)
+	pro := syncedPro(t, db)
+	now := time.Now().Round(time.Microsecond)
+	future, past := now.Add(24*time.Hour), now.Add(-72*time.Hour)
+	price := 500
+
+	for i, tc := range []struct {
+		row     *store.BillingRow
+		status  string
+		next    bool
+		stale   bool
+		pending bool
+	}{
+		{nil, "none", false, false, false},
+		{&store.BillingRow{Status: store.BillingTrial, TrialEndsAt: &future}, "trial", false, false, false},
+		{&store.BillingRow{Status: store.BillingTrial, TrialEndsAt: &past}, "trial_ended", false, false, false},
+		{&store.BillingRow{Status: store.BillingTrial, TrialEndsAt: &past, CurrentPeriodEnd: &past}, "trial_ended", false, false, false},
+		{&store.BillingRow{Status: store.BillingActive, CurrentPeriodEnd: &future, PriceCents: &price}, "active", true, false, false},
+		{&store.BillingRow{Status: store.BillingActive, CurrentPeriodEnd: &past}, "ended", false, false, false},
+		{&store.BillingRow{Status: store.BillingPaused, CurrentPeriodEnd: &past}, "ended", false, false, false},
+		{&store.BillingRow{Status: store.BillingCanceled, CurrentPeriodEnd: &future}, "canceled", false, false, false},
+		{&store.BillingRow{Status: store.BillingExpired, CurrentPeriodEnd: &future}, "card_expired", false, false, false},
+		{&store.BillingRow{Status: store.BillingPastDue, CurrentPeriodEnd: &past}, "ended", false, false, false},
+		{&store.BillingRow{Status: store.BillingGranted}, "granted", false, false, false},
+		{&store.BillingRow{Status: store.BillingRevoked}, "revoked", false, false, false},
+		{&store.BillingRow{Status: store.BillingPending}, "none", false, false, false},
+		{&store.BillingRow{Status: store.BillingPending, PendingSubscriptionID: &tcPending}, "pending_auth", false, false, true},
+	} {
+		a := storetest.Account(t, db, fmt.Sprintf("v%d@test", i))
+		if tc.row != nil {
+			row := *tc.row
+			row.AccountID, row.PlanID = a.ID, pro.ID
+			row.PendingStartedAt = &now
+			storetest.BillingRow(t, db, row)
+		}
+		view, err := s.BillingFor(bctx, a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if view.Status != tc.status {
+			t.Fatalf("case %d: status = %s, want %s", i, view.Status, tc.status)
+		}
+		if (view.NextCharge != nil) != tc.next {
+			t.Fatalf("case %d: next_charge = %+v", i, view.NextCharge)
+		}
+		if tc.next && (view.NextCharge.Iso == nil || !view.NextCharge.Iso.Equal(future)) {
+			t.Fatalf("case %d: next_charge = %+v, want %v", i, view.NextCharge, future)
+		}
+		if view.StaleAuth != tc.stale || view.PendingCheckout != tc.pending {
+			t.Fatalf("case %d: stale = %v, pending = %v", i, view.StaleAuth, view.PendingCheckout)
+		}
+		if view.Payments == nil {
+			t.Fatalf("case %d: payments must be an empty list, not null", i)
+		}
+	}
+}
+
+var tcPending = "pp-pending-view"
+
+func TestBillingForStaleAuth(t *testing.T) {
+	s, db := billingService(t)
+	pro := syncedPro(t, db)
+	a := storetest.Account(t, db, "a@test")
+	fresh, stale := time.Now(), time.Now().Add(-2*time.Minute)
+	pending := "pp-pending-1"
+	storetest.BillingRow(t, db, store.BillingRow{AccountID: a.ID, PlanID: pro.ID,
+		Status: store.BillingPending, PendingSubscriptionID: &pending, PendingStartedAt: &stale})
+	view, err := s.BillingFor(bctx, a)
+	if err != nil || !view.StaleAuth {
+		t.Fatalf("stale view = %+v, %v", view, err)
+	}
+	if _, err := db.Pool.Exec(bctx, `UPDATE billing_subscriptions SET pending_started_at = $2 WHERE account_id = $1`, a.ID, fresh); err != nil {
+		t.Fatal(err)
+	}
+	view, err = s.BillingFor(bctx, a)
+	if err != nil || view.StaleAuth || !view.PendingCheckout || view.Status != "pending_auth" {
+		t.Fatalf("fresh view = %+v, %v", view, err)
+	}
+}
+
+func TestBillingPreview(t *testing.T) {
+	s, db := billingService(t)
+	free, _ := db.PlanBySlug(bctx, "free")
+	pro := syncedPro(t, db)
+	a := verified(t, db, "a@test")
+
+	// no row: the charge lands as soon as Cashfree can schedule it
+	out, err := s.BillingPreview(bctx, a, pro.ID)
+	if err != nil || out.NextChargeIso != nil || !out.NextChargeApprox || out.PriceCents != 500 {
+		t.Fatalf("preview without a row = %+v, %v", out, err)
+	}
+
+	if err := s.StartTrial(bctx, a, pro.ID); err != nil {
+		t.Fatal(err)
+	}
+	row, _ := db.BillingRowByAccount(bctx, a.ID)
+	out, err = s.BillingPreview(bctx, a, pro.ID)
+	if err != nil || out.NextChargeIso == nil || !out.NextChargeIso.Equal(*row.TrialEndsAt) || out.NextChargeApprox {
+		t.Fatalf("preview on a running trial = %+v, %v", out, err)
+	}
+
+	// the trial ends too soon: the first charge clamps to the minimum lead
+	ending := time.Now().Add(2 * time.Hour)
+	if _, err := db.Pool.Exec(bctx, `UPDATE billing_subscriptions SET trial_ends_at = $2 WHERE account_id = $1`, a.ID, ending); err != nil {
+		t.Fatal(err)
+	}
+	row, _ = db.BillingRowByAccount(bctx, a.ID)
+	out, err = s.BillingPreview(bctx, a, pro.ID)
+	if err != nil || out.NextChargeIso == nil || !out.NextChargeApprox || out.NextChargeIso.Sub(time.Now()) < time.Hour {
+		t.Fatalf("preview on an ending trial = %+v, %v", out, err)
+	}
+
+	// no side effects: the preview leaves the row alone
+	after, _ := db.BillingRowByAccount(bctx, a.ID)
+	if !after.TrialEndsAt.Equal(*row.TrialEndsAt) || !after.UpdatedAt.Equal(row.UpdatedAt) {
+		t.Fatalf("the preview changed the row: %+v", after)
+	}
+
+	// a future paid period wins over nothing
+	b := verified(t, db, "b@test")
+	period := time.Now().Add(20 * 24 * time.Hour).Round(time.Microsecond)
+	storetest.BillingRow(t, db, store.BillingRow{AccountID: b.ID, PlanID: pro.ID,
+		Status: store.BillingCanceled, CurrentPeriodEnd: &period, FallbackPlanID: &free.ID})
+	out, err = s.BillingPreview(bctx, b, pro.ID)
+	if err != nil || out.NextChargeIso == nil || !out.NextChargeIso.Equal(period) || out.NextChargeApprox {
+		t.Fatalf("preview with a paid period = %+v, %v", out, err)
+	}
+}
+
 func TestStartTrialRejectsBadPlansAndUnverified(t *testing.T) {
 	s, db := billingService(t)
 	private, _, err := db.SavePlan(bctx, store.Plan{Slug: "private", Name: "Private", IsPublic: false})

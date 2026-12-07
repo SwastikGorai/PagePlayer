@@ -1,5 +1,6 @@
 import { action, cap, card, chip, client, dialog, docsLinks, form, h, mount, notify, num, route, sentence, shell, size, stopPolling, table } from '/ui/ui.js';
 import { secretPanel, siteView } from '/ui/site.js';
+import { billingBanner, billingView, planPrice } from '/ui/billing.js';
 
 let me = null;
 let fresh = null;
@@ -89,7 +90,7 @@ function planFacts(plan) {
 
 async function signedOut(view) {
   shell({ links: SIGNED_OUT, current: `#/${view}` });
-  const { signup_mode: mode, plans, mail, providers = [], terms_url: terms, privacy_url: privacy } = await api('GET', '/v1/plans');
+  const { signup_mode: mode, plans, billing, mail, providers = [], terms_url: terms, privacy_url: privacy } = await api('GET', '/v1/plans');
   const loginError = new URLSearchParams(location.search).get('login_error');
   if (loginError) history.replaceState(null, '', location.pathname + location.hash);
   const email = { name: 'email', label: 'Email', type: 'email', required: true, autocomplete: 'username' };
@@ -127,7 +128,7 @@ async function signedOut(view) {
     view === 'signup'
       ? [h('div', { class: 'plans' }, plans.map((p) => h('div', { class: 'card' },
         h('div', { class: 'label', text: p.price_label || 'Plan' }), h('h3', { text: p.name }),
-        p.description && h('p', { class: 'small', text: p.description }), planFacts(p)))), signup]
+        p.description && h('p', { class: 'small', text: p.description }), planFacts(p), planPrice(p, billing)))), signup]
       : [loginError && h('p', { class: 'notice', role: 'alert', text: loginError }), providerButtons(providers, 'Log in'),
         form(credentials('current-password'), { submit: 'Log in', done: '', onSubmit: enter('/v1/auth/login') }),
         mail && h('p', { class: 'small' }, h('a', { href: '#/forgot', text: 'Forgot your password?' }))]);
@@ -145,6 +146,7 @@ function overview(sites) {
     h('p', { class: 'lede', text: me.email }),
     NOTICES[me.status] && h('p', { class: 'notice', text: NOTICES[me.status] }),
     me.needs_email_verification && verifyNotice(),
+    billingBanner(me.billing),
     plan.max_sites > 0 && me.site_count > plan.max_sites && h('p', { class: 'notice', text: 'You have more sites than your plan allows. They keep working, but you cannot add another.' }),
     h('div', { class: 'cards' },
       card('Plan', plan.name, plan.price_label && h('div', { class: 'small muted', text: plan.price_label })),
@@ -223,6 +225,22 @@ function revalidate(id) {
   }).catch((err) => { if (err.status === 401) { shellFor = null; shellView = null; render(); } });
 }
 
+async function billingPage() {
+  let billing, plans;
+  try {
+    [billing, plans] = await Promise.all([api('GET', '/v1/me/billing'), api('GET', '/v1/plans')]);
+  } catch (err) {
+    if (err.status === 404) return location.hash = '#/'; // billing turned off since the nav was drawn
+    throw err;
+  }
+  mount(
+    h('h1', { text: 'Billing' }),
+    billingView({
+      billing, plans: plans.plans, billingOn: plans.billing, me, api, facts: planFacts,
+      refresh: async () => { me = null; await render(); },
+    }));
+}
+
 function accountPage() {
   mount(
     h('h1', { text: 'Account' }),
@@ -277,13 +295,18 @@ async function render() {
   try {
     me = await api('GET', '/v1/me').catch((err) => { if (err.status === 401) return null; throw err; });
     if (!me && page !== 'verify' && page !== 'reset') return await signedOut(TITLES[page] ? page : 'login');
-    const current = page === 'sites' || page === 'account' ? `#/${page}` : '#/';
-    if (me) shell({ links: [['#/', 'Overview'], ['#/sites', 'Sites'], ['#/account', 'Account']], current, onLogout: logout });
+    const current = page === 'sites' || page === 'account' || page === 'billing' ? `#/${page}` : '#/';
+    if (me) shell({ links: [
+      ['#/', 'Overview'], ['#/sites', 'Sites'],
+      ...(me.billing && me.billing.on ? [['#/billing', 'Billing']] : []),
+      ['#/account', 'Account'],
+    ], current, onLogout: logout });
     else shell({ links: SIGNED_OUT });
     if (page === 'verify') return await verifyPage(id);
     if (page === 'reset') return resetPage(id);
     if (page === 'sites' && id) return await sitePage(id, tab, setting);
     if (page === 'account') return accountPage();
+    if (page === 'billing' && me.billing && me.billing.on) return await billingPage();
     const sites = await api('GET', '/v1/me/sites');
     return page === 'sites' ? sitesPage(sites) : overview(sites);
   } catch (err) {

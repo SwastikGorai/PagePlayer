@@ -2,25 +2,50 @@ package service
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/SwastikGorai/PagePlayer/internal/config"
 	"github.com/SwastikGorai/PagePlayer/internal/store"
 )
 
+// optional tells a JSON null apart from an absent field.
+type optional[T any] struct {
+	set   bool
+	value *T
+}
+
+func (o *optional[T]) UnmarshalJSON(raw []byte) error {
+	o.set = true
+	if string(raw) == "null" {
+		return nil
+	}
+	o.value = new(T)
+	return json.Unmarshal(raw, o.value)
+}
+
+func (o optional[T]) applied(dst **T) {
+	if o.set {
+		*dst = o.value
+	}
+}
+
 type PlanInput struct {
-	Slug              *string   `json:"slug"`
-	Name              *string   `json:"name"`
-	Description       *string   `json:"description"`
-	PriceLabel        *string   `json:"price_label"`
-	MaxSites          *int      `json:"max_sites"`
-	CharsPerMonth     *int64    `json:"chars_per_month"`
-	MaxNewPostsPerDay *int      `json:"max_new_posts_per_day"`
-	Engines           *[]string `json:"engines"`
-	IsDefault         *bool     `json:"is_default"`
-	IsPublic          *bool     `json:"is_public"`
-	Sort              *int      `json:"sort"`
+	Slug              *string       `json:"slug"`
+	Name              *string       `json:"name"`
+	Description       *string       `json:"description"`
+	PriceLabel        *string       `json:"price_label"`
+	PriceCents        optional[int] `json:"price_cents"`
+	MaxSites          *int          `json:"max_sites"`
+	CharsPerMonth     *int64        `json:"chars_per_month"`
+	MaxNewPostsPerDay *int          `json:"max_new_posts_per_day"`
+	Engines           *[]string     `json:"engines"`
+	IsDefault         *bool         `json:"is_default"`
+	IsPublic          *bool         `json:"is_public"`
+	Sort              *int          `json:"sort"`
 }
 
 type AccountInput struct {
@@ -28,18 +53,35 @@ type AccountInput struct {
 	Status *string `json:"status"`
 }
 
+type PublicBilling struct {
+	On        bool `json:"on"`
+	TrialDays int  `json:"trial_days"`
+}
+
+type PublicPlan struct {
+	store.Plan
+	Purchasable bool `json:"purchasable"`
+}
+
 type PublicPlans struct {
 	SignupMode config.SignupMode `json:"signup_mode"`
-	Plans      []store.Plan      `json:"plans"`
+	Billing    PublicBilling     `json:"billing"`
+	Plans      []PublicPlan      `json:"plans"`
 	Mail       bool              `json:"mail"`
 	Providers  []string          `json:"providers"`
 	TermsURL   string            `json:"terms_url,omitempty"`
 	PrivacyURL string            `json:"privacy_url,omitempty"`
 }
 
+type PlanSave struct {
+	store.Plan
+	Grandfathered int `json:"grandfathered,omitempty"`
+}
+
 type AccountView struct {
 	store.AccountRow
 	Plan                   store.Plan `json:"plan"`
+	Billing                MeBilling  `json:"billing"`
 	NeedsEmailVerification bool       `json:"needs_email_verification"`
 	HasPassword            bool       `json:"has_password"`
 }
@@ -50,11 +92,12 @@ type EngineView struct {
 	Voices []string `json:"voices"`
 }
 
-func (s *Service) savePlan(ctx context.Context, plan store.Plan, in PlanInput) (store.Plan, error) {
+func (s *Service) savePlan(ctx context.Context, plan store.Plan, in PlanInput) (PlanSave, error) {
 	wasDefault := plan.IsDefault
 	set(&plan.Name, in.Name)
 	set(&plan.Description, in.Description)
 	set(&plan.PriceLabel, in.PriceLabel)
+	in.PriceCents.applied(&plan.PriceCents)
 	set(&plan.MaxSites, in.MaxSites)
 	set(&plan.CharsPerMonth, in.CharsPerMonth)
 	set(&plan.MaxNewPostsPerDay, in.MaxNewPostsPerDay)
@@ -64,42 +107,50 @@ func (s *Service) savePlan(ctx context.Context, plan store.Plan, in PlanInput) (
 	set(&plan.Sort, in.Sort)
 	switch {
 	case !slugPattern.MatchString(plan.Slug):
-		return plan, fail(Invalid, "slug must be lowercase letters, digits and dashes")
+		return PlanSave{}, fail(Invalid, "slug must be lowercase letters, digits and dashes")
 	case strings.TrimSpace(plan.Name) == "":
-		return plan, fail(Invalid, "name is required")
+		return PlanSave{}, fail(Invalid, "name is required")
 	case plan.MaxSites < 0 || plan.CharsPerMonth < 0 || plan.MaxNewPostsPerDay < 0:
-		return plan, fail(Invalid, "max_sites, chars_per_month and max_new_posts_per_day cannot be negative")
+		return PlanSave{}, fail(Invalid, "max_sites, chars_per_month and max_new_posts_per_day cannot be negative")
+	case plan.PriceCents != nil && *plan.PriceCents < 10:
+		return PlanSave{}, fail(Invalid, "price_cents is an amount in US cents and cannot be under $0.10")
 	case wasDefault && !plan.IsDefault:
-		return plan, fail(Invalid, "there must be a default plan: make another plan the default instead")
+		return PlanSave{}, fail(Invalid, "there must be a default plan: make another plan the default instead")
 	}
 	for _, engine := range plan.Engines {
 		if strings.TrimSpace(engine) == "" {
-			return plan, fail(Invalid, "engines cannot contain an empty name")
+			return PlanSave{}, fail(Invalid, "engines cannot contain an empty name")
 		}
 	}
-	saved, _, err := s.DB.SavePlan(ctx, plan)
-	return saved, err
+	saved, grandfathered, err := s.DB.SavePlan(ctx, plan)
+	switch {
+	case errors.Is(err, store.ErrDefaultPriced):
+		return PlanSave{}, fail(Invalid, "the default plan cannot be priced; price another plan")
+	case errors.Is(err, store.ErrPlanInUse):
+		return PlanSave{}, fail(Invalid, "this plan has billing rows and cannot lose its price")
+	}
+	return PlanSave{saved, grandfathered}, err
 }
 
-func (s *Service) CreatePlan(ctx context.Context, in PlanInput) (store.Plan, error) {
+func (s *Service) CreatePlan(ctx context.Context, in PlanInput) (PlanSave, error) {
 	plan := store.Plan{IsPublic: true}
 	set(&plan.Slug, in.Slug)
 	if _, err := s.DB.PlanBySlug(ctx, plan.Slug); err == nil {
-		return plan, fail(Conflict, "a plan with this slug exists")
+		return PlanSave{}, fail(Conflict, "a plan with this slug exists")
 	}
 	return s.savePlan(ctx, plan, in)
 }
 
-func (s *Service) UpdatePlan(ctx context.Context, id string, in PlanInput) (store.Plan, error) {
+func (s *Service) UpdatePlan(ctx context.Context, id string, in PlanInput) (PlanSave, error) {
 	if err := checkID(id); err != nil {
-		return store.Plan{}, err
+		return PlanSave{}, err
 	}
 	plan, err := s.DB.PlanByID(ctx, id)
 	if err != nil {
-		return plan, lookup(err)
+		return PlanSave{}, lookup(err)
 	}
 	if in.Slug != nil && *in.Slug != plan.Slug {
-		return plan, fail(Invalid, "slug cannot change")
+		return PlanSave{}, fail(Invalid, "slug cannot change")
 	}
 	return s.savePlan(ctx, plan, in)
 }
@@ -109,12 +160,24 @@ func (s *Service) Plans(ctx context.Context) ([]store.Plan, error) {
 }
 
 func (s *Service) PublicPlans(ctx context.Context) (PublicPlans, error) {
-	plans, err := s.DB.ListPlans(ctx, true)
+	list, err := s.DB.ListPlans(ctx, true)
 	mode := s.Cfg.SignupMode
 	if mode == "" {
 		mode = config.SignupClosed
 	}
-	return PublicPlans{mode, plans, s.Mail != nil, s.LoginProviders(), s.Cfg.TermsURL, s.Cfg.PrivacyURL}, err
+	plans := make([]PublicPlan, len(list))
+	for i, p := range list {
+		plans[i] = PublicPlan{p, p.Synced()}
+	}
+	trialDays := 0
+	if s.Cfg.BillingOn {
+		trialDays = int(s.Cfg.BillingTrial.Hours() / 24)
+		if s.Cfg.BillingTrial <= 0 {
+			trialDays = 7
+		}
+	}
+	return PublicPlans{mode, PublicBilling{s.Cfg.BillingOn, trialDays}, plans,
+		s.Mail != nil, s.LoginProviders(), s.Cfg.TermsURL, s.Cfg.PrivacyURL}, err
 }
 
 func (s *Service) Accounts(ctx context.Context, status, email string) ([]store.AccountRow, error) {
@@ -144,7 +207,28 @@ func (s *Service) AccountView(ctx context.Context, id string) (AccountView, erro
 		return AccountView{}, lookup(err)
 	}
 	plan, err := s.DB.EffectivePlan(ctx, row.ID, s.Cfg.BillingGrace)
-	return AccountView{row, plan, s.unverified(row.Account), row.PasswordHash != ""}, err
+	if err != nil {
+		return AccountView{}, err
+	}
+	billing, err := s.meBilling(ctx, id)
+	return AccountView{row, plan, billing, s.unverified(row.Account), row.PasswordHash != ""}, err
+}
+
+func (s *Service) meBilling(ctx context.Context, accountID string) (MeBilling, error) {
+	billing := MeBilling{On: s.Cfg.BillingOn, Status: "none"}
+	if !s.Cfg.BillingOn {
+		return billing, nil
+	}
+	row, err := s.DB.BillingRowByAccount(ctx, accountID)
+	if errors.Is(err, store.ErrNoRow) {
+		return billing, nil
+	}
+	if err != nil {
+		return billing, err
+	}
+	billing.Status = billingDisplayStatus(row, time.Now(), billingPeriodBuffer, s.billingGrace())
+	billing.TrialEndsAt, billing.CurrentPeriodEnd = row.TrialEndsAt, row.CurrentPeriodEnd
+	return billing, nil
 }
 
 func (s *Service) UpdateAccount(ctx context.Context, id string, in AccountInput) (AccountView, error) {

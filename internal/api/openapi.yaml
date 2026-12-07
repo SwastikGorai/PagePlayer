@@ -185,15 +185,19 @@ paths:
       responses:
         "200":
           description: >
-            signup_mode (closed, approval or open), mail (whether the server sends mail),
-            terms_url and privacy_url when set, and the plans marked public
+            signup_mode (closed, approval or open), billing (on and trial_days; on is false
+            without the CASHFREE_* keys), mail (whether the server sends mail),
+            terms_url and privacy_url when set, and the plans marked public.
+            Each plan carries price_cents when it is for sale, and purchasable:
+            false means priced but not yet synced at Cashfree, so no trial or
+            subscribe is offered for it.
   /v1/me:
     get:
       summary: The signed-in account with its plan and this month's usage
       security: [{session: []}]
       responses:
         "200":
-          description: "The account, plus plan_slug, site_count, chars_this_month, stored_bytes (audio kept for its sites) and the plan object"
+          description: "The account, plus plan_slug, site_count, chars_this_month, stored_bytes (audio kept for its sites), the plan object the limits actually enforce, and a billing block: on, the derived status, trial_ends_at and current_period_end while they apply"
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Account"}
@@ -265,6 +269,39 @@ paths:
         "403": {description: The email address is not confirmed yet}
         "404": {description: "Unknown plan, or billing is off on this instance"}
         "409": {description: "Already trialed, granted, revoked, paused, active, or any other non-fresh billing row"}
+  /v1/me/billing:
+    get:
+      summary: The account's billing state
+      description: >
+        The derived view model; the frontend never re-derives it. Status is one
+        of none, granted, revoked, trial, trial_ended, pending_auth, active,
+        paused, past_due, canceled, card_expired or ended — every lapsed paid
+        window renders as ended. Dates are truthful: current_period_end is
+        written only by a charge. payments is the account's history and
+        survives mandate replacements. Only when subscription billing is on.
+      security: [{session: []}]
+      responses:
+        "200":
+          description: "The view: plan, price_cents (the mandate snapshot), status, pending_checkout, trial_ends_at, current_period_end, next_charge {cents, iso, approx}, replace_conflict, stale_auth, payments"
+        "401": {description: Not signed in}
+        "404": {description: Billing is off on this instance}
+  /v1/me/billing/preview:
+    get:
+      summary: When the first charge for a plan would land
+      description: >
+        No side effects; reads only. next_charge_iso is the end of the period
+        already granted — the trial end or a future paid period — clamped to a
+        minimum lead. approx is true when the date could not be pinned: the
+        charge lands as soon as Cashfree can schedule it, within about 2 days.
+      security: [{session: []}]
+      parameters:
+        - {name: plan_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: "next_charge_iso (null when no period is granted), next_charge_approx and price_cents (the synced price)"
+        "400": {description: The plan is not public or not synced at Cashfree}
+        "401": {description: Not signed in}
+        "404": {description: "Unknown plan, or billing is off on this instance"}
   /v1/me/engines:
     get:
       summary: The TTS engines the account's plan allows, with their voices
@@ -658,7 +695,7 @@ paths:
       summary: List every plan
       security: [{adminToken: []}]
       responses:
-        "200": {description: Plans}
+        "200": {description: Plans, with price_cents and the Cashfree sync columns when set}
     post:
       summary: Create a plan
       description: Marking a plan as default moves the default from the previous one.
@@ -675,6 +712,11 @@ paths:
   /admin/plans/{id}:
     patch:
       summary: Change a plan; the change applies to its accounts at once
+      description: >
+        A first price grandfathers the accounts already on the plan as granted
+        rows and reports grandfathered in the answer. A price that changes
+        leaves the plan unsynced until it is re-synced at Cashfree. Unpricing
+        is refused while non-granted billing rows reference the plan.
       security: [{adminToken: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -684,8 +726,8 @@ paths:
           application/json:
             schema: {$ref: "#/components/schemas/PlanInput"}
       responses:
-        "200": {description: The plan}
-        "400": {description: "Invalid plan, a changed slug, or removing the only default"}
+        "200": {description: "The plan, plus grandfathered when a first price converted existing accounts"}
+        "400": {description: "Invalid plan, a changed slug, removing the only default, pricing the default plan, or unpricing a plan still in use"}
         "404": {description: Unknown plan}
   /admin/accounts:
     get:
@@ -762,6 +804,7 @@ components:
         name: {type: string}
         description: {type: string}
         price_label: {type: string, description: "Display text such as $9 / month; nothing computes with it"}
+        price_cents: {type: integer, nullable: true, description: "USD minor units; null takes the plan off sale. Cannot be set on the default plan, and the plan stays purchasable only while synced at Cashfree"}
         max_sites: {type: integer, description: 0 means unlimited}
         chars_per_month: {type: integer, description: "Characters synthesized per calendar month across the account's sites; 0 means unlimited"}
         max_new_posts_per_day: {type: integer, description: "Per site; 0 uses MAX_NEW_POSTS_PER_SITE_PER_DAY"}
@@ -780,6 +823,7 @@ components:
         email_verified_at: {type: string, format: date-time, nullable: true}
         stored_bytes: {type: integer, description: "On /v1/me and /admin/accounts: bytes of audio kept for the account's sites"}
         needs_email_verification: {type: boolean, description: "On /v1/me: true when the server sends mail and the address is unconfirmed; such an account cannot create a site"}
+        billing: {type: object, description: "On /v1/me: on, the derived billing status, and the dates while they apply"}
     Result:
       type: object
       required: [status]

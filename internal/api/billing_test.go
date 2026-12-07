@@ -74,6 +74,146 @@ func TestTrialEndpoint(t *testing.T) {
 	}
 }
 
+func TestBillingViewAndPreview(t *testing.T) {
+	e := setupBilling(t)
+	pro := e.syncedPlan("pro", 500)
+	a := e.signup("a@example.com")
+
+	status, view := e.as(a, "GET", "/v1/me/billing", "")
+	if status != http.StatusOK || view["status"] != "none" || view["plan"].(map[string]any)["slug"] != "free" {
+		t.Fatalf("view before anything = %d %v", status, view)
+	}
+	if view["payments"] == nil {
+		t.Fatalf("payments must be a list: %v", view)
+	}
+	_, me := e.as(a, "GET", "/v1/me", "")
+	billing := me["billing"].(map[string]any)
+	if billing["on"] != true || billing["status"] != "none" {
+		t.Fatalf("me.billing = %v", billing)
+	}
+
+	if status, _ := e.as(a, "POST", "/v1/me/billing/trial", `{"plan_id":"`+pro.ID+`"}`); status != http.StatusOK {
+		t.Fatalf("start trial = %d", status)
+	}
+	_, view = e.as(a, "GET", "/v1/me/billing", "")
+	if view["status"] != "trial" || view["trial_ends_at"] == nil || view["plan"].(map[string]any)["slug"] != "pro" {
+		t.Fatalf("view on trial = %v", view)
+	}
+	_, me = e.as(a, "GET", "/v1/me", "")
+	if me["billing"].(map[string]any)["status"] != "trial" {
+		t.Fatalf("me.billing on trial = %v", me["billing"])
+	}
+
+	status, preview := e.as(a, "GET", "/v1/me/billing/preview?plan_id="+pro.ID, "")
+	if status != http.StatusOK || preview["next_charge_iso"] == nil || preview["next_charge_approx"] != false || preview["price_cents"] != 500.0 {
+		t.Fatalf("preview on trial = %d %v", status, preview)
+	}
+	if status, preview := e.as(a, "GET", "/v1/me/billing/preview?plan_id="+e.plan("free")["id"].(string), ""); status != http.StatusBadRequest {
+		t.Fatalf("preview of an unpriced plan = %d %v", status, preview)
+	}
+
+	// a lapsed trial reads trial_ended
+	if _, err := e.s.DB.Pool.Exec(ctx, `UPDATE billing_subscriptions SET trial_ends_at = now() - interval '1 day' WHERE account_id = (SELECT id FROM accounts WHERE email = 'a@example.com')`); err != nil {
+		t.Fatal(err)
+	}
+	_, view = e.as(a, "GET", "/v1/me/billing", "")
+	if view["status"] != "trial_ended" {
+		t.Fatalf("view after the trial = %v", view)
+	}
+	_, me = e.as(a, "GET", "/v1/me", "")
+	if me["billing"].(map[string]any)["status"] != "trial_ended" {
+		t.Fatalf("me.billing after the trial = %v", me["billing"])
+	}
+	if me["plan"].(map[string]any)["slug"] != "free" {
+		t.Fatalf("the plan shown must be the effective one: %v", me["plan"])
+	}
+}
+
+func TestPublicPlansCarryBilling(t *testing.T) {
+	e := setupBilling(t)
+	e.syncedPlan("pro", 500)
+	if _, err := e.s.DB.Pool.Exec(ctx, `UPDATE plans SET price_cents = 500 WHERE slug = 'free'`); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := e.call("GET", "/v1/plans", "", "")
+	billing := body["billing"].(map[string]any)
+	if billing["on"] != true || billing["trial_days"] != 7.0 {
+		t.Fatalf("billing block = %v", billing)
+	}
+	plans := body["plans"].([]any)
+	bySlug := map[string]map[string]any{}
+	for _, p := range plans {
+		plan := p.(map[string]any)
+		bySlug[plan["slug"].(string)] = plan
+	}
+	if bySlug["pro"]["purchasable"] != true || bySlug["pro"]["price_cents"] != 500.0 {
+		t.Fatalf("pro = %v", bySlug["pro"])
+	}
+	if bySlug["free"]["purchasable"] != false || bySlug["free"]["price_cents"] != 500.0 {
+		t.Fatalf("free = %v", bySlug["free"])
+	}
+
+	plain := setup(t)
+	_, body = plain.call("GET", "/v1/plans", "", "")
+	if billing := body["billing"].(map[string]any); billing["on"] != false {
+		t.Fatalf("billing block without cashfree = %v", billing)
+	}
+}
+
+func TestAdminPlanPricing(t *testing.T) {
+	e := setupBilling(t)
+	status, pro := e.admin("POST", "/admin/plans", `{"slug":"pro","name":"Pro","max_sites":3}`)
+	if status != http.StatusCreated {
+		t.Fatalf("create pro = %d %v", status, pro)
+	}
+	proID := pro["id"].(string)
+
+	if status, body := e.admin("PATCH", "/admin/plans/"+proID, `{"price_cents":5}`); status != http.StatusBadRequest {
+		t.Fatalf("price under the minimum = %d %v", status, body)
+	}
+	if status, body := e.admin("PATCH", "/admin/plans/"+e.plan("free")["id"].(string), `{"price_cents":500}`); status != http.StatusBadRequest {
+		t.Fatalf("pricing the default = %d %v", status, body)
+	}
+
+	// an account already on the plan is grandfathered by the first price
+	a := e.signup("a@example.com")
+	if err := e.s.DB.UpdateAccount(ctx, accountIDOf(e, a), proID, "active"); err != nil {
+		t.Fatal(err)
+	}
+	status, body := e.admin("PATCH", "/admin/plans/"+proID, `{"price_cents":500}`)
+	if status != http.StatusOK || body["grandfathered"] != 1.0 || body["price_cents"] != 500.0 {
+		t.Fatalf("first price = %d %v", status, body)
+	}
+	row, err := e.s.DB.BillingRowByAccount(ctx, accountIDOf(e, a))
+	if err != nil || row.Status != "granted" {
+		t.Fatalf("grandfathered row = %+v, %v", row, err)
+	}
+
+	// unpricing is refused while a non-granted row still references the plan
+	b := e.signup("b@example.com")
+	ends := time.Now().Add(24 * time.Hour)
+	storetest.BillingRow(t, e.s.DB, store.BillingRow{AccountID: accountIDOf(e, b), PlanID: proID,
+		Status: store.BillingTrial, TrialEndsAt: &ends})
+	if status, body := e.admin("PATCH", "/admin/plans/"+proID, `{"price_cents":null}`); status != http.StatusBadRequest {
+		t.Fatalf("unpricing a plan in use = %d %v", status, body)
+	}
+
+	// a granted row alone does not block unpricing
+	if _, err := e.s.DB.Pool.Exec(ctx, `DELETE FROM billing_subscriptions WHERE account_id = $1`, accountIDOf(e, b)); err != nil {
+		t.Fatal(err)
+	}
+	if status, body := e.admin("PATCH", "/admin/plans/"+proID, `{"price_cents":null}`); status != http.StatusOK || body["price_cents"] != nil {
+		t.Fatalf("unpricing with only granted rows = %d %v", status, body)
+	}
+}
+
+func accountIDOf(e *env, cookie string) string {
+	e.t.Helper()
+	_, me := e.as(cookie, "GET", "/v1/me", "")
+	return me["id"].(string)
+}
+
 func TestBillingRoutesStayOffWithoutCashfree(t *testing.T) {
 	e := setup(t)
 	a := e.signup("a@example.com")

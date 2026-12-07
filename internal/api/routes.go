@@ -109,6 +109,8 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		me.PATCH("/sites/:id/posts/:post", h.Owned, h.UpdatePost)
 		me.POST("/sites/:id/prewarm", h.Owned, h.PrewarmLimit, h.Prewarm)
 		if h.svc.Cfg.BillingOn {
+			me.GET("/billing", h.MyBilling)
+			me.GET("/billing/preview", h.BillingPreview)
 			me.POST("/billing/trial", h.StartTrial)
 		}
 	}
