@@ -68,19 +68,20 @@ func openApp(ctx context.Context) (*app, error) {
 	}
 	q := queue.New(db.Pool)
 	return &app{cfg: cfg, db: db, queue: q, blobs: blobs, mail: mail,
-		submit: &worker.Submitter{DB: db, Queue: q, DefaultCap: cfg.MaxNewPostsPerSitePerDay}}, nil
+		submit: &worker.Submitter{DB: db, Queue: q, DefaultCap: cfg.MaxNewPostsPerSitePerDay, BillingGrace: cfg.BillingGrace}}, nil
 }
 
 func (a *app) service(pool *worker.Pool) *service.Service {
 	svc := &service.Service{
-		DB:       a.db, Queue: a.queue, Blobs: a.blobs, Submit: a.submit, Pool: pool,
-		Fetcher:  &extract.Fetcher{AllowPrivate: a.cfg.AllowPrivateFetch}, Mail: a.mail,
+		DB: a.db, Queue: a.queue, Blobs: a.blobs, Submit: a.submit, Pool: pool,
+		Fetcher: &extract.Fetcher{AllowPrivate: a.cfg.AllowPrivateFetch}, Mail: a.mail,
 		MinWords: a.cfg.MinArticleWords, Logins: a.logins(),
 		Cfg: service.Config{
 			PublicBaseURL: a.cfg.PublicBaseURL, AudioBaseURL: a.cfg.AudioBaseURL, PlaybackMode: a.cfg.PlaybackMode,
 			RevalidateTTL: a.cfg.RevalidateTTL, Version: version,
 			SignupMode: a.cfg.SignupMode, SessionTTL: a.cfg.SessionTTL,
 			TermsURL: a.cfg.TermsURL, PrivacyURL: a.cfg.PrivacyURL, BlockedEmailDomains: a.cfg.BlockedEmailDomains,
+			BillingOn: a.cfg.BillingEnabled(), BillingTrial: a.cfg.BillingTrial, BillingGrace: a.cfg.BillingGrace,
 		},
 	}
 	return svc
@@ -126,6 +127,7 @@ func (a *app) worker(pool *worker.Pool, log *slog.Logger) *worker.Worker {
 		Cfg: worker.Config{
 			MinWords: a.cfg.MinArticleWords, Lease: 2 * time.Minute, PollInterval: a.cfg.QueuePollInterval,
 			MaxAttempts: 3, RetryBackoff: 30 * time.Second, Retention: a.retention(), SweepInterval: 6 * time.Hour,
+			BillingGrace: a.cfg.BillingGrace,
 		},
 		Log: log,
 	}

@@ -77,7 +77,8 @@ func (s *Service) savePlan(ctx context.Context, plan store.Plan, in PlanInput) (
 			return plan, fail(Invalid, "engines cannot contain an empty name")
 		}
 	}
-	return s.DB.SavePlan(ctx, plan)
+	saved, _, err := s.DB.SavePlan(ctx, plan)
+	return saved, err
 }
 
 func (s *Service) CreatePlan(ctx context.Context, in PlanInput) (store.Plan, error) {
@@ -142,7 +143,7 @@ func (s *Service) AccountView(ctx context.Context, id string) (AccountView, erro
 	if err != nil {
 		return AccountView{}, lookup(err)
 	}
-	plan, err := s.DB.PlanByID(ctx, row.PlanID)
+	plan, err := s.DB.EffectivePlan(ctx, row.ID, s.Cfg.BillingGrace)
 	return AccountView{row, plan, s.unverified(row.Account), row.PasswordHash != ""}, err
 }
 
@@ -170,7 +171,7 @@ func (s *Service) UpdateAccount(ctx context.Context, id string, in AccountInput)
 }
 
 func (s *Service) Engines(ctx context.Context, account store.Account) ([]EngineView, error) {
-	plan, err := s.DB.PlanByID(ctx, account.PlanID)
+	plan, err := s.DB.EffectivePlan(ctx, account.ID, s.Cfg.BillingGrace)
 	if err != nil {
 		return nil, err
 	}

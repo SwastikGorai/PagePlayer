@@ -46,6 +46,7 @@ type Config struct {
 	RetryBackoff  time.Duration
 	Retention     time.Duration
 	SweepInterval time.Duration
+	BillingGrace  time.Duration
 }
 
 type Worker struct {
@@ -233,7 +234,7 @@ func (w *Worker) run(ctx context.Context, job queue.Job, t *timings) error {
 	if len(site.Domains) == 0 {
 		return permanent("the site has no verified domain")
 	}
-	limits, err := w.DB.Limits(ctx, site.ID)
+	limits, err := w.DB.Limits(ctx, site.ID, w.Cfg.BillingGrace)
 	if err != nil {
 		return err
 	}

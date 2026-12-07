@@ -262,6 +262,80 @@ func TestSecretZeroValue(t *testing.T) {
 	}
 }
 
+func TestBillingDefaults(t *testing.T) {
+	c, err := load(t, validEnv(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.BillingEnabled() {
+		t.Error("billing is on without any CASHFREE_* keys")
+	}
+	if c.CashfreeEnv != "sandbox" || c.BillingTrial != 168*time.Hour || c.BillingGrace != 72*time.Hour || c.BillingAlertEmail != "" {
+		t.Errorf("billing defaults: %+v", c)
+	}
+}
+
+func TestCashfreeKeysMustArriveTogether(t *testing.T) {
+	partial := map[string]string{
+		"CASHFREE_CLIENT_ID":      "id-only",
+		"CASHFREE_CLIENT_SECRET":  "secret-only",
+		"CASHFREE_WEBHOOK_SECRET": "webhook-only",
+	}
+	for key := range partial {
+		t.Run(key, func(t *testing.T) {
+			env := validEnv()
+			env[key] = partial[key]
+			_, err := load(t, env, nil)
+			mustFailWith(t, err, "must be set together")
+		})
+	}
+
+	env := validEnv()
+	env["CASHFREE_CLIENT_ID"] = "TEST123"
+	env["CASHFREE_CLIENT_SECRET"] = "client-secret"
+	env["CASHFREE_WEBHOOK_SECRET_FILE"] = "/run/secrets/webhook"
+	c, err := load(t, env, map[string]string{"/run/secrets/webhook": "webhook-secret\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.BillingEnabled() {
+		t.Fatal("billing should be on with all three keys")
+	}
+	if c.CashfreeWebhookSecret.Reveal() != "webhook-secret" {
+		t.Errorf("CASHFREE_WEBHOOK_SECRET = %q", c.CashfreeWebhookSecret.Reveal())
+	}
+	if c.CashfreeEnv != "sandbox" {
+		t.Errorf("CASHFREE_ENV default = %q", c.CashfreeEnv)
+	}
+
+	env["CASHFREE_ENV"] = "production"
+	env["BILLING_TRIAL"] = "24h"
+	env["BILLING_GRACE"] = "48h"
+	env["BILLING_ALERT_EMAIL"] = "ops@example.com"
+	c, err = load(t, env, map[string]string{"/run/secrets/webhook": "webhook-secret\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.CashfreeEnv != "production" || c.BillingTrial != 24*time.Hour || c.BillingGrace != 48*time.Hour || c.BillingAlertEmail != "ops@example.com" {
+		t.Errorf("billing settings = %+v", c)
+	}
+}
+
+func TestInvalidBillingValues(t *testing.T) {
+	for key, val := range map[string]string{
+		"CASHFREE_ENV":  "staging",
+		"BILLING_TRIAL": "7",
+		"BILLING_GRACE": "0s",
+	} {
+		t.Run(key+"="+val, func(t *testing.T) {
+			env := validEnv()
+			env[key] = val
+			_, err := load(t, env, nil)
+			mustFailWith(t, err, key)
+		})
+	}
+}
+
 func TestPlaybackModeFor(t *testing.T) {
 	cases := map[string]PlaybackMode{
 		"kokoro":     PlaybackProgressive,

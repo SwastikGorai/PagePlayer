@@ -73,7 +73,7 @@ func Prewarm(ctx context.Context, submit *Submitter, f *extract.Fetcher, site st
 	if site.Status != store.SiteActive {
 		return res, ErrSuspended
 	}
-	if limits, err := submit.DB.Limits(ctx, site.ID); err != nil {
+	if limits, err := submit.DB.Limits(ctx, site.ID, submit.BillingGrace); err != nil {
 		return res, err
 	} else if !limits.AccountActive {
 		return res, ErrSuspended

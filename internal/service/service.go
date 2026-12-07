@@ -69,6 +69,10 @@ type Config struct {
 	PrivacyURL    string
 
 	BlockedEmailDomains []string
+
+	BillingOn    bool
+	BillingTrial time.Duration
+	BillingGrace time.Duration
 }
 
 type Service struct {

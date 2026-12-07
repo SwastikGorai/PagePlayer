@@ -48,3 +48,7 @@ type ResetRequest struct {
 type ErrorResponse struct {
 	Error string `json:"error"`
 }
+
+type TrialRequest struct {
+	PlanID string `json:"plan_id"`
+}

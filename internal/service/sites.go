@@ -314,7 +314,7 @@ func (s *Service) CreateSiteFor(ctx context.Context, account store.Account, in S
 	if s.unverified(account) {
 		return SiteWithSecret{}, fail(Forbidden, "confirm your email address before adding a site")
 	}
-	plan, err := s.DB.PlanByID(ctx, account.PlanID)
+	plan, err := s.DB.EffectivePlan(ctx, account.ID, s.Cfg.BillingGrace)
 	if err != nil {
 		return SiteWithSecret{}, err
 	}
@@ -553,7 +553,7 @@ func (s *Service) Feed(ctx context.Context, slug string) (Feed, error) {
 	if err != nil {
 		return Feed{}, err
 	}
-	limits, err := s.DB.Limits(ctx, site.ID)
+	limits, err := s.DB.Limits(ctx, site.ID, s.Cfg.BillingGrace)
 	if err != nil {
 		return Feed{}, err
 	}

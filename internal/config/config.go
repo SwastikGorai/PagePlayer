@@ -91,6 +91,18 @@ type Config struct {
 	GoogleClientSecret Secret
 	GitHubClientID     string
 	GitHubClientSecret Secret
+
+	CashfreeClientID      string
+	CashfreeClientSecret  Secret
+	CashfreeWebhookSecret Secret
+	CashfreeEnv           string
+	BillingTrial          time.Duration
+	BillingGrace          time.Duration
+	BillingAlertEmail     string
+}
+
+func (c *Config) BillingEnabled() bool {
+	return c.CashfreeClientID != "" && c.CashfreeClientSecret != "" && c.CashfreeWebhookSecret != ""
 }
 
 func Load() (*Config, error) {
@@ -146,6 +158,16 @@ func LoadFrom(lookup LookupFunc, readFile ReadFileFunc) (*Config, error) {
 	c.GoogleClientSecret = l.secret("GOOGLE_CLIENT_SECRET", false)
 	c.GitHubClientID = l.str("GITHUB_CLIENT_ID", "")
 	c.GitHubClientSecret = l.secret("GITHUB_CLIENT_SECRET", false)
+	c.CashfreeClientID = l.str("CASHFREE_CLIENT_ID", "")
+	c.CashfreeClientSecret = l.secret("CASHFREE_CLIENT_SECRET", false)
+	c.CashfreeWebhookSecret = l.secret("CASHFREE_WEBHOOK_SECRET", false)
+	c.CashfreeEnv = l.cashfreeEnv("CASHFREE_ENV")
+	c.BillingTrial = l.duration("BILLING_TRIAL", 168*time.Hour)
+	c.BillingGrace = l.duration("BILLING_GRACE", 72*time.Hour)
+	c.BillingAlertEmail = l.str("BILLING_ALERT_EMAIL", "")
+	if set := countSet(c.CashfreeClientID != "", c.CashfreeClientSecret != "", c.CashfreeWebhookSecret != ""); set != 0 && set != 3 {
+		l.fail("CASHFREE_CLIENT_ID", "CASHFREE_CLIENT_ID, CASHFREE_CLIENT_SECRET and CASHFREE_WEBHOOK_SECRET must be set together")
+	}
 	if (c.GoogleClientID == "") != (c.GoogleClientSecret == "") {
 		l.fail("GOOGLE_CLIENT_ID", "and GOOGLE_CLIENT_SECRET must be set together")
 	}
@@ -204,6 +226,13 @@ func (c *Config) Redacted() string {
 	w("GOOGLE_CLIENT_SECRET", c.GoogleClientSecret)
 	w("GITHUB_CLIENT_ID", c.GitHubClientID)
 	w("GITHUB_CLIENT_SECRET", c.GitHubClientSecret)
+	w("CASHFREE_CLIENT_ID", c.CashfreeClientID)
+	w("CASHFREE_CLIENT_SECRET", c.CashfreeClientSecret)
+	w("CASHFREE_WEBHOOK_SECRET", c.CashfreeWebhookSecret)
+	w("CASHFREE_ENV", c.CashfreeEnv)
+	w("BILLING_TRIAL", c.BillingTrial)
+	w("BILLING_GRACE", c.BillingGrace)
+	w("BILLING_ALERT_EMAIL", c.BillingAlertEmail)
 	return b.String()
 }
 
@@ -311,6 +340,26 @@ func (l *loader) signupMode(key string) SignupMode {
 	}
 	l.fail(key, fmt.Sprintf("must be closed, approval or open, got %q", v))
 	return SignupClosed
+}
+
+func (l *loader) cashfreeEnv(key string) string {
+	v := strings.ToLower(l.str(key, "sandbox"))
+	switch v {
+	case "sandbox", "production":
+		return v
+	}
+	l.fail(key, fmt.Sprintf("must be sandbox or production, got %q", v))
+	return "sandbox"
+}
+
+func countSet(set ...bool) int {
+	n := 0
+	for _, s := range set {
+		if s {
+			n++
+		}
+	}
+	return n
 }
 
 func (l *loader) secret(key string, required bool) Secret {

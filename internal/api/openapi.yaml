@@ -240,6 +240,31 @@ paths:
         "400": {description: The address is confirmed, or the server sends no mail}
         "401": {description: Not signed in}
         "429": {description: Rate limit exceeded}
+  /v1/me/billing/trial:
+    post:
+      summary: Start the 7-day trial on a paid plan
+      description: >
+        Once per account, ever. The row is written and the account moves onto
+        the paid plan with full paid limits; no card and no Cashfree call. Only
+        when subscription billing is on — without the CASHFREE_* keys the route
+        does not exist.
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_id]
+              properties:
+                plan_id: {type: string, format: uuid}
+      responses:
+        "200": {description: "The trial runs; trial_days comes from /v1/plans"}
+        "400": {description: "The plan is not public, not priced, or not synced at Cashfree"}
+        "401": {description: Not signed in}
+        "403": {description: The email address is not confirmed yet}
+        "404": {description: "Unknown plan, or billing is off on this instance"}
+        "409": {description: "Already trialed, granted, revoked, paused, active, or any other non-fresh billing row"}
   /v1/me/engines:
     get:
       summary: The TTS engines the account's plan allows, with their voices
