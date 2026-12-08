@@ -180,6 +180,16 @@ services:
     ports:
       - "127.0.0.1:20242:20242"
 
+  tunnel-tts:
+    image: cloudflare/cloudflared:latest
+    profiles: ["sidecar-tunnel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${SIDECAR_TUNNEL_TOKEN:?set SIDECAR_TUNNEL_TOKEN in .env}
+    depends_on:
+      - tts
+    restart: unless-stopped
+
   blobcheck:
     image: pageplayer-app:dev
     profiles: ["tools"]

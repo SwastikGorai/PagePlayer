@@ -5,30 +5,32 @@ quick-url = https://$(patsubst {"hostname":"%"},%,$(shell curl -s http://127.0.0
 tunnel-url = $(call quick-url,20244)
 console-url = $(call quick-url,20242)
 
-.PHONY: help setup backend migrate frontend frontend-tunnel up up-tunnel down logs doctor url tunnel test test-db test-go test-web test-sidecar blog blog-url blog-down up-hosted down-hosted up-cloudflare down-cloudflare
+.PHONY: help setup backend migrate frontend frontend-tunnel up up-tunnel down logs doctor url tunnel test test-db test-go test-web test-sidecar blog blog-url blog-down up-hosted down-hosted up-cloudflare down-cloudflare up-sidecar-cloudflare down-sidecar-cloudflare
 
 BLOG := $(COMPOSE) -f examples/blog/compose.yml --env-file .env
 
 help:
-	@echo make setup            first run: create .env, build the images, start the test database
-	@echo make up               start everything
-	@echo make up-tunnel        the same, with two Cloudflare quick tunnels: the public site and the console
-	@echo make backend          start Postgres, storage and the TTS engine, then apply migrations
-	@echo make migrate          apply pending database migrations
-	@echo make frontend         rebuild and restart the app: API, /app/, the badge, and the console on port 8081
-	@echo make frontend-tunnel  the same, keeping the app on the tunnel URLs
-	@echo make url              print the URLs of both tunnels: the public site and the console
-	@echo make down             stop everything, the tunnel included
-	@echo make logs             follow the app log
-	@echo make doctor           check the running configuration
-	@echo make test             Go and JS test suites
-	@echo make test-sidecar     Python TTS server tests, needs uv
-	@echo make up-hosted        production: HTTPS on PUBLIC_DOMAIN and CONSOLE_DOMAIN from .env
-	@echo make down-hosted      stop the production stack
-	@echo make up-cloudflare    a machine at home: PUBLIC_DOMAIN through a Cloudflare Tunnel, TUNNEL_TOKEN from .env
-	@echo make down-cloudflare  stop that stack
-	@echo make blog             a test blog with the badge on its own quick tunnel, after make up-tunnel
-	@echo make blog-down        stop the test blog
+	@echo make setup                    first run: create .env, build the images, start the test database
+	@echo make up                       start everything
+	@echo make up-tunnel                the same, with two Cloudflare quick tunnels: the public site and the console
+	@echo make backend                  start Postgres, storage and the TTS engine, then apply migrations
+	@echo make migrate                  apply pending database migrations
+	@echo make frontend                 rebuild and restart the app: API, /app/, the badge, and the console on port 8081
+	@echo make frontend-tunnel          the same, keeping the app on the tunnel URLs
+	@echo make url                      print the URLs of both tunnels: the public site and the console
+	@echo make down                     stop everything, the tunnel included
+	@echo make logs                     follow the app log
+	@echo make doctor                   check the running configuration
+	@echo make test                     Go and JS test suites
+	@echo make test-sidecar             Python TTS server tests, needs uv
+	@echo make up-hosted                production: HTTPS on PUBLIC_DOMAIN and CONSOLE_DOMAIN from .env
+	@echo make down-hosted              stop the production stack
+	@echo make up-cloudflare            a machine at home: PUBLIC_DOMAIN through a Cloudflare Tunnel, TUNNEL_TOKEN from .env
+	@echo make down-cloudflare          stop that stack
+	@echo make up-sidecar-cloudflare    only the TTS sidecar at home, behind its own Cloudflare Tunnel (SIDECAR_TUNNEL_TOKEN)
+	@echo make down-sidecar-cloudflare  stop that sidecar
+	@echo make blog                     a test blog with the badge on its own quick tunnel, after make up-tunnel
+	@echo make blog-down                stop the test blog
 
 .env:
 	git show HEAD:.env.example > .env
@@ -118,6 +120,13 @@ up-cloudflare: .env
 
 down-cloudflare:
 	$(COMPOSE) down
+
+up-sidecar-cloudflare: .env
+	$(COMPOSE) --profile sidecar-tunnel up -d tunnel-tts
+	@echo Point TTS_ENDPOINTS in the cloud app at the tunnel's public hostname.
+
+down-sidecar-cloudflare:
+	$(COMPOSE) --profile sidecar-tunnel down
 
 blog-down:
 	$(BLOG) down

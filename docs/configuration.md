@@ -12,6 +12,7 @@ copy. A secret can come from a file instead: set `NAME_FILE=/path` in place of `
 | `TRUST_PROXY_HEADERS` | `false` | Read the visitor's address from `X-Forwarded-For`, trusting only proxies on loopback and private addresses. Set it only behind a reverse proxy you control |
 | `PUBLIC_DOMAIN`, `CONSOLE_DOMAIN` | none | Only for `make up-hosted` and `make up-cloudflare`; see [Hosting](hosting.md) |
 | `TUNNEL_TOKEN` | none | Only for `make up-cloudflare`: the token of the Cloudflare Tunnel |
+| `SIDECAR_TUNNEL_TOKEN` | none | Only for `make up-sidecar-cloudflare`: the token of the sidecar's Cloudflare Tunnel; see [Hosting](hosting.md) |
 
 ## Database and storage
 
