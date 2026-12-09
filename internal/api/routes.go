@@ -111,6 +111,7 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		me.GET("/sites/:id/posts", h.Owned, h.ListPosts)
 		me.PATCH("/sites/:id/posts/:post", h.Owned, h.UpdatePost)
 		me.POST("/sites/:id/prewarm", h.Owned, h.PrewarmLimit, h.Prewarm)
+		me.POST("/sites/:id/revalidate", h.Owned, h.RevalidateSite)
 		if h.svc.Cfg.BillingOn {
 			me.GET("/billing", h.MyBilling)
 			me.GET("/billing/preview", h.BillingPreview)
@@ -145,6 +146,7 @@ func NewAdminRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handle
 		admin.GET("/engines", h.AllEngines)
 		admin.PATCH("/sites/:id/posts/:post", h.UpdatePost)
 		admin.POST("/sites/:id/prewarm", h.Prewarm)
+		admin.POST("/sites/:id/revalidate", h.RevalidateSite)
 		admin.POST("/sites/:id/preview", h.PreviewSite)
 		admin.GET("/plans", h.ListPlans)
 		admin.POST("/plans", h.CreatePlan)

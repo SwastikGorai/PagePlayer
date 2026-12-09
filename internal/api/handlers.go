@@ -131,6 +131,17 @@ func (h *Handlers) Revalidate(c *gin.Context) {
 	h.reply(c, http.StatusAccepted, res, err)
 }
 
+// RevalidateSite serves the dashboard and console buttons; the session+Owned
+// and admin-token route guards carry the authentication, so no site secret.
+func (h *Handlers) RevalidateSite(c *gin.Context) {
+	var req RevalidateRequest
+	if h.limiter.reject(c, "revalidate:"+c.Param("id"), keyLimitPerMin) || !bind(c, &req) {
+		return
+	}
+	res, err := h.svc.RevalidateSite(c.Request.Context(), c.Param("id"), req.URL)
+	h.reply(c, http.StatusAccepted, res, err)
+}
+
 func (h *Handlers) Audio(c *gin.Context) {
 	key := strings.TrimPrefix(c.Param("key"), "/")
 	obj, err := h.svc.Audio(c.Request.Context(), key, store.GetOptions{Range: c.GetHeader("Range"), IfNoneMatch: c.GetHeader("If-None-Match")})

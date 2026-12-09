@@ -240,6 +240,26 @@ func TestGenerateThenRepeatThenEdit(t *testing.T) {
 	}
 }
 
+func TestRevalidateAfterVoiceChangeRegenerates(t *testing.T) {
+	e := setup(t)
+	e.page("/post", article("River town", paragraph(1), paragraph(2)))
+	post, _ := e.enqueue("/post", queue.KindGenerate, queue.PriorityVisitor)
+	e.drain()
+	old := e.current(post.ID)
+	calls := e.tts.count()
+
+	// Same page (the test server still answers 304 to the stored ETag), new voice:
+	// a revalidate must not let the 304 drop the voice change.
+	e.site.Speed = 1.25
+	e.site, _ = e.db.UpdateSite(e.ctx, e.site)
+	e.enqueue("/post", queue.KindRevalidate, queue.PriorityRevalidate)
+	e.drain()
+	cur := e.current(post.ID)
+	if cur.ID == old.ID || cur.VoiceProfile == old.VoiceProfile || e.tts.count() != calls+len(old.ChunkHashes) {
+		t.Fatalf("voice change + unchanged page did not regenerate: cur %+v, tts %d -> %d", cur, calls, e.tts.count())
+	}
+}
+
 func TestInterruptedJobResumesFromCache(t *testing.T) {
 	e := setup(t)
 	e.page("/post", article("River town", paragraph(1), paragraph(2), paragraph(3)))

@@ -426,7 +426,13 @@ func (s *Service) updateSite(ctx context.Context, site store.Site, in SiteInput)
 	if err := s.validate(ctx, &site, before); err != nil {
 		return site, err
 	}
-	return s.DB.UpdateSite(ctx, site)
+	updated, err := s.DB.UpdateSite(ctx, site)
+	if err == nil && (before.Engine != site.Engine || before.Voice != site.Voice || before.Speed != site.Speed ||
+		before.ContentSelector != site.ContentSelector || !slices.Equal(before.ExcludeSelectors, site.ExcludeSelectors)) {
+		// Rendering changed: pending re-checks must refetch and re-render.
+		err = s.DB.MarkSitePostsDirty(ctx, site.ID)
+	}
+	return updated, err
 }
 
 func (s *Service) VerifyDomain(ctx context.Context, accountID, id, pageURL string) (store.Site, error) {

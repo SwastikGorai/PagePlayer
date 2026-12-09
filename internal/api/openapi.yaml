@@ -593,6 +593,24 @@ paths:
         "400": {description: The site has no sitemap URL}
         "404": {description: No such site, or it belongs to someone else}
         "429": {description: Rate limit exceeded}
+  /v1/me/sites/{id}/revalidate:
+    post:
+      summary: Re-check one article now and queue a low-priority job (dashboard button)
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: {type: string}
+      responses:
+        "202": {description: "Queued; returns job_id and post_id. An active job for the post is shared."}
+        "404": {description: No such site, or it belongs to someone else}
   /audio/{key}:
     get:
       summary: Stream a segment or a finished file
@@ -741,6 +759,23 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         "200": {description: Counts of queued and skipped URLs}
+  /admin/sites/{id}/revalidate:
+    post:
+      summary: Re-check one article now and queue a low-priority job (console button)
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: {type: string}
+      responses:
+        "202": {description: "Queued; returns job_id and post_id. An active job for the post is shared."}
   /admin/sites/{id}/preview:
     post:
       summary: What the extractor would make of one page of a site
