@@ -1,6 +1,6 @@
-import { action, cap, card, chip, client, dialog, docsLinks, every, form, h, mount, notify, num, route, sentence, shell, size, stopPolling, table } from '/ui/ui.js';
+import { action, cap, card, chip, client, dialog, docsLinks, every, form, h, mount, notify, num, route, sectionNav, sentence, shell, size, stopPolling, table } from '/ui/ui.js';
 import { secretPanel, siteView } from '/ui/site.js';
-import { billingBanner, billingView, handleBillingReturn, planFacts, planPrice } from '/ui/billing.js';
+import { billingBanner, billingView, handleBillingReturn, planTable } from '/ui/billing.js';
 
 let me = null;
 let fresh = null;
@@ -54,6 +54,9 @@ function providerButtons(providers, verb) {
     h('p', { class: 'divider small muted' }, h('span', { text: 'or use your email' })));
 }
 const TITLES = { signup: 'Give your articles a voice', login: 'Log in', forgot: 'Reset your password' };
+
+// Narrow centred column for the signed-out pages, so heading, lede and form align.
+const authShell = (...children) => h('div', { class: 'auth-shell' }, ...children);
 const newPassword = { name: 'password', label: 'Password', type: 'password', required: true, minLength: 10, maxLength: 72, autocomplete: 'new-password', hint: '10 to 72 characters.' };
 
 function verifyNotice() {
@@ -63,11 +66,11 @@ function verifyNotice() {
 
 async function verifyPage(token) {
   await api('POST', '/v1/auth/verify', { token });
-  mount(h('h1', { text: 'Email confirmed' }), h('p', null, h('a', { class: 'btn', href: me ? '#/' : '#/login', text: me ? 'Continue' : 'Log in' })));
+  mount(authShell(h('h1', { text: 'Email confirmed' }), h('p', null, h('a', { class: 'btn', href: me ? '#/' : '#/login', text: me ? 'Continue' : 'Log in' }))));
 }
 
 function resetPage(token) {
-  mount(
+  mount(authShell(
     h('h1', { text: 'Choose a new password' }),
     form([newPassword], {
       submit: 'Set password', done: '',
@@ -75,9 +78,9 @@ function resetPage(token) {
         await api('POST', '/v1/auth/reset', { token, password: v.password });
         me = null;
         shell({ links: SIGNED_OUT });
-        mount(h('h1', { text: 'Password changed' }), h('p', null, h('a', { class: 'btn', href: '#/login', text: 'Log in' })));
+        mount(authShell(h('h1', { text: 'Password changed' }), h('p', null, h('a', { class: 'btn', href: '#/login', text: 'Log in' }))));
       },
-    }));
+    })));
 }
 
 async function signedOut(view) {
@@ -90,7 +93,7 @@ async function signedOut(view) {
   const enter = (path) => async (v) => {
     const res = await api('POST', path, v);
     if (res.check_email) {
-      mount(h('h1', { text: 'Check your inbox' }), h('p', { class: 'lede', text: `We sent a link to ${v.email}. Open it to confirm your address, then log in.` }));
+      mount(authShell(h('h1', { text: 'Check your inbox' }), h('p', { class: 'lede', text: `We sent a link to ${v.email}. Open it to confirm your address, then log in.` })));
       return;
     }
     me = res;
@@ -98,10 +101,10 @@ async function signedOut(view) {
     render();
   };
   if (view === 'forgot') {
-    mount(h('h1', { text: TITLES.forgot }), form([email], {
+    mount(authShell(h('h1', { text: TITLES.forgot }), form([email], {
       submit: 'Send reset link', done: 'If that address has an account, a mail with a link is on its way.',
       onSubmit: (v) => api('POST', '/v1/auth/forgot', v),
-    }));
+    })));
     return;
   }
   const signup = mode === 'closed'
@@ -114,16 +117,22 @@ async function signedOut(view) {
         terms && h('a', { href: terms, text: 'terms' }), terms && privacy && ' and the ',
         privacy && h('a', { href: privacy, text: 'privacy policy' }), '.'),
     ];
-  mount(
+  const heading = [
     h('h1', { text: TITLES[view] }),
     h('p', { class: 'lede', text: 'Add one tag to your pages. Visitors press play and hear the article; podcast apps get a feed.' }),
+  ];
+  mount(
     view === 'signup'
-      ? [h('div', { class: 'plans' }, plans.map((p) => h('div', { class: 'card' },
-        h('div', { class: 'label', text: p.price_label || 'Plan' }), h('h3', { text: p.name }),
-        p.description && h('p', { class: 'small', text: p.description }), planFacts(p), planPrice(p, billing)))), signup]
-      : [loginError && h('p', { class: 'notice', role: 'alert', text: loginError }), providerButtons(providers, 'Log in'),
+      ? [
+          authShell([...heading, signup]),
+          h('section', null,
+            h('h2', { text: 'Compare plans' }),
+            planTable(plans, billing)),
+        ]
+      : authShell([...heading,
+        loginError && h('p', { class: 'notice', role: 'alert', text: loginError }), providerButtons(providers, 'Log in'),
         form(credentials('current-password'), { submit: 'Log in', done: '', onSubmit: enter('/v1/auth/login') }),
-        mail && h('p', { class: 'small' }, h('a', { href: '#/forgot', text: 'Forgot your password?' }))]);
+        mail && h('p', { class: 'small' }, h('a', { href: '#/forgot', text: 'Forgot your password?' }))]));
 }
 
 function overview(sites) {
@@ -140,6 +149,7 @@ function overview(sites) {
     me.needs_email_verification && verifyNotice(),
     billingBanner(me.billing),
     plan.max_sites > 0 && me.site_count > plan.max_sites && h('p', { class: 'notice', text: 'You have more sites than your plan allows. They keep working, but you cannot add another.' }),
+    h('h2', { text: 'Plan & usage' }),
     h('div', { class: 'cards' },
       card('Plan', plan.name, plan.price_label && h('div', { class: 'small muted', text: plan.price_label })),
       card('Characters this month', num(used), h('div', { class: 'small muted', text: `of ${cap(plan.chars_per_month)}` }), meter),
@@ -238,34 +248,54 @@ async function billingPage(opts = {}) {
 }
 
 function accountPage() {
+  const { plan } = me;
   mount(
     h('h1', { text: 'Account' }),
     h('p', { class: 'lede', text: me.email }),
-    h('h2', { text: me.has_password ? 'Change password' : 'Set a password' }),
-    !me.has_password && h('p', { class: 'small', text: 'You sign in with Google or GitHub. A password lets you log in with your email too.' }),
-    form([
-      me.has_password && { name: 'current_password', label: 'Current password', type: 'password', required: true, autocomplete: 'current-password' },
-      { name: 'new_password', label: 'New password', type: 'password', required: true, minLength: 10, maxLength: 72, autocomplete: 'new-password', hint: '10 to 72 characters. Other devices are logged out.' },
-    ].filter(Boolean), {
-      submit: me.has_password ? 'Change password' : 'Set password', done: 'Password saved', save: true,
-      onSubmit: async (v, el) => { await api('PATCH', '/v1/me', { current_password: '', ...v }); me.has_password = true; el.reset(); },
-    }),
-    h('h2', { text: 'Delete account' }),
-    h('p', { class: 'lede', text: 'Deletes your account, every site, their audio and their podcast feeds.' }),
-    form([me.has_password && { name: 'password', label: 'Password', type: 'password', required: true, autocomplete: 'current-password' }].filter(Boolean), {
-      submit: 'Delete my account', kind: 'danger', done: '',
-      onSubmit: async (v) => {
-        const ok = await dialog({
-          title: 'Delete your account and all its sites?', body: 'This cannot be undone.',
-          typeToConfirm: me.email, confirm: 'Delete my account', danger: true,
-        });
-        if (!ok) return;
-        await api('DELETE', '/v1/me', v);
-        me = null;
-        location.hash = '#/signup';
-        render();
-      },
-    }));
+    h('div', { class: 'account-layout' },
+      sectionNav([
+        ['account-summary', 'Account'],
+        ['account-security', me.has_password ? 'Password' : 'Set a password'],
+        ['account-danger', 'Delete account'],
+      ]),
+      h('div', { class: 'account-main' },
+        h('section', { id: 'account-summary' },
+          h('h2', { text: 'Account' }),
+          h('div', { class: 'cards' },
+            card('Email', me.email),
+            card('Status', me.status.slice(0, 1).toUpperCase() + me.status.slice(1)),
+            card('Plan', plan.name,
+              plan.price_label && h('div', { class: 'small muted', text: plan.price_label }),
+              me.billing?.on && h('p', { class: 'small' }, h('a', { href: '#/billing', text: 'View billing' }))),
+            card('Email verification', me.needs_email_verification ? 'Not confirmed' : 'Confirmed')),
+          me.needs_email_verification && verifyNotice()),
+        h('section', { id: 'account-security' },
+          h('h2', { text: me.has_password ? 'Change password' : 'Set a password' }),
+          !me.has_password && h('p', { class: 'small', text: 'You sign in with Google or GitHub. A password lets you log in with your email too.' }),
+          form([
+            me.has_password && { name: 'current_password', label: 'Current password', type: 'password', required: true, autocomplete: 'current-password' },
+            { name: 'new_password', label: 'New password', type: 'password', required: true, minLength: 10, maxLength: 72, autocomplete: 'new-password', hint: '10 to 72 characters. Other devices are logged out.' },
+          ].filter(Boolean), {
+            submit: me.has_password ? 'Change password' : 'Set password', done: 'Password saved', save: true,
+            onSubmit: async (v, el) => { await api('PATCH', '/v1/me', { current_password: '', ...v }); me.has_password = true; el.reset(); },
+          })),
+        h('section', { id: 'account-danger', class: 'danger-zone' },
+          h('h2', { text: 'Delete account' }),
+          h('p', { class: 'lede', text: 'Deletes your account, every site, their audio and their podcast feeds.' }),
+          form([me.has_password && { name: 'password', label: 'Password', type: 'password', required: true, autocomplete: 'current-password' }].filter(Boolean), {
+            submit: 'Delete my account', kind: 'danger', done: '',
+            onSubmit: async (v) => {
+              const ok = await dialog({
+                title: 'Delete your account and all its sites?', body: 'This cannot be undone.',
+                typeToConfirm: me.email, confirm: 'Delete my account', danger: true,
+              });
+              if (!ok) return;
+              await api('DELETE', '/v1/me', v);
+              me = null;
+              location.hash = '#/signup';
+              render();
+            },
+          })))));
 }
 
 async function logout() {

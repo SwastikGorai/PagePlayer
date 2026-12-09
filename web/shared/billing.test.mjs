@@ -1,6 +1,6 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { billingBanner, billingView, handleBillingReturn, planPrice, price, subscribeDialog } from './billing.js';
+import { billingBanner, billingView, handleBillingReturn, planPrice, planTable, price, subscribeDialog } from './billing.js';
 
 class El {
   constructor(tag) {
@@ -87,7 +87,8 @@ const fakeApi = (handler) => {
 };
 
 const view = (billing, api, extra = {}) => billingView({
-  billing, plans: [free, pro], billingOn: ON, me: { email: 'a@example.com' }, api,
+  billing, plans: [free, pro], billingOn: ON,
+  me: { email: 'a@example.com', plan: free, site_count: 1, chars_this_month: 50000, stored_bytes: 2048 }, api,
   refresh: extra.refresh || (() => {}), ...extra.ctx,
 });
 
@@ -106,6 +107,14 @@ test('planPrice shows the line, Free, or nothing', () => {
   assert.equal(planPrice({ ...pro, purchasable: false }, ON), null);
   assert.equal(planPrice(pro, { on: false, trial_days: 7 }), null);
   assert.equal(planPrice(pro, undefined), null);
+});
+
+test('planTable renders the comparison rows without CTAs by default', () => {
+  const t = planTable([free, pro], ON);
+  assert.match(t.textContent, /Characters a month/);
+  assert.match(t.textContent, /\$5\.00 \/ month/);
+  assert.match(t.textContent, /kokoro, chatterbox/);
+  assert.ok(!/Start 7-day/.test(t.textContent));
 });
 
 test('the banner carries the state, quietly', () => {
@@ -133,10 +142,9 @@ test('the banner carries the state, quietly', () => {
 test('the none state offers a trial on purchasable plans only', () => {
   const root = view({ status: 'none', plan: free }, fakeApi(() => ({})));
   assert.match(root.textContent, /No card required/);
-  const cards = root.querySelectorAll('.card');
-  assert.equal(cards.length, 2);
-  assert.match(cards[0].textContent, /Free/);
-  assert.match(cards[1].textContent, /\$5\.00 \/ month/);
+  assert.match(root.textContent, /Compare plans/);
+  assert.match(root.textContent, /Characters a month/);
+  assert.match(root.textContent, /\$5\.00 \/ month/);
   const buttons = root.querySelectorAll('button').filter((b) => b.textContent.includes('Start 7-day free trial'));
   assert.equal(buttons.length, 1);
 });
@@ -198,7 +206,7 @@ test('the page states render their copy', () => {
   const trial = view({ status: 'trial', plan: pro, trial_ends_at: '2026-12-13T10:00:00Z' }, fakeApi(() => ({})));
   assert.equal(trial.querySelectorAll('.chip')[0].textContent, 'Free trial');
   assert.match(trial.textContent, /Trial ends/);
-  assert.match(trial.textContent, /you keep full access until then/);
+  assert.match(trial.textContent, /full paid access until your trial ends/);
 
   for (const [status, pattern] of [['trial_ended', /Your free trial ended/], ['ended', /Your subscription ended/]]) {
     const root = view({ status, plan: pro, price_cents: 500 }, fakeApi(() => ({})));
@@ -212,6 +220,36 @@ test('the page states render their copy', () => {
 });
 
 
+
+test('the active state shows the period end, next charge and usage, with no subscribe', () => {
+  const root = view({
+    status: 'active', plan: pro, current_period_end: '2026-12-20T10:00:00Z',
+    next_charge: { cents: 500, iso: '2026-12-20T10:00:00Z', approx: false },
+  }, fakeApi(() => ({})));
+  assert.match(root.textContent, /Current period ends/);
+  assert.match(root.textContent, /Next charge/);
+  assert.match(root.textContent, /\$5\.00 on /);
+  assert.match(root.textContent, /Characters this month/);
+  assert.match(root.textContent, /50,000/);
+  assert.match(root.textContent, /Compare plans/);
+  assert.ok(!button(root, 'Subscribe'), 'an active subscription offers no subscribe');
+});
+
+test('past due, card expired and canceled offer subscribe; paused does not', () => {
+  for (const status of ['past_due', 'card_expired', 'canceled']) {
+    const root = view({ status, plan: pro, current_period_end: '2026-12-20T10:00:00Z' }, fakeApi(() => ({})));
+    assert.ok(button(root, 'Subscribe'), status);
+  }
+  const paused = view({ status: 'paused', plan: pro, current_period_end: '2026-12-20T10:00:00Z' }, fakeApi(() => ({})));
+  assert.ok(!button(paused, 'Subscribe'), 'paused');
+});
+
+test('an unknown mandate price is omitted, not shown as $0.00', () => {
+  const gone = { ...pro, id: 'gone-1', price_cents: null, purchasable: false };
+  const root = view({ status: 'ended', plan: gone, price_cents: null }, fakeApi(() => ({})));
+  assert.ok(!/\$0\.00/.test(root.textContent));
+  assert.ok(button(root, 'Subscribe'));
+});
 
 test('the trial state offers subscribe, and a fresh checkout gates it', () => {
   const trial = { status: 'trial', plan: pro, trial_ends_at: '2026-12-13T10:00:00Z' };

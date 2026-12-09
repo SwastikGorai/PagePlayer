@@ -1,4 +1,4 @@
-import { chip, h, notify, sentence, table, when } from './ui.js';
+import { action, chip, h, notify, sentence, table, when } from './ui.js';
 
 export function activity(ctx) {
   const { api, base } = ctx;
@@ -20,7 +20,7 @@ export function activity(ctx) {
   };
   const refocus = (name) => {
     if (!name) return;
-    const el = [...box.querySelectorAll('a, input')].find((n) => (n.getAttribute('aria-label') || n.textContent) === name);
+    const el = [...box.querySelectorAll('a, input, button')].find((n) => (n.getAttribute('aria-label') || n.textContent) === name);
     if (el) el.focus({ preventScroll: true });
   };
 
@@ -33,15 +33,21 @@ export function activity(ctx) {
           verified ? 'They appear when a visitor presses the badge on one of your pages. ' : 'Verify a domain first. Audio is made only for verified domains. ',
           h('a', { href: ctx.link(verified ? 'content' : 'install'), text: verified ? 'Check how your articles are read' : 'Verify a domain' })))];
     }
-    return [h('h2', { text: 'Articles' }), table(['Article', 'State', 'In the feed'], posts.map((p) => [
-      h('a', { href: p.url, text: p.title || p.url, rel: 'noreferrer' }),
-      [chip(p.current_revision_id ? 'has audio' : p.status, p.current_revision_id ? 'ok' : ''), p.reject_reason && h('div', { class: 'small muted', text: p.reject_reason })],
-      h('input', {
-        type: 'checkbox', checked: p.in_feed, 'aria-label': `Include ${p.title || p.url} in the feed`,
-        onchange: (event) => api('PATCH', `${base}/posts/${p.id}`, { in_feed: event.target.checked })
-          .catch((err) => { notify(err.message, 'error'); reload(); }),
-      }),
-    ]), 'No articles yet.')];
+    return [h('h2', { text: 'Articles' }), table(['Article', 'State', 'In the feed', 'Audio'], posts.map((p) => {
+      const refresh = action('Refresh audio', () => api('POST', `${base}/revalidate`, { url: p.url })
+        .then(() => { notify('Checking the article for changes — new audio appears here once it is ready.'); reload(); }));
+      refresh.setAttribute('aria-label', `Refresh audio for ${p.title || p.url}`);
+      return [
+        h('a', { href: p.url, text: p.title || p.url, rel: 'noreferrer' }),
+        [chip(p.current_revision_id ? 'has audio' : p.status, p.current_revision_id ? 'ok' : ''), p.reject_reason && h('div', { class: 'small muted', text: p.reject_reason })],
+        h('input', {
+          type: 'checkbox', checked: p.in_feed, 'aria-label': `Include ${p.title || p.url} in the feed`,
+          onchange: (event) => api('PATCH', `${base}/posts/${p.id}`, { in_feed: event.target.checked })
+            .catch((err) => { notify(err.message, 'error'); reload(); }),
+        }),
+        refresh,
+      ];
+    }), 'No articles yet.')];
   };
 
   const jobsSection = (jobs) => jobs.length

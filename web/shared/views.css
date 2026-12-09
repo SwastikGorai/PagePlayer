@@ -1,13 +1,40 @@
 /* View panels: install, voice, feed, activity, danger. */
 
+/* Account shell: section nav + main column shared by #/billing and #/account. */
+.account-layout { display: grid; gap: 20px; margin-top: 10px; }
+.account-nav { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.account-nav::-webkit-scrollbar { display: none; }
+.account-nav-btn { flex: none; min-height: 44px; padding: 8px 12px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--ink-2); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; transition: transform var(--t-press) var(--ease-out), color 120ms var(--ease-out); }
+.account-nav-btn:active { transform: scale(.97); }
+.account-nav-btn:hover { color: var(--ink); }
+.account-nav-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.account-nav-btn[aria-current="true"] { color: var(--ink); font-weight: 600; border-color: var(--rule); background: var(--surface); }
+.account-main { min-width: 0; }
+.account-main > section { margin: 0 0 40px; scroll-margin-top: 84px; }
+.account-main > section:first-child > h2 { margin-top: 0; }
+@media (min-width: 900px) {
+  .account-layout { grid-template-columns: 180px minmax(0, 1fr); gap: 44px; align-items: start; }
+  .account-nav { position: sticky; top: 84px; flex-direction: column; overflow: visible; padding-bottom: 0; }
+}
+.danger-zone { padding: 20px; background: var(--surface); border: 1.5px solid var(--rule); border-left: 3px solid var(--accent-ink); }
+.danger-zone > h2 { margin-top: 0; padding-top: 0; border-top: 0; color: var(--accent-ink); }
+.auth-shell { max-width: 560px; margin: 12px auto 0; }
+
 /* Billing: plan price lines, the overview banner and the #/billing hero. */
 .plan-price { margin: 10px 0 0; font-weight: 600; }
 .plan-trial { font-weight: 400; color: var(--ink-3); }
 .billing-banner { margin: 0 0 24px; padding: 12px 16px; background: var(--hl); border-left: 3px solid var(--teal); max-width: 70ch; animation: pp-arrive var(--t-fade) var(--ease-out) both; }
 .billing-banner.warn { border-left-color: var(--accent-ink); }
-.billing-hero { max-width: 70ch; animation: pp-arrive var(--t-panel) var(--ease-out) both; }
-.billing-hero h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.billing-hero { padding: 22px; background: var(--surface); border: 1.5px solid var(--rule); border-top: 3px solid var(--ink); animation: pp-arrive var(--t-panel) var(--ease-out) both; }
+.billing-hero-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.billing-hero-head h3 { margin: 0; font-size: 26px; }
 .billing-hero .chip { margin-top: 2px; }
+.billing-explain { margin: 12px 0 0; max-width: 62ch; color: var(--ink-2); }
+.billing-help { margin: 0; padding-left: 20px; color: var(--ink-2); }
+.billing-help li + li { margin-top: 8px; }
+.fact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 14px 20px; margin: 20px 0 0; }
+.fact-grid dt { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+.fact-grid dd { margin: 4px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .card-cta { margin-top: 12px; }
 .card-cta .notice { margin: 12px 0 0; }
 
@@ -16,10 +43,19 @@
 .verify-done { margin: 6px 0; }
 .field-extra { margin: 4px 0 0; color: var(--ink-3); font-size: 13px; }
 
-.speed-row { display: flex; align-items: center; gap: 12px; }
-.speed-row input[type="range"] { flex: 1; min-width: 120px; width: auto; min-height: 24px; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
-.speed-row input[type="number"] { width: 90px; flex: none; }
-.speed-pace { font-variant-numeric: tabular-nums; }
+/* Voice tab: narrator summary chip, then the speed segmented presets. */
+.voice-summary { display: inline-flex; align-items: baseline; gap: 10px; margin: 0 0 20px; padding: 8px 14px; border: 1px solid var(--rule); border-radius: 999px; background: var(--surface); }
+.voice-summary-label { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+.voice-summary-value { font-family: var(--mono); font-size: 13px; color: var(--ink); }
+.speed-presets { display: flex; width: min(100%, 560px); border: 1.5px solid var(--border); border-radius: 999px; background: var(--surface); overflow: hidden; }
+.speed-preset { flex: 1 0 0; min-width: 0; padding: 10px 2px; border: 0; border-left: 1px solid var(--border); background: transparent; color: var(--ink-2); font-family: var(--mono); font-size: 13px; text-align: center; cursor: pointer; transition: transform 100ms var(--ease-out), background 120ms var(--ease-out), color 120ms var(--ease-out); }
+.speed-preset:first-child { border-left: 0; }
+@media (hover: hover) and (pointer: fine) { .speed-preset:hover { color: var(--ink); background: var(--paper-2); } }
+.speed-preset:active { transform: scale(.97); }
+.speed-preset:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.speed-preset[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 600; }
+.speed-caption { display: block; margin-top: 8px; font-size: 13px; color: var(--ink-3); }
+.speed-caption:empty { display: none; }
 
 /* Feed: the address block's Copy row and the form's first field must not touch. */
 .feed-form { margin: 16px 0 0; }

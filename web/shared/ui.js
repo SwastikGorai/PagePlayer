@@ -69,6 +69,26 @@ export function card(label, value, ...extra) {
   return h('div', { class: 'card' }, h('div', { class: 'label', text: label }), h('div', { class: 'value', text: value }), extra);
 }
 
+// In-page section nav for the account shell. Buttons scroll instead of
+// linking: href="#section" would fight the hash router (#/billing etc.).
+export function sectionNav(items) {
+  const buttons = [];
+  const nav = h('nav', { class: 'account-nav', 'aria-label': 'Page sections' }, items.map(([id, label]) => {
+    const button = h('button', {
+      type: 'button', class: 'account-nav-btn', text: label,
+      onclick: () => {
+        for (const b of buttons) b.removeAttribute('aria-current');
+        button.setAttribute('aria-current', 'true');
+        document.getElementById?.(id)?.scrollIntoView?.();
+      },
+    });
+    buttons.push(button);
+    return button;
+  }));
+  buttons[0]?.setAttribute('aria-current', 'true');
+  return nav;
+}
+
 export function codeblock(text) {
   const copied = h('span', { role: 'status' });
   const copy = h('button', {
