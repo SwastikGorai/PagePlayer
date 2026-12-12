@@ -364,7 +364,7 @@ export function form(fields, { submit = 'Save', done = 'Saved', kind = '', save 
     return h('label', { class: 'field check' }, input, h('span', { text: f.label }));
   });
 
-  const el = h('form', { novalidate: true, onsubmit: async (event) => {
+  const el = h('form', { class: 'form', novalidate: true, onsubmit: async (event) => {
     event.preventDefault();
     // Enter on the focused, gated Save button still fires a submit: refuse it.
     if (el.getAttribute('aria-busy') || button.getAttribute('aria-disabled')) return;

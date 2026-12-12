@@ -424,7 +424,7 @@ export function content(ctx) {
     articleMsg = message;
     input.addEventListener('input', queueSync);
     return h('div', { class: 'setting-row' },
-      h('div', { class: 'setting-label' }, 'Article', helpTrigger('content_selector', 'Article')),
+      h('div', { class: 'eyebrow' }, 'Article', helpTrigger('content_selector', 'Article')),
       h('div', { class: 'setting-control' }, articleSeg.el, summaryEl));
   };
   const renderExclude = (input, message) => {
@@ -435,7 +435,7 @@ export function content(ctx) {
     // One Advanced disclosure holds both typed fields, so the Docs deep links
     // find them through the field ids and open it by opening their <details>.
     return [h('div', { class: 'setting-row' },
-      h('div', { class: 'setting-label' }, 'Leave out', helpTrigger('exclude_selectors', 'Leave out')),
+      h('div', { class: 'eyebrow' }, 'Leave out', helpTrigger('exclude_selectors', 'Leave out')),
       h('div', { class: 'setting-control' }, chipsBox)),
       disclosure('Advanced setup',
         h('p', { class: 'small muted', text: 'You can type the selectors here instead of picking them on the page.' }),
@@ -552,6 +552,8 @@ export function content(ctx) {
       ctx.announce('Saved');
     },
   });
+  // Same row as Save: save the address, then read it — one pair of actions.
+  sitemapForm.querySelector('.form-actions')?.append(prewarmBtn);
 
   // Address bar and recents.
   const addrForm = form([{
@@ -679,18 +681,17 @@ export function content(ctx) {
       h('a', { class: 'callout-link', href: ctx.link('install'), text: 'Go to Install' })),
     // Boolean(): a bare `||` chain of numbers evaluates to 0, which h() would append as text
     Boolean(operator || site.domains.length) && [
-      h('h2', { text: 'Check an article' }),
+      h('p', { class: 'eyebrow rule', text: 'Check an article' }),
       addrForm,
       recentsBox,
       verdict,
       showBox,
     ],
-    h('h2', { text: 'Settings' }),
+    h('p', { class: 'eyebrow rule', text: 'Settings' }),
     settingsForm,
     h('p', { class: 'small muted', text: `These apply to every article of ${site.name}. Check another article to confirm they fit there too.` }),
-    h('h2', { text: 'Prepare audio ahead' }),
+    h('p', { class: 'eyebrow rule', text: 'Prepare audio ahead' }),
     h('p', { class: 'small muted', text: 'Reads the sitemap now and queues every new or changed article at low priority.' }),
     sitemapForm,
-    h('div', { class: 'row prewarm-row' }, prewarmBtn),
     prewarmNote);
 }

@@ -176,7 +176,9 @@ func TestPagesAreServedWithoutATokenButDataIsNot(t *testing.T) {
 		"/ui/docs.js":                          "export function docs",
 		"/ui/selector.js":                      "export function candidates",
 		"/ui/site.js":                          "export function siteView",
-		"/ui/ui.css":                           "--gutter",
+		"/ui/ui.css":                           ".setting-row",
+		"/ui/foundation/tokens.css":            "--paper",
+		"/ui/foundation/components.css":        ".btn",
 		"/ui/site.css":                         ".tab-indicator",
 		"/ui/content.css":                      ".preview-grid",
 		"/ui/views.css":                        ".verify",
@@ -188,7 +190,7 @@ func TestPagesAreServedWithoutATokenButDataIsNot(t *testing.T) {
 		"admin /console/console.js":            "sessionStorage",
 		"admin /ui/ui.js":                      "export function client",
 		"admin /ui/site.js":                    "export function siteView",
-		"admin /ui/ui.css":                     "--gutter",
+		"admin /ui/ui.css":                     ".setting-row",
 		"admin /tokens.css":                    "--paper",
 	}
 	for path, want := range pages {

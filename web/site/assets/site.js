@@ -27,7 +27,7 @@ toggle?.addEventListener('click', () => {
   applyTheme(next);
 });
 
-const nav = document.querySelector('.nav');
+const nav = document.querySelector('.top');
 if (nav && !nav.classList.contains('ruled')) {
   const onScroll = () => nav.classList.toggle('scrolled', scrollY > 8);
   addEventListener('scroll', onScroll, { passive: true });

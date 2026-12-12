@@ -44,9 +44,9 @@ async function overview() {
         card('Accounts', num(o.accounts.active), h('div', { class: 'small muted', text: `${num(o.accounts.pending)} pending, ${num(o.accounts.suspended)} suspended` })),
         card('Sites', num(o.sites)),
         card('Characters today', num(o.chars_today), h('div', { class: 'small muted', text: `${num(o.chars_this_month)} this month` }))),
-      h('h2', { text: 'Queue' }),
+      h('p', { class: 'eyebrow rule', text: 'Queue' }),
       table(['Engine', 'State', 'Jobs'], o.jobs.map((j) => [j.engine, j.status, num(j.count)]), 'No jobs are queued or running.'),
-      h('h2', { text: 'Health' }),
+      h('p', { class: 'eyebrow rule', text: 'Health' }),
       table(['Part', 'State', 'Detail'], [
         ['Database', ok(health.database), health.database === 'ok' ? '' : health.database],
         ['Blob store', ok(health.blob_store), health.blob_store === 'ok' ? '' : health.blob_store],
@@ -71,7 +71,7 @@ async function accounts(status = '', q = '') {
       { name: 'status', label: 'State', options: [['', 'All'], 'pending', 'active', 'suspended'], value: status },
       { name: 'q', label: 'Email contains', value: q },
     ], { submit: 'Filter', done: '', kind: 'quiet', onSubmit: async (v) => { location.hash = `#/accounts/${v.status || 'all'}/${encodeURIComponent(v.q)}`; } }),
-    h('h2', { text: `${rows.length} accounts` }),
+    h('p', { class: 'eyebrow rule', text: `${rows.length} accounts` }),
     table(['Email', 'State', 'Plan', 'Sites', 'Characters this month', 'Audio stored', 'Actions'], rows.map((a) => [
       [h('a', { href: `#/sites/by/${a.id}`, text: a.email }), h('div', { class: 'small muted', text: `since ${when(a.created_at)}` })],
       chip(a.status, STATUS_KIND[a.status]),
@@ -167,7 +167,7 @@ async function sites(accountID = '') {
       chip(s.status, s.status === 'active' ? 'ok' : 'warn'),
     ]), 'No sites.'),
     !accountID && [
-      h('h2', { text: 'Add an operator site' }),
+      h('p', { class: 'eyebrow rule', text: 'Add an operator site' }),
       h('p', { class: 'lede', text: 'Belongs to no account, has no plan limits, and its domains need no verification.' }),
       form([
         { name: 'name', label: 'Name', required: true },
@@ -195,8 +195,8 @@ async function sitePage(id, tab, setting) {
   shellFor = id;
   shellView = view;
   mount(
-    h('p', { class: 'small' }, h('a', { href: '#/sites', text: '← All sites' })),
     secret && secretPanel(secret),
+    h('p', { class: 'small' }, h('a', { href: '#/sites', text: '← All sites' })),
     view.root);
   if (entry.site && entry.engines) return revalidate(id);
   const [site, engines, owners] = await Promise.all([api('GET', `/admin/sites/${id}`), api('GET', '/admin/engines'), api('GET', '/admin/sites')]);

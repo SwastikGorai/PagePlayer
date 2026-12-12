@@ -5,7 +5,7 @@ export function activity(ctx) {
   const jobKind = { done: 'ok', failed: 'warn' };
   const skeleton = () => h('div', { class: 'table-skeleton', 'aria-hidden': 'true' },
     h('div', { class: 'bone' }), h('div', { class: 'bone' }), h('div', { class: 'bone' }));
-  const box = h('div', { class: 'view' }, h('h2', { text: 'Articles' }), skeleton(), h('h2', { text: 'Recent jobs' }), skeleton());
+  const box = h('div', { class: 'view' }, h('p', { class: 'eyebrow rule', text: 'Articles' }), skeleton(), h('p', { class: 'eyebrow rule', text: 'Recent jobs' }), skeleton());
   let timer = 0;
   let lastKey = null;
   let loaded = false;
@@ -27,13 +27,13 @@ export function activity(ctx) {
   const postsSection = (posts) => {
     if (!posts.length) {
       const verified = ctx.site.domains.length > 0;
-      return [h('h2', { text: 'Articles' }), h('div', { class: 'empty' },
+      return [h('p', { class: 'eyebrow rule', text: 'Articles' }), h('div', { class: 'empty' },
         h('p', { class: 'empty-title', text: 'No articles yet' }),
         h('p', null,
           verified ? 'They appear when a visitor presses the badge on one of your pages. ' : 'Verify a domain first. Audio is made only for verified domains. ',
           h('a', { href: ctx.link(verified ? 'content' : 'install'), text: verified ? 'Check how your articles are read' : 'Verify a domain' })))];
     }
-    return [h('h2', { text: 'Articles' }), table(['Article', 'State', 'In the feed', 'Audio'], posts.map((p) => {
+    return [h('p', { class: 'eyebrow rule', text: 'Articles' }), table(['Article', 'State', 'In the feed', 'Audio'], posts.map((p) => {
       const refresh = action('Refresh audio', () => api('POST', `${base}/revalidate`, { url: p.url })
         .then(() => { notify('Checking the article for changes — new audio appears here once it is ready.'); reload(); }));
       refresh.setAttribute('aria-label', `Refresh audio for ${p.title || p.url}`);
@@ -51,7 +51,7 @@ export function activity(ctx) {
   };
 
   const jobsSection = (jobs) => jobs.length
-    ? [h('h2', { text: 'Recent jobs' }), table(['Started', 'Kind', 'State', 'Detail'], jobs.map((j) => [when(j.created_at), j.kind, chip(j.status, jobKind[j.status]), j.error || '']))]
+    ? [h('p', { class: 'eyebrow rule', text: 'Recent jobs' }), table(['Started', 'Kind', 'State', 'Detail'], jobs.map((j) => [when(j.created_at), j.kind, chip(j.status, jobKind[j.status]), j.error || '']))]
     : [];
 
   const draw = (jobs, posts) => {

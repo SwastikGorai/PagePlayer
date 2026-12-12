@@ -97,7 +97,7 @@ export function install(ctx) {
     const clearExtra = () => { if (extra) { extra.remove(); extra = null; } };
     const showExtra = () => { // the kit writes the server reason with textContent, so the badge link gets its own element
       clearExtra();
-      extra = h('p', { class: 'field-extra' }, h('a', { class: 'field-docs', href: '#a-badge', text: 'Show the badge tag', onclick: gotoBadge }));
+      extra = h('p', { class: 'field-extra' }, h('a', { class: 'eyebrow mark', href: '#a-badge', text: 'Show the badge tag', onclick: gotoBadge }));
       block.append(extra);
     };
     const check = form([{
@@ -173,11 +173,11 @@ export function install(ctx) {
   tableSlot.replaceChildren(drawTable());
   syncBlocks();
   return h('div', { class: 'view' },
-    h('h2', { text: 'Add the badge' }),
+    h('p', { class: 'eyebrow rule', text: 'Add the badge' }),
     h('p', { class: 'lede', text: 'Paste this tag into the HTML of every article page, where the play button should appear.' }),
     h('div', { id: 'a-badge' }, codeblock(snippet(location.origin, site.site_key))),
     !operator && h('div', { id: 'a-verify' },
-      h('h2', { text: 'Verify your domain' }),
+      h('p', { class: 'eyebrow rule', text: 'Verify your domain' }),
       h('p', { class: 'lede', text: 'Audio is made only for verified domains. Put the badge on a page of the domain, then check it here.' }),
       tableSlot, blocksSlot, calloutSlot),
     disclosure('Change domains', domainsForm),

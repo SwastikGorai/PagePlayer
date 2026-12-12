@@ -103,6 +103,6 @@ $('pp-colors').innerHTML = rows([
   ['term-bg', '#141311', '#0B0A09', 'terminal'],
 ], ([name, day, night, use]) => `<div><span class="pair"><i data-theme="day" style="background:var(--${name})"></i><i data-theme="night" style="background:var(--${name})"></i></span><span class="txt"><code>--${name}</code><small>${day} / ${night} · ${use}</small></span></div>`);
 
-$('pp-spacing').innerHTML = rows([4, 8, 12, 16, 24, 32, 48, 72], (n) => `<div><span>${n}</span><i style="width:${n * 3}px"></i></div>`);
+$('pp-spacing').innerHTML = rows([2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128], (n) => `<div><span>${n}</span><i style="width:${n * 2}px"></i></div>`);
 
 render();

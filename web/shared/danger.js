@@ -38,18 +38,18 @@ export function danger(ctx) {
   const shown = h('div');
   return h('div', { class: 'view' },
     operator && [
-      h('h2', { text: 'Operator limits' }),
+      h('p', { class: 'eyebrow rule', text: 'Operator limits' }),
       form([
         setting('status', { options: ['active', 'suspended'], value: site.status }),
         setting('quota_chars_per_day', { type: 'number', value: site.quota_chars_per_day, min: 0 }),
         setting('max_new_posts_per_day', { type: 'number', value: site.max_new_posts_per_day, min: 0 }),
       ], { save: true, onSubmit: (v) => ctx.save(v) }),
     ],
-    h('h2', { text: 'Keys' }),
+    h('p', { class: 'eyebrow rule', text: 'Keys' }),
     h('p', { class: 'lede', text: 'Makes a new site key and a new site secret. The badge tag on your pages and your publish hook stop working until you update them.' }),
     rotateKeys(ctx, shown),
     shown,
-    h('h2', { text: 'Delete this site' }),
+    h('p', { class: 'eyebrow rule', text: 'Delete this site' }),
     h('p', { class: 'lede', text: 'Deletes the site, its audio, its articles and its podcast feed.' }),
     deleteSite(ctx));
 }

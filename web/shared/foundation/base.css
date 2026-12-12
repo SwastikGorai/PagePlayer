@@ -1,0 +1,263 @@
+/* =============================================================================
+   PagePlayer foundation — base.css
+   -----------------------------------------------------------------------------
+   Reset, document defaults, and the semantic type hierarchy.
+
+   This is where the old `h2`-as-a-mono-label trick is undone: h1–h4 are real
+   headings again, and the 11px uppercase label they were faking is now the
+   explicit `.eyebrow` class. Nothing here draws a component; load
+   components.css for those.
+   ========================================================================== */
+
+/* -----------------------------------------------------------------------------
+   1. Reset
+   -------------------------------------------------------------------------- */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: var(--scroll-offset);
+  scrollbar-gutter: stable;
+  -webkit-text-size-adjust: 100%;
+  hanging-punctuation: first last;
+}
+
+[hidden] { display: none !important; }
+
+h1, h2, h3, h4, h5, h6, p, figure, blockquote, dl, dd, pre, ol, ul { margin: 0; }
+ol[class], ul[class] { padding: 0; list-style: none; }
+img, svg, video, canvas { max-width: 100%; }
+img, video { height: auto; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+table { border-collapse: collapse; border-spacing: 0; }
+fieldset { margin: 0; padding: 0; border: 0; }
+legend { padding: 0; }
+::placeholder { color: var(--fg-subtle); opacity: 1; }
+
+/* -----------------------------------------------------------------------------
+   2. Document
+   The warm paper ground is the product's identity, not a default to iron out.
+   The dot texture is a single fixed layer so scrolling stays cheap.
+   -------------------------------------------------------------------------- */
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(circle at 30% 40%, var(--grain-dot) .6px, transparent .9px),
+    radial-gradient(circle at 70% 80%, var(--grain-dot) .5px, transparent .8px);
+  background-size: 5px 5px, 7px 7px;
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-ui);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color var(--t-panel) linear, color var(--t-panel) linear;
+}
+
+/* One focus treatment for the whole product. Components may move the ring,
+   but they never invent a second style. */
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+::selection { background: var(--signal-wash); }
+
+mark {
+  background: var(--highlight);
+  color: var(--fg);
+  padding: 0 .12em;
+}
+
+hr {
+  height: 0;
+  margin: var(--space-2xl) 0;
+  border: 0;
+  border-top: var(--border-w) solid var(--line);
+}
+/* The double rule is the house divider under mastheads and before colophons. */
+hr.heavy { border-top: var(--border-w-heavy) double var(--line-strong); }
+
+/* -----------------------------------------------------------------------------
+   3. Type hierarchy
+   -------------------------------------------------------------------------- */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  font-weight: var(--weight-strong);
+  text-wrap: balance;
+}
+
+h1 {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--display-3);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-display);
+}
+
+h2 {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--display-4);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-display);
+}
+
+h3 {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--text-xl);
+  line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-tight);
+}
+
+h4 {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--text-lg);
+  line-height: var(--leading-heading);
+  letter-spacing: normal;
+}
+
+h5 {
+  margin: 0 0 var(--space-2xs);
+  font-size: var(--text-base);
+  line-height: var(--leading-heading);
+}
+
+/* h6 is the quietest heading: it takes the label voice, not a display voice. */
+h6 {
+  margin: 0 0 var(--space-2xs);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+/* Display utilities for hero and editorial rows where the copy is the layout.
+   Use on any element; the heading tags above stay the semantic default. */
+.display-1 { font-family: var(--font-display); font-size: var(--display-1); line-height: 1; letter-spacing: var(--tracking-display); font-weight: var(--weight-strong); text-wrap: balance; }
+.display-2 { font-family: var(--font-display); font-size: var(--display-2); line-height: var(--leading-tight); letter-spacing: var(--tracking-display); font-weight: var(--weight-strong); text-wrap: balance; }
+.display-3 { font-family: var(--font-display); font-size: var(--display-3); line-height: var(--leading-tight); letter-spacing: var(--tracking-display); font-weight: var(--weight-strong); text-wrap: balance; }
+.display-4 { font-family: var(--font-display); font-size: var(--display-4); line-height: var(--leading-tight); letter-spacing: var(--tracking-display); font-weight: var(--weight-strong); text-wrap: balance; }
+
+/* The monotone label: always Geist Mono, always uppercase, always one size.
+   `.rule` restores the old "h2 drew a line above itself" look for section
+   breaks, so screens can migrate without changing their silhouette. */
+.eyebrow {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-ui);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.eyebrow.rule {
+  margin: 0 0 var(--space-md);
+  padding-top: var(--space-md);
+  border-top: var(--border-w) solid var(--line-strong);
+}
+.eyebrow.wide { letter-spacing: var(--tracking-label-wide); }
+.eyebrow.quiet { color: var(--fg-subtle); }
+.eyebrow.mark { color: var(--signal-text); }
+
+.lede {
+  max-width: var(--measure);
+  color: var(--fg-muted);
+  font-size: var(--text-lg);
+  line-height: var(--leading-prose);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.muted { color: var(--fg-muted); }
+.subtle { color: var(--fg-subtle); }
+.small { font-size: var(--text-sm); line-height: var(--leading-ui); }
+.strong { font-weight: var(--weight-strong); }
+
+.mono,
+code, kbd, samp {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+}
+code, kbd, samp { font-size: .92em; }
+kbd {
+  padding: 1px var(--space-xs);
+  border: var(--border-w) solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-sunken);
+  font-size: var(--text-2xs);
+}
+pre { font-family: var(--font-mono); }
+
+/* -----------------------------------------------------------------------------
+   4. Links — the underline is the accent, the text is ink.
+   -------------------------------------------------------------------------- */
+a {
+  color: inherit;
+  text-decoration-color: var(--signal);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+a:hover { color: var(--signal-text); }
+a.plain { text-decoration: none; }
+
+/* -----------------------------------------------------------------------------
+   5. Layout primitives
+   -------------------------------------------------------------------------- */
+.wrap {
+  max-width: var(--wrap);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+.wrap.wide { max-width: var(--wrap-wide); }
+.wrap.max { max-width: var(--wrap-max); }
+
+.stack { display: flex; flex-direction: column; gap: var(--space-lg); }
+.stack.tight { gap: var(--space-sm); }
+.stack.loose { gap: var(--space-3xl); }
+
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
+.row.tight { gap: var(--space-sm); }
+.row.spread { justify-content: space-between; }
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* -----------------------------------------------------------------------------
+   6. Motion primitives
+   Keyframes live in one place; components reference them by name.
+   -------------------------------------------------------------------------- */
+@keyframes pp-spin { to { transform: rotate(360deg); } }
+@keyframes pp-blink { 0%, 100% { opacity: 1; } 50% { opacity: .15; } }
+@keyframes pp-onair { 0%, 100% { box-shadow: 0 0 0 0 rgb(232 70 42 / 55%); } 70% { box-shadow: 0 0 0 7px rgb(232 70 42 / 0%); } }
+@keyframes pp-pulse { 0% { box-shadow: 0 0 0 0 var(--positive); } 60% { box-shadow: 0 0 0 5px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes pp-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes pp-arrive { from { opacity: 0; } }
+@keyframes pp-caret { 50% { opacity: 0; } }
+
+/* -----------------------------------------------------------------------------
+   7. Reduced motion — stop everything that moves, keep what only fades.
+   Components re-enable their opacity-only transitions explicitly.
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+  }
+  h1, h2, h3 { text-wrap: wrap; }
+}

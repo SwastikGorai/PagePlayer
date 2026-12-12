@@ -40,7 +40,7 @@ export function siteView(ctx) {
   const links = new Map(TABS.map(([id, label]) => [id,
     h('a', { href: ctx.link(id), text: label, 'data-label': label, 'data-tab': id, 'aria-current': id === tab ? 'page' : null })]));
   const nav = h('nav', { class: 'tabs', 'aria-label': 'Site sections' }, [...links.values()], indicator);
-  const panel = h('div', { class: 'panel' });
+  const panel = h('div', { class: 'site-panel' });
   const root = h('div', { class: 'site-shell' }, hero, nav, announceEl, panel);
 
   let hadDomains = null;
@@ -90,7 +90,8 @@ export function siteView(ctx) {
 
   const onScroll = () => {
     if (!root.isConnected) return removeEventListener('scroll', onScroll);
-    nav.classList.toggle('ruled', hero.getBoundingClientRect().bottom < 60);
+    // The rule appears once the strip sticks; its sticky top reads --masthead-h (60px, 80px on phones).
+    nav.classList.toggle('ruled', hero.getBoundingClientRect().bottom < (parseFloat(getComputedStyle(nav).top) || 0));
   };
   addEventListener('scroll', onScroll, { passive: true });
   requestAnimationFrame(() => {

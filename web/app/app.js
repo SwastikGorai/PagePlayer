@@ -126,7 +126,7 @@ async function signedOut(view) {
       ? [
           authShell([...heading, signup]),
           h('section', null,
-            h('h2', { text: 'Compare plans' }),
+            h('p', { class: 'eyebrow rule', text: 'Compare plans' }),
             planTable(plans, billing)),
         ]
       : authShell([...heading,
@@ -149,14 +149,14 @@ function overview(sites) {
     me.needs_email_verification && verifyNotice(),
     billingBanner(me.billing),
     plan.max_sites > 0 && me.site_count > plan.max_sites && h('p', { class: 'notice', text: 'You have more sites than your plan allows. They keep working, but you cannot add another.' }),
-    h('h2', { text: 'Plan & usage' }),
+    h('p', { class: 'eyebrow rule', text: 'Plan & usage' }),
     h('div', { class: 'cards' },
       card('Plan', plan.name, plan.price_label && h('div', { class: 'small muted', text: plan.price_label })),
       card('Characters this month', num(used), h('div', { class: 'small muted', text: `of ${cap(plan.chars_per_month)}` }), meter),
       card('Sites', num(me.site_count), h('div', { class: 'small muted', text: `of ${cap(plan.max_sites)}` })),
       card('Audio stored', size(me.stored_bytes)),
       card('Voice engines', plan.engines.length ? plan.engines.join(', ') : 'All')),
-    h('h2', { text: 'Your sites' }),
+    h('p', { class: 'eyebrow rule', text: 'Your sites' }),
     siteTable(sites),
     h('p', null, h('a', { class: 'btn', href: '#/sites', text: sites.length ? 'Manage sites' : 'Add your first site' })));
 }
@@ -173,7 +173,7 @@ function sitesPage(sites) {
   mount(
     h('h1', { text: 'Sites' }),
     siteTable(sites),
-    h('h2', { text: 'Add a site' }),
+    h('p', { class: 'eyebrow rule', text: 'Add a site' }),
     me.status !== 'active' ? h('p', { class: 'notice', text: NOTICES[me.status] })
       : me.needs_email_verification ? verifyNotice() : form([
         { name: 'name', label: 'Name', required: true, hint: 'Shown to you and used as the podcast title until you set one.' },
@@ -201,8 +201,8 @@ async function sitePage(id, tab, setting) {
   shellFor = id;
   shellView = view;
   mount(
-    h('p', { class: 'small' }, h('a', { href: '#/sites', text: '← All sites' })),
     secret && secretPanel(secret),
+    h('p', { class: 'small' }, h('a', { href: '#/sites', text: '← All sites' })),
     view.root);
   if (entry.site && entry.engines) return revalidate(id);
   const [site, engines] = await Promise.all([api('GET', `/v1/me/sites/${id}`), api('GET', '/v1/me/engines')]);
@@ -260,7 +260,7 @@ function accountPage() {
       ]),
       h('div', { class: 'account-main' },
         h('section', { id: 'account-summary' },
-          h('h2', { text: 'Account' }),
+          h('p', { class: 'eyebrow rule', text: 'Account' }),
           h('div', { class: 'cards' },
             card('Email', me.email),
             card('Status', me.status.slice(0, 1).toUpperCase() + me.status.slice(1)),
@@ -270,7 +270,7 @@ function accountPage() {
             card('Email verification', me.needs_email_verification ? 'Not confirmed' : 'Confirmed')),
           me.needs_email_verification && verifyNotice()),
         h('section', { id: 'account-security' },
-          h('h2', { text: me.has_password ? 'Change password' : 'Set a password' }),
+          h('p', { class: 'eyebrow rule', text: me.has_password ? 'Change password' : 'Set a password' }),
           !me.has_password && h('p', { class: 'small', text: 'You sign in with Google or GitHub. A password lets you log in with your email too.' }),
           form([
             me.has_password && { name: 'current_password', label: 'Current password', type: 'password', required: true, autocomplete: 'current-password' },
@@ -280,7 +280,7 @@ function accountPage() {
             onSubmit: async (v, el) => { await api('PATCH', '/v1/me', { current_password: '', ...v }); me.has_password = true; el.reset(); },
           })),
         h('section', { id: 'account-danger', class: 'danger-zone' },
-          h('h2', { text: 'Delete account' }),
+          h('p', { class: 'eyebrow rule', text: 'Delete account' }),
           h('p', { class: 'lede', text: 'Deletes your account, every site, their audio and their podcast feeds.' }),
           form([me.has_password && { name: 'password', label: 'Password', type: 'password', required: true, autocomplete: 'current-password' }].filter(Boolean), {
             submit: 'Delete my account', kind: 'danger', done: '',

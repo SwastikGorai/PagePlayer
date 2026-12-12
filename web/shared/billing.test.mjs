@@ -111,6 +111,7 @@ test('planPrice shows the line, Free, or nothing', () => {
 
 test('planTable renders the comparison rows without CTAs by default', () => {
   const t = planTable([free, pro], ON);
+  for (const tr of t.querySelectorAll('tbody tr')) assert.equal(tr.children.length, 3); // feature + one cell per plan
   assert.match(t.textContent, /Characters a month/);
   assert.match(t.textContent, /\$5\.00 \/ month/);
   assert.match(t.textContent, /kokoro, chatterbox/);

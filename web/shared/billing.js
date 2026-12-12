@@ -124,16 +124,16 @@ export function billingBanner(billing) {
 // `subscription` maps a plan to its status cell; `cta` maps one to its action cell.
 export function planTable(plans, info, { subscription = null, cta = null } = {}) {
   const rows = [];
-  if (subscription) rows.push(['Subscription', plans.map(subscription)]);
+  if (subscription) rows.push(['Subscription', ...plans.map(subscription)]);
   rows.push(
-    ['Price', plans.map((p) => planPrice(p, info) || '—')],
-    ['Sites', plans.map((p) => `${cap(p.max_sites)} ${p.max_sites === 1 ? 'site' : 'sites'}`)],
-    ['Characters a month', plans.map((p) => cap(p.chars_per_month))],
-    ['New articles a day', plans.map((p) => (p.max_new_posts_per_day > 0 ? `${num(p.max_new_posts_per_day)} per site` : 'Unlimited'))],
-    ['Voices', plans.map((p) => (p.engines?.length ? p.engines.join(', ') : 'All engines'))],
+    ['Price', ...plans.map((p) => planPrice(p, info) || '—')],
+    ['Sites', ...plans.map((p) => `${cap(p.max_sites)} ${p.max_sites === 1 ? 'site' : 'sites'}`)],
+    ['Characters a month', ...plans.map((p) => cap(p.chars_per_month))],
+    ['New articles a day', ...plans.map((p) => (p.max_new_posts_per_day > 0 ? `${num(p.max_new_posts_per_day)} per site` : 'Unlimited'))],
+    ['Voices', ...plans.map((p) => (p.engines?.length ? p.engines.join(', ') : 'All engines'))],
   );
-  if (plans.some((p) => p.description)) rows.push(['Description', plans.map((p) => p.description || '—')]);
-  if (cta) rows.push(['', plans.map(cta)]);
+  if (plans.some((p) => p.description)) rows.push(['Description', ...plans.map((p) => p.description || '—')]);
+  if (cta) rows.push(['', ...plans.map(cta)]);
   return table(['Feature', ...plans.map((p) => p.name)], rows, 'No plans available.');
 }
 
@@ -170,7 +170,7 @@ export function billingView(ctx) {
   const heroFacts = statusFacts();
 
   const statusSection = h('section', { id: 'billing-status' },
-    h('h2', { text: 'Subscription' }),
+    h('p', { class: 'eyebrow rule', text: 'Subscription' }),
     h('div', { class: 'billing-hero' },
       h('div', { class: 'billing-hero-head' },
         h('h3', { text: billing.plan.name }),
@@ -178,7 +178,7 @@ export function billingView(ctx) {
           ['active', 'trial'].includes(billing.status) ? 'ok'
             : ['past_due', 'card_expired'].includes(billing.status) ? 'warn' : '')),
       h('p', { class: 'billing-explain', text: explanation() }),
-      heroFacts.length && h('dl', { class: 'fact-grid' },
+      heroFacts.length > 0 && h('dl', { class: 'fact-grid' },
         heroFacts.map(([k, v]) => h('div', null, h('dt', { text: k }), h('dd', { text: v })))),
       checkoutAnnotation(),
       heroCta()));
@@ -186,8 +186,8 @@ export function billingView(ctx) {
   const usage = usageSection();
   const plansSec = plansSection();
   const helpItems = nextSteps();
-  const help = helpItems.length && h('section', { id: 'billing-help' },
-    h('h2', { text: 'What happens next' }),
+  const help = helpItems.length > 0 && h('section', { id: 'billing-help' },
+    h('p', { class: 'eyebrow rule', text: 'What happens next' }),
     h('ul', { class: 'billing-help' }, helpItems.map((t) => h('li', { text: t }))));
 
   return h('div', { class: 'account-layout' },
@@ -320,7 +320,7 @@ export function billingView(ctx) {
       high: plan.chars_per_month * 0.8, 'aria-label': 'Characters used this month',
     });
     return h('section', { id: 'billing-usage' },
-      h('h2', { text: 'Your plan & usage' }),
+      h('p', { class: 'eyebrow rule', text: 'Your plan & usage' }),
       h('div', { class: 'cards' },
         card('Plan', plan.name, plan.price_label && h('div', { class: 'small muted', text: plan.price_label })),
         card('Sites', num(me.site_count || 0), h('div', { class: 'small muted', text: `of ${cap(plan.max_sites)}` })),
@@ -337,7 +337,7 @@ export function billingView(ctx) {
       return chip(STATUS_LABELS[billing.status] || billing.status, ['active', 'trial'].includes(billing.status) ? 'ok' : '');
     };
     return h('section', { id: 'billing-plans' },
-      h('h2', { text: 'Compare plans' }),
+      h('p', { class: 'eyebrow rule', text: 'Compare plans' }),
       planTable(plans, info, {
         subscription: subCell,
         cta: billing.status === 'none'
