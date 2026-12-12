@@ -59,7 +59,7 @@ export function docs(ctx) {
         !d.atCreate && open(d)),
     ]);
     if (!rows.length) continue;
-    const head = h('h2', { text: label });
+    const head = h('p', { class: 'eyebrow rule', text: label });
     groups.push({ head, rows, el: h('section', { class: 'doc-group' }, head, rows.map(([, el]) => el)) });
   }
 
@@ -79,7 +79,7 @@ export function docs(ctx) {
   }
 
   const input = h('input', { type: 'search', placeholder: 'Search the settings' });
-  const stepsHead = h('h2', { text: 'Set up your site' });
+  const stepsHead = h('p', { class: 'eyebrow rule', text: 'Set up your site' });
   const empty = h('div', { class: 'empty', hidden: true },
     h('p', { class: 'empty-title', text: 'Nothing matches' }),
     h('p', { text: '' }));

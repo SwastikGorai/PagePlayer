@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PagePlayer · Design foundation</title>
+<meta name="description" content="The shared foundation layer for PagePlayer: one colour palette, one type scale, one 4px grid, and a single component set for the site, the app and the console.">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="components.css">
+<link rel="preload" href="../fonts/AlloVariableFriendly.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styleguide.css">
+</head>
+<body id="top">
+
+<header class="top ruled">
+  <div class="wrap top-row">
+    <a class="wordmark" href="#top" aria-label="PagePlayer design foundation, back to top">
+      <span><span class="p">P</span>agePlayer</span><small>Foundation</small>
+    </a>
+    <nav aria-label="Sections">
+      <a href="#colour">Colour</a>
+      <a href="#type">Type</a>
+      <a href="#space">Space</a>
+      <a href="#buttons">Buttons</a>
+      <a href="#surfaces">Surfaces</a>
+      <button class="theme" type="button" aria-label="Switch to the night theme" title="Switch to the night theme">
+        <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <div class="masthead sg-mt-xl">
+      <span>PagePlayer design foundation</span>
+      <span>Allo &middot; Geist Mono</span>
+      <span>Day &amp; night</span>
+    </div>
+
+    <!-- ==================================================================
+         Hero
+         ================================================================== -->
+    <section class="section sg-hero">
+      <p class="eyebrow mark sg-mb-md">Foundation &middot; version 1</p>
+      <h1 class="display-2 sg-hero-title">One source for colour, type and space.</h1>
+      <p class="lede sg-mt-lg">
+        The marketing site, the app and the operator console now draw from a single
+        layer: one 4px grid, one type scale, one button family, one focus ring.
+        Everything on this page is a shipped value, not a proposal &mdash; the contrast
+        numbers are measured from the palette next to them.
+      </p>
+      <div class="row sg-mt-xl">
+        <a class="btn" href="#buttons">See the components</a>
+        <a class="btn quiet" href="HANDOFF.md">Read the handoff notes</a>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         01 — Colour
+         ================================================================== -->
+    <section class="section" id="colour">
+      <div class="section-head">
+        <p class="eyebrow rule">01 &mdash; Colour</p>
+        <h2>One palette, two themes</h2>
+        <p class="lede">
+          The warm paper ground and the vermilion mark stay as they were. What changed
+          is the discipline: <code>--accent</code> is a fill and a rule colour at
+          3.5:1, so text that needs to pass AA uses <code>--accent-ink</code> at 5.5:1.
+          Night is calibrated separately, never derived from day.
+        </p>
+      </div>
+
+      <div class="sg-demo">
+        <p class="eyebrow quiet sg-mb-md">Ground &amp; surface</p>
+        <div class="sg-swatch-list">
+          <div class="sg-swatch-row">
+            <div class="sg-swatch paper"></div>
+            <span class="sg-hex">--paper<br>#F5F1E8 / #121110</span>
+            <span class="sg-role">Page ground. Ink on paper measures 15.4:1 in day, 15.2:1 in night.</span>
+          </div>
+          <div class="sg-swatch-row">
+            <div class="sg-swatch paper-2"></div>
+            <span class="sg-hex">--paper-2<br>#EDE7DA / #1A1917</span>
+            <span class="sg-role">Sunken ground: cards, panels, code blocks.</span>
+          </div>
+          <div class="sg-swatch-row">
+            <div class="sg-swatch paper-3"></div>
+            <span class="sg-hex">--paper-3<br>#E3DBC9 / #25231F</span>
+            <span class="sg-role">The deepest ground step, for wells and disabled marks.</span>
+          </div>
+          <div class="sg-swatch-row">
+            <div class="sg-swatch surface"></div>
+            <span class="sg-hex">--surface<br>#FBF8F2 / #1D1B19</span>
+            <span class="sg-role">Input and dialog ground. Ink-2 on surface is 9.3:1.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sg-demo">
+        <p class="eyebrow quiet sg-mb-md">Text</p>
+        <div class="sg-swatch-list">
+          <div class="sg-swatch-row">
+            <div class="sg-swatch ink"></div>
+            <span class="sg-hex">--ink<br>#1B1A17 / #EDE6D8</span>
+            <span class="sg-role">Body and headings. 15.4:1 on paper.</span>
+          </div>
+          <div class="sg-swatch-row">
+            <div class="sg-swatch ink-2"></div>
+            <span class="sg-hex">--ink-2<br>#47433B / #C3BBAC</span>
+            <span class="sg-role">Supporting copy, ledes, field labels. 8.7:1 on paper.</span>
+          </div>
+          <div class="sg-swatch-row">
+            <div class="sg-swatch ink-3"></div>
+            <span class="sg-hex">--ink-3<br>#676155 / #9D9688</span>
+            <span class="sg-role">Meta and hints. 5.5:1 on paper &mdash; the floor for any text.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sg-demo">
+        <p class="eyebrow quiet sg-mb-md">Signal &amp; support</p>
+        <div class="sg-swatch-list">
+          <div class="sg-swatch-row">
+            <div class="sg-swatch accent"></div>
+            <span class="sg-hex">--accent<br>#E8462A / #E8462A</span>
+            <span class="sg-role">The mark. Fills, rules and graphics at 3.5:1 &mdash; never body text on paper.</span>
+          </div>
+          <div class="sg-swatch-row">
+            <div class="sg-swatch accent-ink"></div>
+            <span class="sg-hex">--accent-ink<br>#B3321B / #FF7A5E</span>
+            <span class="sg-role">Accent as text: 5.5:1 in day, 7.4:1 in night.</span>
+          </div>
+          <div class="sg-swatch-row">
+            <div class="sg-swatch accent-fill"></div>
+            <span class="sg-hex">--accent-fill<br>#B3321B / #C0281B</span>
+            <span class="sg-role">Ground for a solid accent button. White on it measures 5.9:1.</span>
+          </div>
+          <div class="sg-swatch-row">
+            <div class="sg-swatch teal"></div>
+            <span class="sg-hex">--teal<br>#2B726C / #63B8AE</span>
+            <span class="sg-role">Positive and confirm. 5.0:1 in day, 8.1:1 in night.</span>
+          </div>
+          <div class="sg-swatch-row">
+            <div class="sg-swatch hl"></div>
+            <span class="sg-hex">--hl<br>#ECDDB8 / #2D231D</span>
+            <span class="sg-role">Highlight ground for notices and reading position. Ink on it is 12.9:1.</span>
+          </div>
+          <div class="sg-swatch-row">
+            <div class="sg-swatch danger"></div>
+            <span class="sg-hex">--danger<br>#C0281B / #C0281B</span>
+            <span class="sg-role">Destructive fills only. One of these per view, at most.</span>
+          </div>
+          <div class="sg-swatch-row">
+            <div class="sg-swatch rule"></div>
+            <span class="sg-hex">--rule<br>#CDC4B1 / #36332D</span>
+            <span class="sg-role">Hairlines. Decorative only: 1.5:1 is intentional, so never a sole state signal.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         02 — Typography
+         ================================================================== -->
+    <section class="section" id="type">
+      <div class="section-head">
+        <p class="eyebrow rule">02 &mdash; Typography</p>
+        <h2>Eleven sizes, four display steps</h2>
+        <p class="lede">
+          The old layer carried 45 distinct font sizes, half of them on half-pixels, and
+          fourteen unrelated <code>clamp()</code> expressions. Everything now resolves
+          to eight fixed UI sizes and four fluid display steps. Allo sets the words;
+          Geist Mono sets the labels, the numerals and the code.
+        </p>
+      </div>
+
+      <div class="sg-demo">
+        <p class="eyebrow quiet">Display steps &mdash; fluid, clamped</p>
+        <div class="sg-type-row">
+          <div class="sg-type-meta"><b>--display-1</b><span>40 → 80px</span></div>
+          <p class="sg-sample display-1">Listen, read, keep.</p>
+        </div>
+        <div class="sg-type-row">
+          <div class="sg-type-meta"><b>--display-2</b><span>34 → 58px</span></div>
+          <p class="sg-sample display-2">Listen, read, keep.</p>
+        </div>
+        <div class="sg-type-row">
+          <div class="sg-type-meta"><b>--display-3</b><span>28 → 40px · h1</span></div>
+          <p class="sg-sample display-3">Listen, read, keep.</p>
+        </div>
+        <div class="sg-type-row">
+          <div class="sg-type-meta"><b>--display-4</b><span>22 → 28px · h2</span></div>
+          <p class="sg-sample display-4">Listen, read, keep.</p>
+        </div>
+      </div>
+
+      <div class="sg-demo">
+        <p class="eyebrow quiet">UI scale &mdash; fixed</p>
+        <div class="sg-type-row">
+          <div class="sg-type-meta"><b>--text-2xl</b><span>24px · wordmark, h3</span></div>
+          <p class="sg-sample text-2xl">Every page is an episode</p>
+        </div>
+        <div class="sg-type-row">
+          <div class="sg-type-meta"><b>--text-xl</b><span>20px · card title, h4</span></div>
+          <p class="sg-sample text-xl">Every page is an episode</p>
+        </div>
+        <div class="sg-type-row">
+          <div class="sg-type-meta"><b>--text-lg</b><span>17px · lede, article</span></div>
+          <p class="sg-sample text-lg">Every page is an episode, and the player remembers where you stopped.</p>
+        </div>
+        <div class="sg-type-row">
+          <div class="sg-type-meta"><b>--text-base</b><span>16px · body</span></div>
+          <p class="sg-sample">Every page is an episode, and the player remembers where you stopped.</p>
+        </div>
+        <div class="sg-type-row">
+          <div class="sg-type-meta"><b>--text-md</b><span>14px · nav, field label</span></div>
+          <p class="sg-sample text-md">Every page is an episode, and the player remembers where you stopped.</p>
+        </div>
+        <div class="sg-type-row">
+          <div class="sg-type-meta"><b>--text-sm</b><span>13px · code, caption</span></div>
+          <p class="sg-sample text-sm">Every page is an episode, and the player remembers where you stopped.</p>
+        </div>
+        <div class="sg-type-row">
+          <div class="sg-type-meta"><b>--text-xs</b><span>12px · mono meta</span></div>
+          <p class="sg-sample mono text-xs">SIDECAR / KOKORO / 1.4s</p>
+        </div>
+        <div class="sg-type-row">
+          <div class="sg-type-meta"><b>--text-2xs</b><span>11px · label, chip, table head</span></div>
+          <p class="sg-sample mono text-2xs">SIDECAR / KOKORO / 1.4s</p>
+        </div>
+      </div>
+
+      <div class="sg-demo sg-headings">
+        <p class="eyebrow quiet sg-mb-md">Heading hierarchy</p>
+        <h1>h1 &mdash; the page says what it is</h1>
+        <h2>h2 &mdash; a section inside it</h2>
+        <h3>h3 &mdash; a block inside the section</h3>
+        <h4>h4 &mdash; a row inside the block</h4>
+        <p class="eyebrow rule">The label that h2 used to fake</p>
+        <p class="muted small">
+          The old layer styled every <code>h2</code> as an 11.5px mono label, so a real
+          section title had no tag left. That label is now <code>.eyebrow</code>, and
+          <code>h2</code> is a heading again.
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         03 — Space
+         ================================================================== -->
+    <section class="section" id="space">
+      <div class="section-head">
+        <p class="eyebrow rule">03 &mdash; Space &amp; layout</p>
+        <h2>One 4px grid</h2>
+        <p class="lede">
+          Fourteen steps, all multiples of four. Nothing in a component is allowed to
+          invent a gap: if a value is missing, the answer is the nearest step, not a
+          new number.
+        </p>
+      </div>
+
+      <div class="sg-demo">
+        <div class="sg-bars">
+          <div class="sg-bar-row"><span>--space-xs &middot; 4</span><div class="sg-bar" data-w="xs"></div></div>
+          <div class="sg-bar-row"><span>--space-sm &middot; 8</span><div class="sg-bar" data-w="sm"></div></div>
+          <div class="sg-bar-row"><span>--space-md &middot; 12</span><div class="sg-bar" data-w="md"></div></div>
+          <div class="sg-bar-row"><span>--space-lg &middot; 16</span><div class="sg-bar" data-w="lg"></div></div>
+          <div class="sg-bar-row"><span>--space-xl &middot; 20</span><div class="sg-bar" data-w="xl"></div></div>
+          <div class="sg-bar-row"><span>--space-2xl &middot; 24</span><div class="sg-bar" data-w="2xl"></div></div>
+          <div class="sg-bar-row"><span>--space-3xl &middot; 32</span><div class="sg-bar" data-w="3xl"></div></div>
+          <div class="sg-bar-row"><span>--space-4xl &middot; 40</span><div class="sg-bar" data-w="4xl"></div></div>
+          <div class="sg-bar-row"><span>--space-5xl &middot; 48</span><div class="sg-bar" data-w="5xl"></div></div>
+          <div class="sg-bar-row"><span>--space-6xl &middot; 64</span><div class="sg-bar" data-w="6xl"></div></div>
+          <div class="sg-bar-row"><span>--space-7xl &middot; 80</span><div class="sg-bar" data-w="7xl"></div></div>
+          <div class="sg-bar-row"><span>--space-8xl &middot; 96</span><div class="sg-bar" data-w="8xl"></div></div>
+        </div>
+        <p class="small subtle sg-mt-lg">
+          <code>--space-2xs</code> (2px) and <code>--space-9xl</code> (128px) complete the
+          set without adding a visible step here.
+        </p>
+      </div>
+
+      <div class="sg-demo">
+        <p class="eyebrow quiet sg-mb-md">Layout</p>
+        <dl class="sg-spec">
+          <dt>--gutter</dt><dd><code>clamp(16px, 4vw, 40px)</code> &mdash; one page gutter for every screen.</dd>
+          <dt>--wrap</dt><dd><code>1040px</code> &mdash; the app and console shell.</dd>
+          <dt>--wrap-wide</dt><dd><code>1240px</code> &mdash; the marketing site.</dd>
+          <dt>--wrap-max</dt><dd><code>1320px</code> &mdash; full-bleed marketing rows.</dd>
+          <dt>--measure</dt><dd><code>62ch</code> &mdash; body copy stops here, whatever the container does.</dd>
+          <dt>--section-gap</dt><dd><code>clamp(48px, 8vw, 104px)</code> &mdash; the only vertical jump between sections.</dd>
+          <dt>--hit-min</dt><dd><code>44px</code> &mdash; nothing tappable is smaller, including slim buttons.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         04 — Radius, elevation, motion
+         ================================================================== -->
+    <section class="section" id="surface-details">
+      <div class="section-head">
+        <p class="eyebrow rule">04 &mdash; Radius, elevation, motion</p>
+        <h2>Four radii, three shadows, four durations</h2>
+        <p class="lede">
+          The old layer used thirteen radii, most of them once. The house radius is 3px:
+          controls, inputs, cards and dialogs all share it, and the pill is reserved for
+          buttons and status dots.
+        </p>
+      </div>
+
+      <div class="sg-demo">
+        <p class="eyebrow quiet">Radius</p>
+        <div class="sg-radius-grid sg-mt-md">
+          <div class="sg-radius-item">
+            <div class="sg-radius xs"></div>
+            <span class="sg-name">xs &middot; 2</span>
+          </div>
+          <div class="sg-radius-item">
+            <div class="sg-radius sm"></div>
+            <span class="sg-name">sm &middot; 3</span>
+          </div>
+          <div class="sg-radius-item">
+            <div class="sg-radius md"></div>
+            <span class="sg-name">md &middot; 4</span>
+          </div>
+          <div class="sg-radius-item">
+            <div class="sg-radius full"></div>
+            <span class="sg-name">full</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sg-demo">
+        <p class="eyebrow quiet sg-mb-md">Elevation</p>
+        <div class="sg-grid">
+          <div class="box" data-elev="ring"><span class="sg-name">--elev-ring</span><p class="small muted sg-mt-xs">A 1px ring, not a shadow. The default for anything that sits above the page.</p></div>
+          <div class="box" data-elev="pop"><span class="sg-name">--elev-pop</span><p class="small muted sg-mt-xs">Select menus and help cards.</p></div>
+          <div class="box" data-elev="overlay"><span class="sg-name">--elev-overlay</span><p class="small muted sg-mt-xs">Dialogs and floating panels.</p></div>
+          <div class="box" data-elev="toast"><span class="sg-name">--elev-toast</span><p class="small muted sg-mt-xs">Toasts, which sit over everything.</p></div>
+        </div>
+      </div>
+
+      <div class="sg-demo">
+        <p class="eyebrow quiet sg-mb-sm">Motion &mdash; hover a row to play it</p>
+        <div class="sg-motion-row t-press">
+          <span>--t-press &middot; 100ms</span>
+          <div class="sg-track"><div class="sg-dot"></div><button class="sg-motion-trigger" type="button" aria-label="Play the press duration"></button></div>
+        </div>
+        <div class="sg-motion-row t-fade">
+          <span>--t-fade &middot; 160ms</span>
+          <div class="sg-track"><div class="sg-dot"></div><button class="sg-motion-trigger" type="button" aria-label="Play the fade duration"></button></div>
+        </div>
+        <div class="sg-motion-row t-panel">
+          <span>--t-panel &middot; 220ms</span>
+          <div class="sg-track"><div class="sg-dot"></div><button class="sg-motion-trigger" type="button" aria-label="Play the panel duration"></button></div>
+        </div>
+        <div class="sg-motion-row t-sheet">
+          <span>--t-sheet &middot; 400ms</span>
+          <div class="sg-track"><div class="sg-dot"></div><button class="sg-motion-trigger" type="button" aria-label="Play the sheet duration"></button></div>
+        </div>
+        <p class="small subtle sg-mt-md">
+          Press is for scale feedback, fade for colour, panel for anything that resizes,
+          and sheet for the mobile dialog. Reduced motion cuts all four to an
+          opacity-only fade.
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         05 — Buttons
+         ================================================================== -->
+    <section class="section" id="buttons">
+      <div class="section-head">
+        <p class="eyebrow rule">05 &mdash; Buttons</p>
+        <h2>One family, five intents</h2>
+        <p class="lede">
+          Three unrelated pills used to ship side by side: an ink-filled
+          <code>.btn</code>, an outlined <code>.pill</code> and an accent-washed
+          sign-in. They are now one component with five intents, and every state is
+          defined once.
+        </p>
+      </div>
+
+      <div class="sg-demo">
+        <div class="sg-grid">
+          <div class="sg-item">
+            <div class="row"><button class="btn" type="button">Publish episode</button></div>
+            <span class="sg-name">.btn &mdash; the primary action</span>
+          </div>
+          <div class="sg-item">
+            <div class="row"><button class="btn quiet" type="button">Preview</button></div>
+            <span class="sg-name">.btn.quiet &mdash; secondary, warms to the accent</span>
+          </div>
+          <div class="sg-item">
+            <div class="row"><button class="btn accent" type="button">Sign in</button></div>
+            <span class="sg-name">.btn.accent &mdash; the account action</span>
+          </div>
+          <div class="sg-item">
+            <div class="row"><button class="btn ghost" type="button">Duplicate</button></div>
+            <span class="sg-name">.btn.ghost &mdash; inline, no chrome</span>
+          </div>
+          <div class="sg-item">
+            <div class="row"><button class="btn danger" type="button">Delete feed</button></div>
+            <span class="sg-name">.btn.danger &mdash; one per view at most</span>
+          </div>
+          <div class="sg-item">
+            <div class="row"><button class="btn" type="button">Subscribe to the feed</button></div>
+            <span class="sg-name">.btn &mdash; the label wraps the button, never the reverse</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sg-demo">
+        <p class="eyebrow quiet sg-mb-md">Sizes and states</p>
+        <div class="sg-grid">
+          <div class="sg-item">
+            <div class="row">
+              <button class="btn slim" type="button">Slim</button>
+              <button class="btn" type="button">Default</button>
+              <button class="btn lead" type="button">Lead</button>
+            </div>
+            <span class="sg-name">.slim 34px &middot; default 44px &middot; .lead 46px &mdash; the slim face keeps a 44px tap target</span>
+          </div>
+          <div class="sg-item">
+            <div class="row">
+              <button class="btn" type="button" disabled>Disabled</button>
+              <button class="btn quiet" type="button" aria-disabled="true">Unavailable</button>
+            </div>
+            <span class="sg-name">disabled / aria-disabled &mdash; 45% opacity, no hover</span>
+          </div>
+          <div class="sg-item">
+            <div class="row">
+              <button class="btn" type="button" aria-busy="true">Saving</button>
+            </div>
+            <span class="sg-name">aria-busy &mdash; the label stays, the spinner joins it</span>
+          </div>
+          <div class="sg-item">
+            <div class="row">
+              <button class="btn icon" type="button" aria-label="Play the episode">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11l9-5.5-9-5.5Z"/></svg>
+              </button>
+              <button class="btn quiet icon" type="button" aria-label="Add to queue">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+            </div>
+            <span class="sg-name">.icon &mdash; square, icon only, always with an accessible name</span>
+          </div>
+          <div class="sg-item">
+            <div class="row">
+              <a class="pill" href="#buttons">Outlined pill</a>
+              <a class="pill solid" href="#buttons">Solid pill</a>
+            </div>
+            <span class="sg-name">.pill &mdash; kept from the marketing site, same states</span>
+          </div>
+          <div class="sg-item">
+            <div class="row sg-gap-sm">
+              <span class="small muted">Hover, focus, active and press all resolve from the same custom properties, so a new variant is four declarations.</span>
+            </div>
+            <span class="sg-name">States</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         06 — Fields
+         ================================================================== -->
+    <section class="section" id="fields">
+      <div class="section-head">
+        <p class="eyebrow rule">06 &mdash; Fields</p>
+        <h2>Labels above, hints below, errors in place</h2>
+        <p class="lede">
+          Inputs share one height, one radius and one focus ring. The label is a real
+          <code>&lt;label&gt;</code>, the hint is muted, and an error replaces the hint
+          in the same slot so the field never shifts.
+        </p>
+      </div>
+
+      <div class="sg-demo">
+        <form class="form">
+          <div class="field">
+            <label for="feed-url">Feed URL</label>
+            <input id="feed-url" type="url" value="https://example.com/feed.xml" autocomplete="url">
+            <small class="field-hint">The player polls this address once an hour.</small>
+          </div>
+
+          <div class="field">
+            <label for="voice">Voice</label>
+            <select id="voice">
+              <option>Kokoro &middot; warm</option>
+              <option>Kokoro &middot; neutral</option>
+              <option>Sidecar &middot; studio</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="notes">Show notes</label>
+            <textarea id="notes" rows="4">Short notes appear under the player and in the feed description.</textarea>
+          </div>
+
+          <div class="field">
+            <label for="slug">Slug</label>
+            <input id="slug" type="text" value="feed url" aria-invalid="true" aria-describedby="slug-error">
+            <small class="field-error" id="slug-error">Use letters, numbers and hyphens only.</small>
+          </div>
+
+          <div class="field">
+            <label for="limit">Episodes kept</label>
+            <input id="limit" type="text" inputmode="numeric" value="24">
+            <small class="field-hint">Older episodes stay in the feed but stop being voiced.</small>
+          </div>
+
+          <div class="field check">
+            <input id="autoplay" type="checkbox" checked>
+            <label for="autoplay">Play the newest episode automatically</label>
+          </div>
+
+          <div class="field">
+            <label for="domain">Custom domain</label>
+            <div class="inline-field">
+              <input id="domain" type="text" value="listen.pageplayer.example">
+              <button class="btn" type="submit">Verify</button>
+            </div>
+            <small class="field-hint">Verification takes a few minutes after the DNS record lands.</small>
+          </div>
+
+          <div class="field">
+            <label for="secret-token">API token</label>
+            <div class="pw">
+              <input id="secret-token" type="password" value="pp_live_9f2c1a" aria-describedby="token-help">
+              <button class="pw-toggle" type="button">Show</button>
+            </div>
+            <small class="field-hint" id="token-help">Shown once. Store it somewhere you can rotate.</small>
+          </div>
+
+          <div class="row form-actions">
+            <button class="btn" type="submit">Save settings</button>
+            <button class="btn quiet" type="reset">Reset</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         07 — Surfaces
+         ================================================================== -->
+    <section class="section" id="surfaces">
+      <div class="section-head">
+        <p class="eyebrow rule">07 &mdash; Surfaces</p>
+        <h2>Card, panel, box, empty</h2>
+        <p class="lede">
+          Four containers cover every screen. Cards carry a 3px top rule and hold one
+          figure; panels add a ruled head; boxes are neutral and bordered; the empty
+          state is dashed and never pretends to hold data.
+        </p>
+      </div>
+
+      <div class="sg-demo">
+        <div class="row spread sg-mb-md">
+          <span class="eyebrow quiet">Card</span>
+          <span class="chip">Sample data</span>
+        </div>
+        <div class="cards">
+          <div class="card">
+            <p class="label">Episodes voiced</p>
+            <p class="value">128</p>
+            <p class="small muted">Since the feed was added.</p>
+            <meter value="128" min="0" max="200" aria-label="Episodes voiced, sample"></meter>
+          </div>
+          <div class="card">
+            <p class="label">Listening time</p>
+            <p class="value">41h 06m</p>
+            <p class="small muted">Across all subscribed feeds.</p>
+            <meter value="41" min="0" max="80" aria-label="Listening time, sample"></meter>
+          </div>
+          <div class="card">
+            <p class="label">Next voice run</p>
+            <p class="value">04:12</p>
+            <p class="small muted">Queue is 3 episodes deep.</p>
+            <meter value="3" min="0" max="12" aria-label="Queue depth, sample"></meter>
+          </div>
+        </div>
+      </div>
+
+      <div class="sg-grid wide sg-mt-lg">
+        <div class="sg-item">
+          <div class="panel">
+            <div class="panel-head">
+              <b class="sg-panel-title">Recent runs</b>
+              <span class="status ok">Healthy</span>
+            </div>
+            <div class="panel-body">
+              <p class="small muted">Panel &mdash; a card with a ruled head, for lists that need a title and a state.</p>
+            </div>
+          </div>
+          <span class="sg-name">.panel / .panel-head / .panel-body</span>
+        </div>
+
+        <div class="sg-item">
+          <div class="box">
+            <p class="strong">Box</p>
+            <p class="small muted sg-mt-xs">The neutral bordered container: same hairline and 3px radius as an input, no heavy rule.</p>
+          </div>
+          <span class="sg-name">.box</span>
+        </div>
+
+        <div class="sg-item">
+          <div class="empty">
+            <h3>No feeds yet</h3>
+            <p>Add an RSS address and the player will voice the newest episode within the hour.</p>
+            <div class="row sg-mt-md">
+              <button class="btn slim" type="button">Add a feed</button>
+            </div>
+          </div>
+          <span class="sg-name">.empty</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         08 — Chips and status
+         ================================================================== -->
+    <section class="section" id="chips">
+      <div class="section-head">
+        <p class="eyebrow rule">08 &mdash; Chips and status</p>
+        <h2>Colour never carries state alone</h2>
+        <p class="lede">
+          A chip states a fact in words. A status dot pairs its colour with a label, a
+          legend row pairs it with a word again &mdash; so the same information survives
+          a monochrome print and a colour-blind reader.
+        </p>
+      </div>
+
+      <div class="sg-demo">
+        <p class="eyebrow quiet sg-mb-md">Chips</p>
+        <div class="row">
+          <span class="chip">Draft</span>
+          <span class="chip solid">Published</span>
+          <span class="chip ok">Voiced</span>
+          <span class="chip warn">Needs review</span>
+          <span class="chip mark">Featured</span>
+          <a class="chip" href="#chips">Linked chip</a>
+        </div>
+      </div>
+
+      <div class="sg-demo">
+        <p class="eyebrow quiet sg-mb-md">Status</p>
+<div class="row sg-gap-2xl">
+            <span class="status">Idle</span>
+          <span class="status ok">Voiced</span>
+          <span class="status warn">Rate limited</span>
+          <span class="status live">On air</span>
+        </div>
+      </div>
+
+      <div class="sg-demo">
+        <p class="eyebrow quiet sg-mb-md">Legend</p>
+        <div class="legend">
+          <span class="mark"><i></i>Article</span>
+          <span class="ok"><i></i>Voiced</span>
+          <span><i></i>Excluded</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         09 — Table
+         ================================================================== -->
+    <section class="section" id="table">
+      <div class="section-head">
+        <p class="eyebrow rule">09 &mdash; Table</p>
+        <h2>Data reads in mono, prose in Allo</h2>
+        <p class="lede">
+          Headers and numerals take Geist Mono with tabular figures so columns line up;
+          everything a person reads as a sentence stays in Allo. Rows are separated by
+          hairlines, never by zebra stripes.
+        </p>
+      </div>
+
+      <div class="sg-demo">
+        <div class="table-wrap">
+          <table>
+            <caption class="sr">Sample episode queue</caption>
+            <thead>
+              <tr>
+                <th scope="col">Episode</th>
+                <th scope="col">State</th>
+                <th scope="col">Voice</th>
+                <th scope="col" class="num">Length</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Why every page wants a narrator</td>
+                <td><span class="chip ok">Voiced</span></td>
+                <td class="mono small">Kokoro &middot; warm</td>
+                <td class="num">14:02</td>
+              </tr>
+              <tr>
+                <td>The feed is the interface</td>
+                <td><span class="chip warn">Queued</span></td>
+                <td class="mono small">Sidecar &middot; studio</td>
+                <td class="num">22:47</td>
+              </tr>
+              <tr>
+                <td>Notes on a quiet player</td>
+                <td><span class="chip">Draft</span></td>
+                <td class="mono small">&mdash;</td>
+                <td class="num">09:31</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small subtle sg-mt-md">Sample data. The table wrapper owns horizontal scroll so the page never does.</p>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         10 — Callouts and code
+         ================================================================== -->
+    <section class="section" id="messages">
+      <div class="section-head">
+        <p class="eyebrow rule">10 &mdash; Callouts and code</p>
+        <h2>Interruptions that earn their space</h2>
+        <p class="lede">
+          A callout is for something the reader has to decide about. A notice marks a
+          passage they are reading. Anything else is a status line under the control
+          that caused it.
+        </p>
+      </div>
+
+      <div class="sg-demo">
+        <div class="callout">
+          <p class="callout-title">Voice runs are queued, not immediate</p>
+          <p>The sidecar re-voices at most three episodes an hour. A backlog drains on its own &mdash; you only need to act if a run keeps failing.</p>
+        </div>
+
+        <div class="callout warn">
+          <p class="callout-title">This feed has no published episodes</p>
+          <p>Subscribers see an empty show until at least one episode is voiced and published.</p>
+        </div>
+
+        <p class="notice">Paragraphs marked as reading position take the highlight ground &mdash; the same one the player uses while it speaks.</p>
+
+        <div class="secret">
+          <p class="eyebrow quiet sg-mb-sm">Shown once</p>
+          <p class="mono">pp_live_9f2c1a4b7d0e5c3a</p>
+        </div>
+
+        <div role="status">Settings saved.</div>
+        <div role="alert">That slug is already taken.</div>
+      </div>
+
+      <div class="sg-grid wide sg-mt-lg">
+        <div class="sg-item">
+          <pre class="codeblock"><span class="d"># add a feed and voice the newest episode</span>
+pageplayer feed add <span class="t">https://example.com/feed.xml</span>
+pageplayer voice --episode newest --voice kokoro-warm</pre>
+          <span class="sg-name">.codeblock</span>
+        </div>
+        <div class="sg-item">
+          <div class="term">
+            <div class="term-bar"><span>sidecar</span><span>tail -f</span></div>
+            <pre><span class="dim">12:04:18</span> feed poll <span class="ok">3 new</span>
+<span class="dim">12:04:19</span> queue 3 episodes
+<span class="dim">12:04:52</span> voice <span class="ok">done</span> 14:02
+<span class="dim">12:04:53</span> publish <span class="ok">ok</span></pre>
+          </div>
+          <span class="sg-name">.term</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         11 — Tabs and segmented
+         ================================================================== -->
+    <section class="section" id="tabs">
+      <div class="section-head">
+        <p class="eyebrow rule">11 &mdash; Tabs and segmented control</p>
+        <h2>Two ways to switch a view</h2>
+        <p class="lede">
+          Tabs change what you are looking at and carry the accent rule. The segmented
+          control changes a setting and carries a sliding ink thumb. Both are 44px tall
+          and reachable by keyboard.
+        </p>
+      </div>
+
+      <div class="sg-demo">
+        <div class="tabs" role="tablist" aria-label="Episode views">
+          <button role="tab" type="button" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Overview</button>
+          <button role="tab" type="button" id="tab-transcript" aria-selected="false" aria-controls="panel-transcript" tabindex="-1">Transcript</button>
+          <button role="tab" type="button" id="tab-feed" aria-selected="false" aria-controls="panel-feed" tabindex="-1">Feed</button>
+        </div>
+        <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
+          <p class="muted">The overview keeps the deck, the duration and the publish state in one row.</p>
+        </div>
+        <div role="tabpanel" id="panel-transcript" aria-labelledby="tab-transcript" hidden>
+          <p class="muted">The transcript is the same text the voice reads aloud, chunk by chunk.</p>
+        </div>
+        <div role="tabpanel" id="panel-feed" aria-labelledby="tab-feed" hidden>
+          <p class="muted">The feed shows what subscribers receive, including the enclosure size.</p>
+        </div>
+      </div>
+
+      <div class="sg-demo">
+        <p class="eyebrow quiet sg-mb-md">Segmented</p>
+        <div class="seg" role="radiogroup" aria-label="Voice speed">
+          <span class="seg-thumb" aria-hidden="true"></span>
+          <button type="button" role="radio" aria-checked="true">Slow</button>
+          <button type="button" role="radio" aria-checked="false">Normal</button>
+          <button type="button" role="radio" aria-checked="false">Fast</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         12 — Dialog and toast
+         ================================================================== -->
+    <section class="section" id="overlays">
+      <div class="section-head">
+        <p class="eyebrow rule">12 &mdash; Dialog and toast</p>
+        <h2>One confirmation, one receipt</h2>
+        <p class="lede">
+          The dialog asks before something irreversible and puts the destructive action
+          last. The toast confirms after the fact and never asks for a decision.
+        </p>
+      </div>
+
+      <div class="sg-demo">
+        <div class="row">
+          <button class="btn quiet" type="button" data-open-dialog>Open the dialog</button>
+          <button class="btn ghost" type="button" data-toast>Show a toast</button>
+          <button class="btn ghost" type="button" data-toast-error>Show an error toast</button>
+        </div>
+      </div>
+
+      <dialog class="dlg" id="demo-dialog" aria-labelledby="demo-dialog-title">
+        <p class="eyebrow quiet sg-mb-sm">Delete feed</p>
+        <h2 class="dlg-title" id="demo-dialog-title">Remove this feed and its 128 episodes?</h2>
+        <div class="dlg-body">
+          <p>Subscribers lose the show immediately. Audio already downloaded stays on their devices.</p>
+          <p>This cannot be undone from the dashboard.</p>
+        </div>
+        <div class="dlg-row">
+          <button class="btn quiet" type="button" data-close-dialog>Keep the feed</button>
+          <button class="btn danger" type="button" data-close-dialog>Delete it</button>
+        </div>
+      </dialog>
+    </section>
+
+    <!-- ==================================================================
+         13 — Prose
+         ================================================================== -->
+    <section class="section" id="prose">
+      <div class="section-head">
+        <p class="eyebrow rule">13 &mdash; Prose</p>
+        <h2>Long copy is its own component</h2>
+        <p class="lede">
+          Article bodies measure 62 characters, lead with a 1.65 line height, and take
+          their rhythm from one rule &mdash; each block is separated by 16px, headings by
+          more. Nothing is styled ad hoc inside an article.
+        </p>
+      </div>
+
+      <div class="sg-demo">
+        <div class="prose">
+          <p class="dropcap">A page that talks back needs a typographic system, not a
+          collection of one-off sizes. The reason the interface felt uneven was never
+          the palette &mdash; the paper ground and the vermilion mark were doing their job.
+          It was that nothing agreed on how big a thing should be.</p>
+          <h2>What the scale fixes</h2>
+          <p>Once a heading is a heading again, hierarchy stops depending on colour and
+          borders. A reader can tell a section from a label without being told, and a
+          screen reader gets the same structure the eye does.</p>
+          <blockquote>Every size in the product now resolves to one of eleven values.</blockquote>
+          <h3>What stays editorial</h3>
+          <ul>
+            <li>The warm paper ground and the dot texture, at both themes.</li>
+            <li>The double rule under a masthead, and the 3px rule above a card.</li>
+            <li>Geist Mono for anything that is a label rather than a sentence.</li>
+          </ul>
+          <p>Everything else &mdash; a 9.5px caption, a 46px radius, a fifth blue &mdash; is
+          gone, and the components above cover the shapes it used to justify.</p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer class="sg-mt-6xl">
+  <div class="wrap">
+    <div class="masthead">
+      <span>PagePlayer &middot; design foundation v1</span>
+      <span>Allo &amp; Geist Mono, SIL Open Font Licence</span>
+      <span>tokens.css &middot; base.css &middot; components.css</span>
+    </div>
+  </div>
+</footer>
+
+<div class="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<script type="module" src="styleguide.js"></script>
+
+</body>
+</html>

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/SwastikGorai/PagePlayer/internal/extract"
 	"github.com/SwastikGorai/PagePlayer/internal/queue"
@@ -18,9 +19,10 @@ var (
 )
 
 type Submitter struct {
-	DB         *store.DB
-	Queue      *queue.Queue
-	DefaultCap int
+	DB           *store.DB
+	Queue        *queue.Queue
+	DefaultCap   int
+	BillingGrace time.Duration
 }
 
 func VoiceKey(site store.Site) string {
@@ -39,7 +41,7 @@ func (s *Submitter) Post(ctx context.Context, site store.Site, rawURL string) (s
 	if len(site.Domains) == 0 || !extract.AllowedHost(u.Hostname(), site.Domains) {
 		return store.Post{}, false, fmt.Errorf("%w: %s", ErrDomain, u.Hostname())
 	}
-	limits, err := s.DB.Limits(ctx, site.ID)
+	limits, err := s.DB.Limits(ctx, site.ID, s.BillingGrace)
 	if err != nil {
 		return store.Post{}, false, err
 	}

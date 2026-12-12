@@ -46,6 +46,7 @@ type Config struct {
 	RetryBackoff  time.Duration
 	Retention     time.Duration
 	SweepInterval time.Duration
+	BillingGrace  time.Duration
 }
 
 type Worker struct {
@@ -233,7 +234,7 @@ func (w *Worker) run(ctx context.Context, job queue.Job, t *timings) error {
 	if len(site.Domains) == 0 {
 		return permanent("the site has no verified domain")
 	}
-	limits, err := w.DB.Limits(ctx, site.ID)
+	limits, err := w.DB.Limits(ctx, site.ID, w.Cfg.BillingGrace)
 	if err != nil {
 		return err
 	}
@@ -244,8 +245,28 @@ func (w *Worker) run(ctx context.Context, job queue.Job, t *timings) error {
 		return permanent("%s: the %s engine is not in this account's plan", QuotaExceeded, site.Engine)
 	}
 
+	info, voices, err := w.Pool.Describe(site.Engine)
+	if err != nil {
+		return err
+	}
+	voice, err := audio.ProfileFor(info, voices, site.Voice, site.Speed)
+	if err != nil {
+		return permanent("%v", err)
+	}
+	profile := voice.String()
+	currentProfile := ""
+	if post.CurrentRevisionID != nil {
+		if rev, err := w.DB.RevisionByID(ctx, site.ID, *post.CurrentRevisionID); err == nil {
+			currentProfile = rev.VoiceProfile
+		} else if !errors.Is(err, store.ErrNoRow) {
+			return err
+		}
+	}
 	etag, lastModified := "", ""
-	if job.Kind == queue.KindRevalidate && post.CurrentRevisionID != nil {
+	// A conditional GET may skip the work only when the stored revision was rendered
+	// with today's voice and no explicit re-check is pending (dirty): a 304 would
+	// otherwise silently drop a voice change or a published edit.
+	if job.Kind == queue.KindRevalidate && post.CurrentRevisionID != nil && !post.Dirty && currentProfile == profile {
 		etag, lastModified = post.ETag, post.LastModified
 	}
 	began := time.Now()
@@ -281,15 +302,6 @@ func (w *Worker) run(ctx context.Context, job queue.Job, t *timings) error {
 	}
 
 	paragraphs := audio.Normalize(art.Text())
-	info, voices, err := w.Pool.Describe(site.Engine)
-	if err != nil {
-		return err
-	}
-	voice, err := audio.ProfileFor(info, voices, site.Voice, site.Speed)
-	if err != nil {
-		return permanent("%v", err)
-	}
-	profile := voice.String()
 	rev, err := w.DB.FindOrCreateRevision(ctx, site.ID, post.ID, audio.ContentHash(paragraphs), profile)
 	if err != nil {
 		return err

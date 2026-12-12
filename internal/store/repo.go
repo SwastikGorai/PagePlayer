@@ -240,6 +240,12 @@ func (db *DB) MarkPostDirty(ctx context.Context, siteID, id string) error {
 	return db.exec(ctx, `UPDATE posts SET dirty = true WHERE site_id = $1 AND id = $2`, siteID, id)
 }
 
+func (db *DB) MarkSitePostsDirty(ctx context.Context, siteID string) error {
+	// Not db.exec: a site with no posts yet is not an error.
+	_, err := db.Pool.Exec(ctx, `UPDATE posts SET dirty = true WHERE site_id = $1`, siteID)
+	return err
+}
+
 func (db *DB) SetPostInFeed(ctx context.Context, siteID, id string, inFeed bool) error {
 	return db.exec(ctx, `UPDATE posts SET in_feed = $3 WHERE site_id = $1 AND id = $2`, siteID, id, inFeed)
 }

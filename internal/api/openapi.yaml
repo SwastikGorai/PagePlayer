@@ -90,6 +90,30 @@ paths:
         "401": {description: Invalid site secret}
         "403": {description: Unregistered domain or suspended site}
         "429": {description: New-post cap reached}
+  /v1/billing/webhook:
+    post:
+      summary: Cashfree webhook receiver
+      description: >
+        Authenticated by the x-webhook-signature header — Base64 HMAC-SHA256
+        of the timestamp followed by the raw body — plus a 5-minute timestamp
+        window; never by session. Duplicate deliveries are accepted and commit
+        once. Unknown ids, unknown types and payload-version mismatches answer
+        200 with applied=false so Cashfree stops retrying; only a failed commit
+        answers 5xx and is retried. Only when subscription billing is on.
+      parameters:
+        - {name: x-webhook-timestamp, in: header, required: true, schema: {type: string}}
+        - {name: x-webhook-signature, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: The Cashfree event, pinned to payload version 2025-01-01
+      responses:
+        "200": {description: "Processed, already processed, or deliberately skipped (applied=false)"}
+        "400": {description: Missing headers, bad signature, or a timestamp outside the 5-minute window; nothing recorded}
+        "404": {description: Billing is off on this instance}
   /v1/auth/signup:
     post:
       summary: Create a customer account and sign in
@@ -185,15 +209,19 @@ paths:
       responses:
         "200":
           description: >
-            signup_mode (closed, approval or open), mail (whether the server sends mail),
-            terms_url and privacy_url when set, and the plans marked public
+            signup_mode (closed, approval or open), billing (on and trial_days; on is false
+            without the CASHFREE_* keys), mail (whether the server sends mail),
+            terms_url and privacy_url when set, and the plans marked public.
+            Each plan carries price_cents when it is for sale, and purchasable:
+            false means priced but not yet synced at Cashfree, so no trial or
+            subscribe is offered for it.
   /v1/me:
     get:
       summary: The signed-in account with its plan and this month's usage
       security: [{session: []}]
       responses:
         "200":
-          description: "The account, plus plan_slug, site_count, chars_this_month, stored_bytes (audio kept for its sites) and the plan object"
+          description: "The account, plus plan_slug, site_count, chars_this_month, stored_bytes (audio kept for its sites), the plan object the limits actually enforce, and a billing block: on, the derived status, trial_ends_at and current_period_end while they apply"
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Account"}
@@ -240,6 +268,111 @@ paths:
         "400": {description: The address is confirmed, or the server sends no mail}
         "401": {description: Not signed in}
         "429": {description: Rate limit exceeded}
+  /v1/me/billing/trial:
+    post:
+      summary: Start the 7-day trial on a paid plan
+      description: >
+        Once per account, ever. The row is written and the account moves onto
+        the paid plan with full paid limits; no card and no Cashfree call. Only
+        when subscription billing is on — without the CASHFREE_* keys the route
+        does not exist.
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_id]
+              properties:
+                plan_id: {type: string, format: uuid}
+      responses:
+        "200": {description: "The trial runs; trial_days comes from /v1/plans"}
+        "400": {description: "The plan is not public, not priced, or not synced at Cashfree"}
+        "401": {description: Not signed in}
+        "403": {description: The email address is not confirmed yet}
+        "404": {description: "Unknown plan, or billing is off on this instance"}
+        "409": {description: "Already trialed, granted, revoked, paused, active, or any other non-fresh billing row"}
+  /v1/me/billing:
+    get:
+      summary: The account's billing state
+      description: >
+        The derived view model; the frontend never re-derives it. Status is one
+        of none, granted, revoked, trial, trial_ended, pending_auth, active,
+        paused, past_due, canceled, card_expired or ended — every lapsed paid
+        window renders as ended. Dates are truthful: current_period_end is
+        written only by a charge. payments is the account's history and
+        survives mandate replacements. Only when subscription billing is on.
+      security: [{session: []}]
+      responses:
+        "200":
+          description: "The view: plan, price_cents (the mandate snapshot), status, pending_checkout, trial_ends_at, current_period_end, next_charge {cents, iso, approx}, replace_conflict, stale_auth, payments"
+        "401": {description: Not signed in}
+        "404": {description: Billing is off on this instance}
+  /v1/me/billing/preview:
+    get:
+      summary: When the first charge for a plan would land
+      description: >
+        No side effects; reads only. next_charge_iso is the end of the period
+        already granted — the trial end or a future paid period — clamped to a
+        minimum lead. approx is true when the date could not be pinned: the
+        charge lands as soon as Cashfree can schedule it, within about 2 days.
+      security: [{session: []}]
+      parameters:
+        - {name: plan_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: "next_charge_iso (null when no period is granted), next_charge_approx and price_cents (the synced price)"
+        "400": {description: The plan is not public or not synced at Cashfree}
+        "401": {description: Not signed in}
+        "404": {description: "Unknown plan, or billing is off on this instance"}
+  /v1/me/billing/subscribe:
+    post:
+      summary: Open a hosted checkout for a plan
+      description: >
+        Writes the pending columns only — status, the live mandate and every
+        user-facing date are untouched until Cashfree confirms the mandate.
+        The first charge lands on the end of the period already granted (the
+        trial end or a future paid period), never earlier than a 48-hour lead;
+        with no granted period it lands as soon as the mandate is active. A
+        pending checkout older than a minute is superseded (its mandate is
+        cancelled best-effort); a fresher one is refused as a double-click.
+        Only when subscription billing is on.
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_id, phone]
+              properties:
+                plan_id: {type: string, format: uuid}
+                name: {type: string, description: "The name on the card, optional"}
+                phone: {type: string, description: "7-15 digits, optionally starting with +; Cashfree requires it"}
+                intent: {type: string, enum: [replace], description: "A new card for a live subscription"}
+      responses:
+        "200":
+          description: "subscription_session_id (open the hosted checkout with it), cf_env, next_charge_iso and next_charge_approx"
+        "400": {description: "The plan is not purchasable, or the phone is not a phone"}
+        "401": {description: Not signed in}
+        "404": {description: "Unknown plan, or billing is off on this instance"}
+        "409": {description: "Granted, revoked, paused, already active without intent=replace, or a fresh checkout in flight"}
+  /v1/me/billing/checkout/cancel:
+    post:
+      summary: Back out of an in-flight checkout
+      description: >
+        Cancels only the pending mandate at Cashfree — the live subscription,
+        if any, is never touched — and clears the pending columns (a row that
+        never got further is deleted). Idempotent; a cancel Cashfree refuses
+        keeps the checkout pending and listed for retry. Only when
+        subscription billing is on.
+      security: [{session: []}]
+      responses:
+        "200": {description: "The checkout is gone, or there was none"}
+        "401": {description: Not signed in}
+        "404": {description: Billing is off on this instance}
+        "409": {description: "Cashfree could not be reached; the cancellation is queued for retry"}
   /v1/me/engines:
     get:
       summary: The TTS engines the account's plan allows, with their voices
@@ -460,6 +593,24 @@ paths:
         "400": {description: The site has no sitemap URL}
         "404": {description: No such site, or it belongs to someone else}
         "429": {description: Rate limit exceeded}
+  /v1/me/sites/{id}/revalidate:
+    post:
+      summary: Re-check one article now and queue a low-priority job (dashboard button)
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: {type: string}
+      responses:
+        "202": {description: "Queued; returns job_id and post_id. An active job for the post is shared."}
+        "404": {description: No such site, or it belongs to someone else}
   /audio/{key}:
     get:
       summary: Stream a segment or a finished file
@@ -608,6 +759,23 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         "200": {description: Counts of queued and skipped URLs}
+  /admin/sites/{id}/revalidate:
+    post:
+      summary: Re-check one article now and queue a low-priority job (console button)
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: {type: string}
+      responses:
+        "202": {description: "Queued; returns job_id and post_id. An active job for the post is shared."}
   /admin/sites/{id}/preview:
     post:
       summary: What the extractor would make of one page of a site
@@ -633,7 +801,7 @@ paths:
       summary: List every plan
       security: [{adminToken: []}]
       responses:
-        "200": {description: Plans}
+        "200": {description: Plans, with price_cents and the Cashfree sync columns when set}
     post:
       summary: Create a plan
       description: Marking a plan as default moves the default from the previous one.
@@ -650,6 +818,11 @@ paths:
   /admin/plans/{id}:
     patch:
       summary: Change a plan; the change applies to its accounts at once
+      description: >
+        A first price grandfathers the accounts already on the plan as granted
+        rows and reports grandfathered in the answer. A price that changes
+        leaves the plan unsynced until it is re-synced at Cashfree. Unpricing
+        is refused while non-granted billing rows reference the plan.
       security: [{adminToken: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -659,9 +832,26 @@ paths:
           application/json:
             schema: {$ref: "#/components/schemas/PlanInput"}
       responses:
-        "200": {description: The plan}
-        "400": {description: "Invalid plan, a changed slug, or removing the only default"}
+        "200": {description: "The plan, plus grandfathered when a first price converted existing accounts"}
+        "400": {description: "Invalid plan, a changed slug, removing the only default, pricing the default plan, or unpricing a plan still in use"}
         "404": {description: Unknown plan}
+  /admin/plans/{id}/cashfree:
+    post:
+      summary: Publish the plan's price at Cashfree
+      description: >
+        Creates a Cashfree plan with a versioned id — pp-plan-slug-price-n,
+        n monotonic per slug, ids never reused — and stores it with the price
+        it bills. Existing subscribers keep their row snapshot. Safe to run
+        after any price edit; the write only lands while the local price
+        still matches. Only when subscription billing is on.
+      security: [{adminToken: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: The synced plan}
+        "400": {description: The plan has no price}
+        "404": {description: "Unknown plan, or billing is off on this instance"}
+        "409": {description: The price changed while syncing — sync again}
   /admin/accounts:
     get:
       summary: List accounts, newest first, with plan, site count and this month's characters
@@ -737,6 +927,7 @@ components:
         name: {type: string}
         description: {type: string}
         price_label: {type: string, description: "Display text such as $9 / month; nothing computes with it"}
+        price_cents: {type: integer, nullable: true, description: "USD minor units; null takes the plan off sale. Cannot be set on the default plan, and the plan stays purchasable only while synced at Cashfree"}
         max_sites: {type: integer, description: 0 means unlimited}
         chars_per_month: {type: integer, description: "Characters synthesized per calendar month across the account's sites; 0 means unlimited"}
         max_new_posts_per_day: {type: integer, description: "Per site; 0 uses MAX_NEW_POSTS_PER_SITE_PER_DAY"}
@@ -755,6 +946,7 @@ components:
         email_verified_at: {type: string, format: date-time, nullable: true}
         stored_bytes: {type: integer, description: "On /v1/me and /admin/accounts: bytes of audio kept for the account's sites"}
         needs_email_verification: {type: boolean, description: "On /v1/me: true when the server sends mail and the address is unconfirmed; such an account cannot create a site"}
+        billing: {type: object, description: "On /v1/me: on, the derived billing status, and the dates while they apply"}
     Result:
       type: object
       required: [status]

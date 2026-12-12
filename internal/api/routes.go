@@ -45,7 +45,7 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 	g.GET("/feed/:file", h.Feed)
 	g.HEAD("/feed/:file", h.Feed)
 	{
-		static.StaticFS("/app", http.FS(web.Dir("app")))
+		g.Group("/app", AppHeaders).StaticFS("", http.FS(web.Dir("app")))
 		site := static.Group("/", SiteHeaders)
 		site.GET("/", func(c *gin.Context) { c.FileFromFS("/", http.FS(web.Dir("site"))) })
 		for _, dir := range []string{"assets", "demo", "badge"} {
@@ -71,6 +71,9 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		v1.GET("/jobs/:id", h.limiter.PerIP(), h.Job)
 		v1.GET("/lookup", h.limiter.PerIP(), h.Lookup)
 		v1.POST("/sites/:id/revalidate", h.limiter.PerIP(), h.Revalidate)
+	}
+	if h.svc.Cfg.BillingOn {
+		v1.POST("/billing/webhook", h.BillingWebhook)
 	}
 
 	v1.GET("/plans", h.PublicPlans)
@@ -108,6 +111,14 @@ func NewRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handler {
 		me.GET("/sites/:id/posts", h.Owned, h.ListPosts)
 		me.PATCH("/sites/:id/posts/:post", h.Owned, h.UpdatePost)
 		me.POST("/sites/:id/prewarm", h.Owned, h.PrewarmLimit, h.Prewarm)
+		me.POST("/sites/:id/revalidate", h.Owned, h.RevalidateSite)
+		if h.svc.Cfg.BillingOn {
+			me.GET("/billing", h.MyBilling)
+			me.GET("/billing/preview", h.BillingPreview)
+			me.POST("/billing/trial", h.StartTrial)
+			me.POST("/billing/subscribe", h.Subscribe)
+			me.POST("/billing/checkout/cancel", h.CancelCheckout)
+		}
 	}
 
 	return g
@@ -135,10 +146,12 @@ func NewAdminRouter(h *Handlers, cfg RouterConfig, log *slog.Logger) http.Handle
 		admin.GET("/engines", h.AllEngines)
 		admin.PATCH("/sites/:id/posts/:post", h.UpdatePost)
 		admin.POST("/sites/:id/prewarm", h.Prewarm)
+		admin.POST("/sites/:id/revalidate", h.RevalidateSite)
 		admin.POST("/sites/:id/preview", h.PreviewSite)
 		admin.GET("/plans", h.ListPlans)
 		admin.POST("/plans", h.CreatePlan)
 		admin.PATCH("/plans/:id", h.UpdatePlan)
+		admin.POST("/plans/:id/cashfree", h.SyncPlan)
 		admin.GET("/accounts", h.ListAccounts)
 		admin.GET("/accounts/:id", h.GetAccount)
 		admin.PATCH("/accounts/:id", h.UpdateAccount)

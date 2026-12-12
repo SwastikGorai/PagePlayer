@@ -309,3 +309,11 @@ func StaticHeaders(c *gin.Context) {
 	c.Header("Cache-Control", "no-cache")
 	c.Next()
 }
+
+func AppHeaders(c *gin.Context) {
+	c.Header("Content-Security-Policy", "default-src 'self'; img-src 'self' https:; script-src 'self' https://sdk.cashfree.com; style-src 'self' 'unsafe-inline'; frame-src 'self' https://sdk.cashfree.com; base-uri 'none'; form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com https://payments-test.cashfree.com https://payments.cashfree.com; frame-ancestors 'none'")
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Referrer-Policy", "same-origin")
+	c.Header("Cache-Control", "no-cache")
+	c.Next()
+}

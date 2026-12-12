@@ -170,7 +170,7 @@ export const ACTIONS = {
   'publish-hook': {
     tab: 'install', label: 'Publish hook', anchor: 'a-publish-hook',
     what: 'A call your publishing system makes when an article is published or edited, so the audio is ready before the first visitor.',
-    how: 'POST the article’s address to the revalidate endpoint with the site secret as the Bearer token. The Install tab shows a ready-made command.',
+    how: 'POST the article’s address to the revalidate endpoint with the site secret as the Bearer token. The Install tab shows a ready-made command. Or press Refresh audio beside the article on the Articles tab.',
   },
   prewarm: {
     tab: 'content', label: 'Read the sitemap now', anchor: 'a-prewarm',

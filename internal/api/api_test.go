@@ -14,11 +14,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SwastikGorai/PagePlayer/internal/audio"
 	"github.com/SwastikGorai/PagePlayer/internal/extract"
 	"github.com/SwastikGorai/PagePlayer/internal/queue"
 	"github.com/SwastikGorai/PagePlayer/internal/service"
 	"github.com/SwastikGorai/PagePlayer/internal/store"
 	"github.com/SwastikGorai/PagePlayer/internal/store/storetest"
+	"github.com/SwastikGorai/PagePlayer/internal/tts"
 	"github.com/SwastikGorai/PagePlayer/internal/worker"
 )
 
@@ -229,6 +231,66 @@ func TestResolveLifecycle(t *testing.T) {
 	jobs := e.jobs()
 	if len(jobs) != 2 || jobs[0].Kind != queue.KindRevalidate || jobs[0].Priority != queue.PriorityRevalidate {
 		t.Fatalf("a stale post should have exactly one revalidate job: %+v", jobs)
+	}
+}
+
+func TestResolveAfterVoiceChangeRegenerates(t *testing.T) {
+	e := setup(t)
+	const url = "https://blog.test/post"
+	_, body := e.resolve(url)
+	done := e.finish(body["job_id"].(string), 3)
+
+	fake := tts.NewFake(tts.FakeOptions{})
+	voices, _ := fake.Voices(ctx)
+	want, err := audio.ProfileFor(fake.Info(), voices, "", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.s.Pool = worker.NewPool(ctx, []worker.Endpoint{{URL: "fake", Engine: "kokoro", Limit: 1, Provider: fake}})
+	e.s.DB.Pool.Exec(ctx, `UPDATE revisions SET voice_profile = $1 WHERE id = $2`, want.String(), done.ID)
+
+	if _, body := e.resolve(url); body["status"] != "ready" {
+		t.Fatalf("matching voice should serve ready: %v", body)
+	}
+	site, _ := e.s.DB.SiteByID(ctx, e.site.ID)
+	site.Speed = 1.25
+	if _, err := e.s.DB.UpdateSite(ctx, site); err != nil {
+		t.Fatal(err)
+	}
+	_, body = e.resolve(url)
+	if body["status"] != "preparing" || body["job_id"] == nil || body["audio_url"] != nil {
+		t.Fatalf("voice change should regenerate, not serve the old voice: %v", body)
+	}
+	_, again := e.resolve(url)
+	jobs := e.jobs()
+	if again["job_id"] != body["job_id"] || len(jobs) != 2 || jobs[0].Kind != queue.KindGenerate {
+		t.Fatalf("voice change jobs: %v then %v, %+v", body, again, jobs)
+	}
+}
+
+func TestSiteRenderChangeMarksPostsDirty(t *testing.T) {
+	e := setup(t)
+	_, body := e.resolve("https://blog.test/post")
+	e.finish(body["job_id"].(string), 3)
+	post, _ := e.s.DB.PostByURL(ctx, e.site.ID, "https://blog.test/post")
+	if post.Dirty {
+		t.Fatal("fresh post is dirty")
+	}
+	name := "Renamed"
+	if _, err := e.s.UpdateSite(ctx, e.site.ID, service.SiteInput{Name: &name}); err != nil {
+		t.Fatal(err)
+	}
+	post, _ = e.s.DB.PostByURL(ctx, e.site.ID, "https://blog.test/post")
+	if post.Dirty {
+		t.Fatal("a name change marked posts dirty")
+	}
+	speed := 1.25
+	if _, err := e.s.UpdateSite(ctx, e.site.ID, service.SiteInput{Speed: &speed}); err != nil {
+		t.Fatal(err)
+	}
+	post, _ = e.s.DB.PostByURL(ctx, e.site.ID, "https://blog.test/post")
+	if !post.Dirty {
+		t.Fatal("a speed change did not mark the site's posts dirty")
 	}
 }
 

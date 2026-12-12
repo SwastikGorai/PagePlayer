@@ -10,7 +10,9 @@ dist/
 .zcode/
 .kilo/
 PLANS/
+sidecar/spikes/
 *.exe
 *.test
 *.out
 /podcastd
+deploysite/

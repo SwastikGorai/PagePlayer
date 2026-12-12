@@ -37,7 +37,7 @@ func TestAccountPlanLimitsJobs(t *testing.T) {
 	}
 
 	plan.Engines, plan.CharsPerMonth = nil, 100000
-	if plan, err = e.db.SavePlan(e.ctx, plan); err != nil {
+	if plan, _, err = e.db.SavePlan(e.ctx, plan); err != nil {
 		t.Fatal(err)
 	}
 	post, _ := e.enqueue("/1", queue.KindGenerate, 0)
@@ -64,7 +64,7 @@ func TestAccountPlanLimitsJobs(t *testing.T) {
 	}
 
 	plan.CharsPerMonth = used + 10
-	if _, err := e.db.SavePlan(e.ctx, plan); err != nil {
+	if _, _, err := e.db.SavePlan(e.ctx, plan); err != nil {
 		t.Fatal(err)
 	}
 	_, jobID = e.enqueue("/2", queue.KindGenerate, 0)
@@ -95,7 +95,7 @@ func TestAccountPlanLimitsJobs(t *testing.T) {
 
 func TestOperatorSiteHasNoPlanLimits(t *testing.T) {
 	e := setup(t)
-	limits, err := e.db.Limits(e.ctx, e.site.ID)
+	limits, err := e.db.Limits(e.ctx, e.site.ID, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

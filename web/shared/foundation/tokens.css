@@ -1,0 +1,313 @@
+/* =============================================================================
+   PagePlayer foundation — tokens.css
+   -----------------------------------------------------------------------------
+   The single source of truth for colour, type, space, radius, elevation and
+   motion. Load this file before base.css and components.css.
+
+   RULE: no other stylesheet may redefine a name declared here. Every value
+   that reaches a component comes from this file, so a theme or a scale change
+   happens in exactly one place.
+
+   Naming: `--paper / --ink / --rule / --accent / --teal / --hl` are the
+   original product names and are kept verbatim — existing screens keep
+   working while they migrate. The `--bg*`, `--fg*`, `--line*` names below are
+   semantic aliases over the same palette for new code. Never redeclare the
+   palette; alias it.
+   ========================================================================== */
+
+/* -----------------------------------------------------------------------------
+   1. Fonts — Allo (display + body) and Geist Mono (labels, code, numerals).
+   Both ship under the SIL Open Font Licence; see ../fonts/*-OFL.txt.
+   Paths are relative to this file: <package>/foundation/tokens.css
+   -------------------------------------------------------------------------- */
+@font-face {
+  font-family: "Allo";
+  src: url("../fonts/AlloVariableFriendly.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Allo";
+  src: url("../fonts/Allo-Oblique.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* -----------------------------------------------------------------------------
+   2. Palette — day (default)
+   Measured contrast on --paper: ink 15.4:1 · ink-2 8.7:1 · ink-3 5.5:1 ·
+   accent-ink 5.5:1 · teal 5.0:1. --accent is 3.5:1: it is a fill and a rule
+   colour, never body text on paper.
+   -------------------------------------------------------------------------- */
+:root,
+[data-theme="day"] {
+  /* ground */
+  --paper: #F5F1E8;
+  --paper-2: #EDE7DA;
+  --paper-3: #E3DBC9;
+  --surface: #FBF8F2;
+
+  /* text */
+  --ink: #1B1A17;
+  --ink-2: #47433B;
+  --ink-3: #676155;
+
+  /* lines */
+  --rule: #CDC4B1;
+  --pending: #CEC6B5;
+  --border: rgba(27, 26, 23, .2);
+
+  /* accent — the vermilion mark */
+  --accent: #E8462A;          /* fill, rule, graphic — 3.5:1, not for body text */
+  --accent-ink: #B3321B;      /* accent as text — 5.5:1 */
+  --accent-wash: rgba(232, 70, 42, .11);
+  --accent-fill: #B3321B;     /* solid accent button ground — on-accent 5.9:1 */
+  --accent-fill-hover: #9E1F14;
+  --on-accent: #FFF8F0;
+
+  /* supporting hues */
+  --teal: #2B726C;
+  --teal-wash: #D8E7E2;
+  --hl: #ECDDB8;
+
+  /* states */
+  --danger: #C0281B;
+  --danger-hover: #9E1F14;
+  --on-danger: #FFF8F0;
+  --focus: #B3321B;
+
+  /* terminal */
+  --term-bg: #141311;
+  --term-fg: #E7E1D4;
+  --term-dim: #968F82;
+  --term-ok: #6DBDB2;
+
+  /* paper texture */
+  --grain-dot: rgba(27, 26, 23, .07);
+
+  color-scheme: light;
+}
+
+/* -----------------------------------------------------------------------------
+   3. Palette — night (explicit)
+   Measured contrast on --paper: ink 15.2:1 · ink-2 9.9:1 · ink-3 6.4:1 ·
+   accent-ink 7.4:1 · teal 8.1:1 · accent 4.8:1.
+   -------------------------------------------------------------------------- */
+[data-theme="night"] {
+  --paper: #121110;
+  --paper-2: #1A1917;
+  --paper-3: #25231F;
+  --surface: #1D1B19;
+
+  --ink: #EDE6D8;
+  --ink-2: #C3BBAC;
+  --ink-3: #9D9688;
+
+  --rule: #36332D;
+  --pending: #3D3A34;
+  --border: rgba(237, 230, 216, .22);
+
+  --accent: #E8462A;
+  --accent-ink: #FF7A5E;
+  --accent-wash: rgba(232, 70, 42, .17);
+  --accent-fill: #C0281B;
+  --accent-fill-hover: #D23A1E;
+  --on-accent: #FFF8F0;
+
+  --teal: #63B8AE;
+  --teal-wash: #15302C;
+  --hl: #2D231D;
+
+  --danger: #C0281B;
+  --danger-hover: #D23A1E;
+  --on-danger: #FFF8F0;
+  --focus: #FF7A5E;
+
+  --term-bg: #0B0A09;
+  --term-fg: #E7E1D4;
+  --term-dim: #968F82;
+  --term-ok: #6DBDB2;
+
+  --grain-dot: rgba(237, 230, 216, .05);
+
+  color-scheme: dark;
+}
+
+/* System preference applies only when no theme has been chosen explicitly. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="day"]) {
+    --paper: #121110;
+    --paper-2: #1A1917;
+    --paper-3: #25231F;
+    --surface: #1D1B19;
+
+    --ink: #EDE6D8;
+    --ink-2: #C3BBAC;
+    --ink-3: #9D9688;
+
+    --rule: #36332D;
+    --pending: #3D3A34;
+    --border: rgba(237, 230, 216, .22);
+
+    --accent-ink: #FF7A5E;
+    --accent-wash: rgba(232, 70, 42, .17);
+    --accent-fill: #C0281B;
+    --accent-fill-hover: #D23A1E;
+
+    --teal: #63B8AE;
+    --teal-wash: #15302C;
+    --hl: #2D231D;
+
+    --danger-hover: #D23A1E;
+    --focus: #FF7A5E;
+
+    --term-bg: #0B0A09;
+    --grain-dot: rgba(237, 230, 216, .05);
+
+    color-scheme: dark;
+  }
+}
+
+/* -----------------------------------------------------------------------------
+   4. Semantic aliases — one vocabulary for new code, resolved against the
+   palette above so day and night stay in sync automatically.
+   -------------------------------------------------------------------------- */
+:root {
+  --bg: var(--paper);
+  --bg-sunken: var(--paper-2);
+  --bg-raised: var(--paper-3);
+  --bg-card: var(--surface);
+
+  --fg: var(--ink);
+  --fg-muted: var(--ink-2);
+  --fg-subtle: var(--ink-3);
+
+  --line: var(--rule);
+  --line-strong: var(--ink);
+  --line-input: var(--border);
+
+  --signal: var(--accent);
+  --signal-text: var(--accent-ink);
+  --signal-wash: var(--accent-wash);
+  --positive: var(--teal);
+  --highlight: var(--hl);
+
+  /* ---- 5. Typography ----------------------------------------------------
+     One scale, two families. Display steps are fluid and clamped; the mono
+     labels are fixed so they stay crisp at micro sizes. Every size in the
+     product resolves to one of these eleven values. */
+  --font-display: "Allo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: var(--font-display);
+  --font-mono: "Geist Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  /* legacy names — kept so existing stylesheets resolve */
+  --display: var(--font-display);
+  --mono: var(--font-mono);
+
+  --text-2xs: 11px;    /* mono micro-label, table head, chip */
+  --text-xs: 12px;     /* mono meta, hint, ticker */
+  --text-sm: 13px;     /* code, dense captions */
+  --text-md: 14px;     /* secondary UI, nav, field label */
+  --text-base: 16px;   /* body */
+  --text-lg: 17px;     /* lede, article body */
+  --text-xl: 20px;     /* card title, h4 */
+  --text-2xl: 24px;    /* wordmark, h3 */
+
+  /* display steps — four clamps replace fourteen */
+  --display-1: clamp(2.5rem, 1.65rem + 4.1vw, 5rem);        /* 40 → 80 */
+  --display-2: clamp(2.125rem, 1.62rem + 2.4vw, 3.625rem);  /* 34 → 58 */
+  --display-3: clamp(1.75rem, 1.45rem + 1.4vw, 2.5rem);     /* 28 → 40 */
+  --display-4: clamp(1.375rem, 1.24rem + .7vw, 1.75rem);    /* 22 → 28 */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-strong: 600;
+
+  --leading-tight: 1.02;    /* display */
+  --leading-heading: 1.15;  /* h2–h4 */
+  --leading-ui: 1.5;        /* controls, dense UI */
+  --leading-prose: 1.65;    /* long-form body */
+
+  --tracking-display: -.012em;
+  --tracking-tight: -.005em;
+  --tracking-label: .1em;
+  --tracking-label-wide: .14em;
+
+  /* ---- 6. Space — one 4px grid, fourteen steps ------------------------- */
+  --space-2xs: 2px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 20px;
+  --space-2xl: 24px;
+  --space-3xl: 32px;
+  --space-4xl: 40px;
+  --space-5xl: 48px;
+  --space-6xl: 64px;
+  --space-7xl: 80px;
+  --space-8xl: 96px;
+  --space-9xl: 128px;
+
+  /* ---- 7. Layout ------------------------------------------------------- */
+  --gutter: clamp(16px, 4vw, 40px);
+  --wrap: 1040px;        /* app + console shell */
+  --wrap-wide: 1240px;   /* marketing site */
+  --wrap-max: 1320px;    /* full-bleed marketing rows */
+  --measure: 62ch;       /* body line length */
+  --measure-tight: 46ch; /* dialog and callout copy */
+  --section-gap: clamp(48px, 8vw, 104px);
+  --masthead-h: 60px;
+  --scroll-offset: 72px;
+
+  /* ---- 8. Radius, border weights --------------------------------------- */
+  --radius-xs: 2px;
+  --radius-sm: 3px;      /* the house radius: inputs, cards, dialogs */
+  --radius-md: 4px;
+  --radius-full: 999px;
+
+  --border-w: 1px;
+  --border-w-strong: 1.5px;
+  --border-w-heavy: 3px;
+
+  /* ---- 9. Elevation ---------------------------------------------------- */
+  --elev-flat: none;
+  --elev-ring: 0 0 0 1px var(--border);
+  --elev-pop: 0 12px 32px -8px rgb(0 0 0 / 22%);
+  --elev-overlay: 0 24px 80px -32px rgb(0 0 0 / 50%);
+  --elev-toast: 0 8px 30px -14px rgb(0 0 0 / 45%);
+
+  /* ---- 10. Control sizes ----------------------------------------------- */
+  --control-h-sm: 34px;
+  --control-h: 44px;
+  --control-h-lg: 46px;
+  --hit-min: 44px;       /* smallest tappable target */
+
+  /* ---- 11. Motion ------------------------------------------------------ */
+  --t-press: 100ms;
+  --t-fade: 160ms;
+  --t-panel: 220ms;
+  --t-sheet: 400ms;
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+  --ease-spring: linear(
+    0.0000 0.00%, 0.0842 4.17%, 0.2495 8.33%, 0.4219 12.50%, 0.5719 16.67%,
+    0.6915 20.83%, 0.7822 25.00%, 0.8485 29.17%, 0.8959 33.33%, 0.9292 37.50%,
+    0.9523 41.67%, 0.9680 45.83%, 0.9787 50.00%, 0.9859 54.17%, 0.9907 58.33%,
+    0.9939 62.50%, 0.9960 66.67%, 0.9974 70.83%, 0.9983 75.00%, 0.9989 79.17%,
+    0.9993 83.33%, 0.9995 87.50%, 0.9997 91.67%, 0.9998 95.83%, 0.9999 100.00%
+  );
+
+  /* focus ring — unchanged in both themes except the colour */
+  --focus-width: 2px;
+  --focus-offset: 2px;
+}

@@ -314,7 +314,7 @@ func (s *Service) CreateSiteFor(ctx context.Context, account store.Account, in S
 	if s.unverified(account) {
 		return SiteWithSecret{}, fail(Forbidden, "confirm your email address before adding a site")
 	}
-	plan, err := s.DB.PlanByID(ctx, account.PlanID)
+	plan, err := s.DB.EffectivePlan(ctx, account.ID, s.Cfg.BillingGrace)
 	if err != nil {
 		return SiteWithSecret{}, err
 	}
@@ -333,11 +333,7 @@ func (s *Service) CreateSiteFor(ctx context.Context, account store.Account, in S
 }
 
 func (s *Service) planOf(ctx context.Context, accountID string) (store.Plan, error) {
-	account, err := s.DB.AccountByID(ctx, accountID)
-	if err != nil {
-		return store.Plan{}, err
-	}
-	return s.DB.PlanByID(ctx, account.PlanID)
+	return s.DB.EffectivePlan(ctx, accountID, s.Cfg.BillingGrace)
 }
 
 func (s *Service) SiteFor(ctx context.Context, accountID, id string) (store.Site, error) {
@@ -430,7 +426,13 @@ func (s *Service) updateSite(ctx context.Context, site store.Site, in SiteInput)
 	if err := s.validate(ctx, &site, before); err != nil {
 		return site, err
 	}
-	return s.DB.UpdateSite(ctx, site)
+	updated, err := s.DB.UpdateSite(ctx, site)
+	if err == nil && (before.Engine != site.Engine || before.Voice != site.Voice || before.Speed != site.Speed ||
+		before.ContentSelector != site.ContentSelector || !slices.Equal(before.ExcludeSelectors, site.ExcludeSelectors)) {
+		// Rendering changed: pending re-checks must refetch and re-render.
+		err = s.DB.MarkSitePostsDirty(ctx, site.ID)
+	}
+	return updated, err
 }
 
 func (s *Service) VerifyDomain(ctx context.Context, accountID, id, pageURL string) (store.Site, error) {
@@ -553,7 +555,7 @@ func (s *Service) Feed(ctx context.Context, slug string) (Feed, error) {
 	if err != nil {
 		return Feed{}, err
 	}
-	limits, err := s.DB.Limits(ctx, site.ID)
+	limits, err := s.DB.Limits(ctx, site.ID, s.Cfg.BillingGrace)
 	if err != nil {
 		return Feed{}, err
 	}

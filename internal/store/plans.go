@@ -10,19 +10,22 @@ import (
 )
 
 type Plan struct {
-	ID                string    `db:"id" json:"id"`
-	Slug              string    `db:"slug" json:"slug"`
-	Name              string    `db:"name" json:"name"`
-	Description       string    `db:"description" json:"description"`
-	PriceLabel        string    `db:"price_label" json:"price_label"`
-	MaxSites          int       `db:"max_sites" json:"max_sites"`
-	CharsPerMonth     int64     `db:"chars_per_month" json:"chars_per_month"`
-	MaxNewPostsPerDay int       `db:"max_new_posts_per_day" json:"max_new_posts_per_day"`
-	Engines           []string  `db:"engines" json:"engines"`
-	IsDefault         bool      `db:"is_default" json:"is_default"`
-	IsPublic          bool      `db:"is_public" json:"is_public"`
-	Sort              int       `db:"sort" json:"sort"`
-	CreatedAt         time.Time `db:"created_at" json:"created_at"`
+	ID                     string    `db:"id" json:"id"`
+	Slug                   string    `db:"slug" json:"slug"`
+	Name                   string    `db:"name" json:"name"`
+	Description            string    `db:"description" json:"description"`
+	PriceLabel             string    `db:"price_label" json:"price_label"`
+	PriceCents             *int      `db:"price_cents" json:"price_cents"`
+	CashfreePlanID         *string   `db:"cashfree_plan_id" json:"cashfree_plan_id"`
+	CashfreePlanPriceCents *int      `db:"cashfree_plan_price_cents" json:"cashfree_plan_price_cents"`
+	MaxSites               int       `db:"max_sites" json:"max_sites"`
+	CharsPerMonth          int64     `db:"chars_per_month" json:"chars_per_month"`
+	MaxNewPostsPerDay      int       `db:"max_new_posts_per_day" json:"max_new_posts_per_day"`
+	Engines                []string  `db:"engines" json:"engines"`
+	IsDefault              bool      `db:"is_default" json:"is_default"`
+	IsPublic               bool      `db:"is_public" json:"is_public"`
+	Sort                   int       `db:"sort" json:"sort"`
+	CreatedAt              time.Time `db:"created_at" json:"created_at"`
 }
 
 func allows(engines []string, engine string) bool {
@@ -61,14 +64,56 @@ const (
 		FROM accounts a JOIN plans p ON p.id = a.plan_id `
 )
 
-func (db *DB) Limits(ctx context.Context, siteID string) (Limits, error) {
+const BillingPeriodBuffer = 48 * time.Hour
+
+const DefaultBillingGrace = 72 * time.Hour
+
+const billingGuard = `CASE
+		WHEN a.id IS NULL THEN NULL
+		WHEN cur.price_cents IS NULL OR b.status IS NOT NULL AND (
+			b.status = 'granted'
+			OR (b.status = 'trial' AND b.trial_ends_at >= now())
+			OR (b.status = 'active' AND GREATEST(b.current_period_end, b.provisional_until) >= now() - $1 * interval '1 second')
+			OR (b.status IN ('paused', 'canceled', 'expired') AND b.current_period_end >= now() - $1 * interval '1 second')
+			OR (b.status = 'past_due' AND b.current_period_end >= now() - $2 * interval '1 second')
+		) THEN cur.id
+		ELSE COALESCE(fb.id, dp.id)
+	END`
+
+func intervalSeconds(d time.Duration) float64 { return d.Seconds() }
+
+func billingGrace(g time.Duration) time.Duration {
+	if g <= 0 {
+		return DefaultBillingGrace
+	}
+	return g
+}
+
+func (db *DB) Limits(ctx context.Context, siteID string, grace time.Duration) (Limits, error) {
 	return one[Limits](ctx, db, `
 		SELECT s.account_id, COALESCE(a.status = 'active', true) AS account_active,
 			COALESCE(p.chars_per_month, 0) AS chars_per_month, `+monthUsage+` AS chars_this_month,
 			COALESCE(p.max_new_posts_per_day, s.max_new_posts_per_day) AS new_posts_per_day,
 			COALESCE(p.engines, '{}') AS engines
-		FROM sites s LEFT JOIN accounts a ON a.id = s.account_id LEFT JOIN plans p ON p.id = a.plan_id
-		WHERE s.id = $1`, siteID)
+		FROM sites s
+		LEFT JOIN accounts a ON a.id = s.account_id
+		LEFT JOIN plans cur ON cur.id = a.plan_id
+		LEFT JOIN billing_subscriptions b ON b.account_id = a.id
+		LEFT JOIN plans fb ON fb.id = b.fallback_plan_id AND fb.price_cents IS NULL
+		LEFT JOIN plans dp ON dp.is_default
+		LEFT JOIN plans p ON p.id = `+billingGuard+`
+		WHERE s.id = $3`, intervalSeconds(BillingPeriodBuffer), intervalSeconds(billingGrace(grace)), siteID)
+}
+
+func (db *DB) EffectivePlan(ctx context.Context, accountID string, grace time.Duration) (Plan, error) {
+	return one[Plan](ctx, db, `
+		SELECT p.* FROM accounts a
+		LEFT JOIN plans cur ON cur.id = a.plan_id
+		LEFT JOIN billing_subscriptions b ON b.account_id = a.id
+		LEFT JOIN plans fb ON fb.id = b.fallback_plan_id AND fb.price_cents IS NULL
+		LEFT JOIN plans dp ON dp.is_default
+		JOIN plans p ON p.id = `+billingGuard+`
+		WHERE a.id = $3`, intervalSeconds(BillingPeriodBuffer), intervalSeconds(billingGrace(grace)), accountID)
 }
 
 func (db *DB) ListAccounts(ctx context.Context, status, email string, limit int) ([]AccountRow, error) {
@@ -136,35 +181,90 @@ func (db *DB) PlanBySlug(ctx context.Context, slug string) (Plan, error) {
 	return one[Plan](ctx, db, `SELECT * FROM plans WHERE slug = $1`, slug)
 }
 
-func (db *DB) SavePlan(ctx context.Context, p Plan) (Plan, error) {
+func (db *DB) DefaultPlan(ctx context.Context) (Plan, error) {
+	return one[Plan](ctx, db, `SELECT * FROM plans WHERE is_default`)
+}
+
+func (db *DB) SavePlan(ctx context.Context, p Plan) (Plan, int, error) {
 	tx, err := db.Pool.Begin(ctx)
 	if err != nil {
-		return Plan{}, err
+		return Plan{}, 0, err
 	}
 	defer tx.Rollback(ctx)
+	var old Plan
+	hadRow := false
+	if p.ID != "" {
+		rows, _ := tx.Query(ctx, `SELECT * FROM plans WHERE id = $1 FOR UPDATE`, p.ID)
+		if old, err = pgx.CollectExactlyOneRow(rows, pgx.RowToStructByName[Plan]); errors.Is(err, pgx.ErrNoRows) {
+			err = nil
+		} else if err == nil {
+			hadRow = true
+		}
+		if err != nil {
+			return Plan{}, 0, err
+		}
+	}
+	if p.IsDefault && p.PriceCents != nil {
+		return Plan{}, 0, ErrDefaultPriced
+	}
+	firstPrice := hadRow && old.PriceCents == nil && p.PriceCents != nil
+	if hadRow && old.PriceCents != nil && p.PriceCents == nil {
+		var n int
+		if err := tx.QueryRow(ctx, `
+			SELECT count(*) FROM billing_subscriptions
+			WHERE (plan_id = $1 OR pending_plan_id = $1) AND status <> 'granted'`, p.ID).Scan(&n); err != nil {
+			return Plan{}, 0, err
+		}
+		if n > 0 {
+			return Plan{}, 0, ErrPlanInUse
+		}
+	}
+	if hadRow && old.PriceCents != nil && p.PriceCents != nil && *old.PriceCents == *p.PriceCents {
+		p.CashfreePlanID, p.CashfreePlanPriceCents = old.CashfreePlanID, old.CashfreePlanPriceCents
+	}
+	if hadRow && old.PriceCents != nil && p.PriceCents != nil && *old.PriceCents != *p.PriceCents {
+		p.CashfreePlanID, p.CashfreePlanPriceCents = old.CashfreePlanID, nil
+	}
+	if p.PriceCents == nil {
+		p.CashfreePlanID, p.CashfreePlanPriceCents = old.CashfreePlanID, nil
+	}
+	grandfathered := 0
+	if firstPrice {
+		tag, err := tx.Exec(ctx, `
+			INSERT INTO billing_subscriptions (account_id, plan_id, status)
+			SELECT a.id, $1, 'granted' FROM accounts a
+			WHERE a.plan_id = $1 AND NOT EXISTS (SELECT 1 FROM billing_subscriptions b WHERE b.account_id = a.id)`, p.ID)
+		if err != nil {
+			return Plan{}, 0, err
+		}
+		grandfathered = int(tag.RowsAffected())
+	}
 	if p.IsDefault {
 		if _, err := tx.Exec(ctx, `UPDATE plans SET is_default = false WHERE is_default AND id::text <> $1`, p.ID); err != nil {
-			return Plan{}, err
+			return Plan{}, 0, err
 		}
 	}
 	rows, _ := tx.Query(ctx, `
 		INSERT INTO plans (id, slug, name, description, price_label, max_sites, chars_per_month,
-			max_new_posts_per_day, engines, is_default, is_public, sort)
-		VALUES (COALESCE(NULLIF($1, '')::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+			max_new_posts_per_day, engines, is_default, is_public, sort, price_cents,
+			cashfree_plan_id, cashfree_plan_price_cents)
+		VALUES (COALESCE(NULLIF($1, '')::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 		ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description,
 			price_label = EXCLUDED.price_label, max_sites = EXCLUDED.max_sites,
 			chars_per_month = EXCLUDED.chars_per_month, max_new_posts_per_day = EXCLUDED.max_new_posts_per_day,
 			engines = EXCLUDED.engines, is_default = EXCLUDED.is_default, is_public = EXCLUDED.is_public,
-			sort = EXCLUDED.sort
+			sort = EXCLUDED.sort, price_cents = EXCLUDED.price_cents,
+			cashfree_plan_id = EXCLUDED.cashfree_plan_id, cashfree_plan_price_cents = EXCLUDED.cashfree_plan_price_cents
 		RETURNING *`,
 		p.ID, p.Slug, p.Name, p.Description, p.PriceLabel, p.MaxSites, p.CharsPerMonth,
-		p.MaxNewPostsPerDay, orEmpty(p.Engines), p.IsDefault, p.IsPublic, p.Sort)
+		p.MaxNewPostsPerDay, orEmpty(p.Engines), p.IsDefault, p.IsPublic, p.Sort, p.PriceCents,
+		p.CashfreePlanID, p.CashfreePlanPriceCents)
 	saved, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByName[Plan])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Plan{}, ErrNoRow
+		return Plan{}, 0, ErrNoRow
 	}
 	if err != nil {
-		return Plan{}, err
+		return Plan{}, 0, err
 	}
-	return saved, tx.Commit(ctx)
+	return saved, grandfathered, tx.Commit(ctx)
 }

@@ -2,11 +2,18 @@
 
 .site-shell { position: relative; }
 .site-hero { min-height: 86px; }
+/* The no-domain chip is a link: hold a --hit-min target around its 23px face,
+   cancel the growth with a negative margin and repaint the border on ::before. */
+.site-hero a.chip { position: relative; --chip-face: 23px; min-height: var(--hit-min); margin-block: calc((var(--chip-face) - var(--hit-min)) / 2); border-color: transparent; }
+.site-hero a.chip::before { content: ""; position: absolute; top: 50%; left: calc(-1 * var(--border-w)); right: calc(-1 * var(--border-w)); height: var(--chip-face); transform: translateY(-50%); border: var(--border-w) solid; }
 
-.tabs { position: sticky; top: 60px; z-index: 5; display: flex; gap: 0 clamp(14px, 4vw, 22px); margin: 22px 0 28px; padding-top: 4px; border-bottom: 1px solid transparent; font-size: 14.5px; background: color-mix(in oklab, var(--paper) 86%, transparent); backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%); transition: border-color 200ms var(--ease-out); overflow-x: auto; scrollbar-width: none; }
+/* Stuck under the header, so the offset follows the masthead height. */
+.tabs { position: sticky; top: var(--masthead-h); z-index: 5; display: flex; flex-wrap: nowrap; gap: 0 clamp(var(--space-lg), 4vw, var(--space-2xl)); margin: var(--space-2xl) 0 28px; padding-top: var(--space-xs); border-bottom: var(--border-w) solid transparent; font-size: var(--text-md); background: color-mix(in oklab, var(--paper) 86%, transparent); backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%); transition: border-color 200ms var(--ease-out); overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs.ruled { border-bottom-color: var(--rule); }
-.tabs a { position: relative; padding: 12px 0; text-decoration: none; color: var(--ink-2); transition: transform var(--t-press) var(--ease-out), color 120ms var(--ease-out); }
+/* Site tabs keep the dashboard voice, not foundation's mono .tabs > a.
+   Each tab holds one line; the strip scrolls sideways when they do not fit. */
+.tabs a { position: relative; flex: none; white-space: nowrap; padding: var(--space-md) 0; text-decoration: none; color: var(--ink-2); font-family: var(--font-body); font-size: var(--text-md); font-weight: var(--weight-regular); letter-spacing: normal; text-transform: none; transition: transform var(--t-press) var(--ease-out), color 120ms var(--ease-out); }
 .tabs a:active { transform: scale(.97); }
 .tabs a:focus-visible { outline-offset: -2px; }
 .tabs a::after { content: attr(data-label); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; pointer-events: none; }
@@ -17,17 +24,17 @@
   .tabs { background: var(--paper); backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 
-.announce { margin: -28px 0 16px; min-height: 20px; font-size: 13.5px; font-weight: 600; color: var(--teal); opacity: 0; transition: opacity var(--t-fade) var(--ease-out); }
+.announce { margin: -28px 0 var(--space-lg); min-height: var(--space-xl); font-size: var(--text-sm); font-weight: 600; color: var(--teal); opacity: 0; transition: opacity var(--t-fade) var(--ease-out); }
 .announce.on { opacity: 1; }
 .announce:empty { display: block; }
 
-.panel { position: relative; min-height: 40px; }
+.site-panel { position: relative; min-height: var(--space-4xl); }
 .view { min-width: 0; }
 /* Every tab opens at the same height: an h2's own margin would otherwise make the first block jump between tabs. */
-.view > :first-child { margin-top: 24px; }
+.view > :first-child { margin-top: var(--space-2xl); }
 
-.skeleton .bone, .site-hero .bone { height: 16px; margin: 0 0 12px; background: var(--paper-2); border-radius: 3px; }
-.site-hero .bone { height: 34px; width: min(320px, 60%); margin: 8px 0 14px; }
+.skeleton .bone, .site-hero .bone { height: 16px; margin: 0 0 var(--space-md); background: var(--paper-2); border-radius: var(--radius-sm); }
+.site-hero .bone { height: 34px; width: min(320px, 60%); margin: var(--space-sm) 0 var(--space-lg); }
 .skeleton .bone.w-half { width: 38%; }
 .skeleton .bone.w-full { width: 100%; }
 .skeleton .bone.w-two { width: 72%; }

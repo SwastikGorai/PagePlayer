@@ -44,9 +44,9 @@ async function overview() {
         card('Accounts', num(o.accounts.active), h('div', { class: 'small muted', text: `${num(o.accounts.pending)} pending, ${num(o.accounts.suspended)} suspended` })),
         card('Sites', num(o.sites)),
         card('Characters today', num(o.chars_today), h('div', { class: 'small muted', text: `${num(o.chars_this_month)} this month` }))),
-      h('h2', { text: 'Queue' }),
+      h('p', { class: 'eyebrow rule', text: 'Queue' }),
       table(['Engine', 'State', 'Jobs'], o.jobs.map((j) => [j.engine, j.status, num(j.count)]), 'No jobs are queued or running.'),
-      h('h2', { text: 'Health' }),
+      h('p', { class: 'eyebrow rule', text: 'Health' }),
       table(['Part', 'State', 'Detail'], [
         ['Database', ok(health.database), health.database === 'ok' ? '' : health.database],
         ['Blob store', ok(health.blob_store), health.blob_store === 'ok' ? '' : health.blob_store],
@@ -71,7 +71,7 @@ async function accounts(status = '', q = '') {
       { name: 'status', label: 'State', options: [['', 'All'], 'pending', 'active', 'suspended'], value: status },
       { name: 'q', label: 'Email contains', value: q },
     ], { submit: 'Filter', done: '', kind: 'quiet', onSubmit: async (v) => { location.hash = `#/accounts/${v.status || 'all'}/${encodeURIComponent(v.q)}`; } }),
-    h('h2', { text: `${rows.length} accounts` }),
+    h('p', { class: 'eyebrow rule', text: `${rows.length} accounts` }),
     table(['Email', 'State', 'Plan', 'Sites', 'Characters this month', 'Audio stored', 'Actions'], rows.map((a) => [
       [h('a', { href: `#/sites/by/${a.id}`, text: a.email }), h('div', { class: 'small muted', text: `since ${when(a.created_at)}` })],
       chip(a.status, STATUS_KIND[a.status]),
@@ -106,6 +106,7 @@ const PLAN_FIELDS = (p) => [
   { name: 'name', label: 'Name', value: p.name, required: true },
   { name: 'description', label: 'Description', value: p.description },
   { name: 'price_label', label: 'Price text', value: p.price_label, hint: 'Shown as written, for example $9 / month. Nothing is charged.' },
+  { name: 'price_cents', label: 'Price a month, in US cents', type: 'number', value: p.price_cents ?? 0, min: 0, hint: '500 is $5.00 a month. Charged only after the plan is created in Cashfree. 0 leaves the plan unpriced.' },
   { name: 'max_sites', label: 'Sites', type: 'number', value: p.max_sites ?? 0, min: 0, hint: '0 means no limit.' },
   { name: 'chars_per_month', label: 'Characters per month', type: 'number', value: p.chars_per_month ?? 0, min: 0, hint: '0 means no limit. An article of 1,500 words is about 9,000 characters.' },
   { name: 'max_new_posts_per_day', label: 'New articles per day, per site', type: 'number', value: p.max_new_posts_per_day ?? 0, min: 0, hint: '0 uses MAX_NEW_POSTS_PER_SITE_PER_DAY.' },
@@ -129,9 +130,12 @@ async function plans(id) {
       form(fields, {
         submit: id === 'new' ? 'Create plan' : 'Save plan',
         onSubmit: async (v) => {
-          if (id === 'new') { await api('POST', '/admin/plans', v); location.hash = '#/plans'; } else await api('PATCH', `/admin/plans/${id}`, v);
+          if (!v.price_cents) delete v.price_cents;
+          if (id === 'new') { await api('POST', '/admin/plans', v); location.hash = '#/plans'; }
+          else { await api('PATCH', `/admin/plans/${id}`, v); await render(); }
         },
-      }));
+      }),
+      id !== 'new' && cashfreePlan(plan, id));
   }
   mount(
     h('h1', { text: 'Plans' }),
@@ -141,6 +145,14 @@ async function plans(id) {
       p.engines.length ? p.engines.join(', ') : 'all', p.price_label,
     ])),
     h('p', null, h('a', { class: 'btn', href: '#/plans/new', text: 'New plan' })));
+}
+
+function cashfreePlan(plan, id) {
+  if (plan.price_cents == null) return null;
+  if (plan.cashfree_plan_price_cents != null) {
+    return h('p', { class: 'small muted', text: `Cashfree plan ${plan.cashfree_plan_id} bills $${(plan.cashfree_plan_price_cents / 100).toFixed(2)} a month.` });
+  }
+  return action('Create in Cashfree', async () => { await api('POST', `/admin/plans/${id}/cashfree`); await render(); });
 }
 
 async function sites(accountID = '') {
@@ -155,7 +167,7 @@ async function sites(accountID = '') {
       chip(s.status, s.status === 'active' ? 'ok' : 'warn'),
     ]), 'No sites.'),
     !accountID && [
-      h('h2', { text: 'Add an operator site' }),
+      h('p', { class: 'eyebrow rule', text: 'Add an operator site' }),
       h('p', { class: 'lede', text: 'Belongs to no account, has no plan limits, and its domains need no verification.' }),
       form([
         { name: 'name', label: 'Name', required: true },
@@ -183,8 +195,8 @@ async function sitePage(id, tab, setting) {
   shellFor = id;
   shellView = view;
   mount(
-    h('p', { class: 'small' }, h('a', { href: '#/sites', text: '← All sites' })),
     secret && secretPanel(secret),
+    h('p', { class: 'small' }, h('a', { href: '#/sites', text: '← All sites' })),
     view.root);
   if (entry.site && entry.engines) return revalidate(id);
   const [site, engines, owners] = await Promise.all([api('GET', `/admin/sites/${id}`), api('GET', '/admin/engines'), api('GET', '/admin/sites')]);

@@ -101,11 +101,11 @@ function showPreview(ctx) {
   const about = h('p', { class: 'show-about' });
   const episodes = h('ol', { class: 'show-episodes' }, h('li', { class: 'muted small', text: 'Loading episodes…' }));
   const el = h('aside', { class: 'show-preview', 'aria-label': 'How podcast apps show the feed' },
-    h('p', { class: 'label', text: 'Preview' }),
+    h('p', { class: 'eyebrow', text: 'Preview' }),
     h('div', { class: 'show-card' },
       h('div', { class: 'show-head' }, art, h('div', { class: 'show-id' }, title, author, meta)),
       about,
-      h('p', { class: 'label', text: 'Latest episodes' }),
+      h('p', { class: 'eyebrow', text: 'Latest episodes' }),
       episodes));
 
   let artURL = null;

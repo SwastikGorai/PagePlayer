@@ -8,23 +8,25 @@
 <meta name="description" content="The PagePlayer badge in every state, with its measurements, keyboard behaviour and design tokens.">
 <link rel="preload" href="/ui/fonts/AlloVariableFriendly.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/ui/fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="/ui/foundation/tokens.css">
+<link rel="stylesheet" href="/ui/foundation/base.css">
+<link rel="stylesheet" href="/ui/foundation/components.css">
 <link rel="stylesheet" href="../assets/site.css">
 <script type="module" src="../assets/badge-spec.js"></script>
 </head>
 <body>
-<nav class="nav ruled" aria-label="Main">
-  <div class="wrap wide nav-row">
+<nav class="top ruled" aria-label="Main">
+  <div class="wrap max top-row">
     <a class="wordmark" href="../"><span><span class="p">P</span>agePlayer</span><small>/ BADGE</small></a>
     <button type="button" class="theme" aria-label="Switch to night edition"><svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg><svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
   </div>
 </nav>
 
-<main class="wrap wide" style="padding-bottom:96px">
+<main class="wrap max">
   <header class="page-head">
     <div class="masthead"><span>Component spec</span><span>What <code>badge.js</code> draws</span></div>
-    <h1 class="page-h1">The badge</h1>
-    <p class="lede" style="max-width:62ch;margin-bottom:28px">A small pill that sits inside someone else's blog. It has a light and a dark set of colours and picks one from the page it is on, and has one accent colour you can set. Every state below is the same component. This page draws it in the site's own font; <code>badge.js</code> uses the system font.</p>
+    <h1 class="display-2">The badge</h1>
+    <p class="lede" style="max-width:62ch">A small pill that sits inside someone else's blog. It has a light and a dark set of colours and picks one from the page it is on, and has one accent colour you can set. Every state below is the same component. This page draws it in the site's own font; <code>badge.js</code> uses the system font.</p>
     <div class="try panel">
       <span>Try it</span>
       <span id="pp-try"></span>
@@ -34,48 +36,56 @@
 
   <section class="sub-section" aria-labelledby="s-states">
     <div class="states-head">
-      <h2 class="h2s" id="s-states">States</h2>
+      <h2 class="display-3" id="s-states">States</h2>
       <label><input type="checkbox" id="pp-focus" checked>Show focus rings</label>
     </div>
     <div id="pp-states"></div>
-    <p class="foot-note" style="margin-top:12px;font-size:11.5px">Each panel: desktop (40 px) then touch (44 px, on touch screens; the voice label is hidden below a 480 px viewport).</p>
+    <p class="foot-note" style="margin-top:12px;font-size:var(--text-2xs)">Each panel: desktop (40 px) then touch (44 px, on touch screens; the voice label is hidden below a 480 px viewport).</p>
   </section>
 
   <section class="sub-section" aria-labelledby="s-anat">
-    <h2 class="h2s" id="s-anat">Anatomy and measurements</h2>
+    <h2 class="display-3" id="s-anat">Anatomy and measurements</h2>
     <div class="kv" id="pp-anatomy"></div>
   </section>
 
   <section class="sub-section" aria-labelledby="s-a11y">
-    <h2 class="h2s" id="s-a11y">Keyboard and ARIA</h2>
+    <h2 class="display-3" id="s-a11y">Keyboard and ARIA</h2>
     <div class="kv a11y" id="pp-a11y"></div>
   </section>
 
-  <section aria-labelledby="s-tok" style="padding-bottom:40px">
-    <h2 class="h2s" id="s-tok" style="margin-bottom:8px">Design tokens</h2>
-    <p style="margin:0 0 24px;font-size:15px;color:var(--ink-2)">Defined as CSS variables in <a href="../assets/tokens.css"><code>tokens.css</code></a> for <code>[data-theme="day"]</code> and <code>[data-theme="night"]</code>, with <code>prefers-color-scheme</code> as the default.</p>
-    <span class="label" style="display:block;margin-bottom:10px">Colour</span>
+  <section aria-labelledby="s-tok" style="padding-bottom:var(--section-gap)">
+    <h2 class="display-3" id="s-tok">Design tokens</h2>
+    <p style="margin:0 0 24px;font-size:var(--text-base);color:var(--ink-2)">Colours are defined in this site's <a href="../assets/tokens.css"><code>tokens.css</code></a>; spacing, type and radii live in the shared foundation, <a href="/ui/foundation/tokens.css"><code>foundation/tokens.css</code></a>. Both define the values as CSS variables for <code>[data-theme="day"]</code> and <code>[data-theme="night"]</code>, with <code>prefers-color-scheme</code> as the default.</p>
+    <span class="eyebrow" style="display:block;margin-bottom:10px">Colour</span>
     <div class="swatches" id="pp-colors"></div>
     <div class="tok-cols">
       <div>
-        <span class="label">Type scale</span>
+        <span class="eyebrow">Type scale</span>
         <div class="scale">
-          <div><span style="font-family:var(--display);font-size:40px;font-weight:600;line-height:1;letter-spacing:-.012em">Display</span><code>Allo 600 · 40–80 · lh 1 · -.012em</code></div>
-          <div><span style="font-family:var(--display);font-size:34px;font-weight:600;line-height:1.02;letter-spacing:-.012em">Section</span><code>Allo 600 · 34–58 · lh 1.02 · -.012em</code></div>
-          <div><span style="font-size:17px">Article body</span><code>Allo 400 · 17 · lh 1.6</code></div>
-          <div><span>Interface</span><code>Allo 400–600 · 13–17</code></div>
-          <div><span class="mono" style="font-size:12px;letter-spacing:.08em">LABEL · CODE</span><code>Geist Mono 400–600 · 10.5–13.5</code></div>
+          <div><span style="font-family:var(--display);font-size:var(--display-1);font-weight:600;line-height:1;letter-spacing:var(--tracking-display)">Display</span><code>--display-1 · 40–80 · lh 1 · -.012em</code></div>
+          <div><span style="font-family:var(--display);font-size:var(--display-2);font-weight:600;line-height:1.02;letter-spacing:var(--tracking-display)">Section</span><code>--display-2 · 34–58 · lh 1.02 · -.012em</code></div>
+          <div><span style="font-family:var(--display);font-size:var(--display-3);font-weight:600;line-height:1.02;letter-spacing:var(--tracking-display)">Panel</span><code>--display-3 · 28–40 · lh 1.02 · -.012em</code></div>
+          <div><span style="font-family:var(--display);font-size:var(--display-4);font-weight:600;line-height:1.02;letter-spacing:var(--tracking-display)">Label</span><code>--display-4 · 22–28 · lh 1.02 · -.012em</code></div>
+          <div><span style="font-size:var(--text-2xs)">Micro label</span><code>--text-2xs · 11</code></div>
+          <div><span style="font-size:var(--text-xs)">Meta</span><code>--text-xs · 12</code></div>
+          <div><span style="font-size:var(--text-sm)">Caption</span><code>--text-sm · 13</code></div>
+          <div><span style="font-size:var(--text-md)">Interface</span><code>--text-md · 14</code></div>
+          <div><span style="font-size:var(--text-base)">Body</span><code>--text-base · 16</code></div>
+          <div><span style="font-size:var(--text-lg)">Lede</span><code>--text-lg · 17</code></div>
+          <div><span style="font-size:var(--text-xl)">Card title</span><code>--text-xl · 20</code></div>
+          <div><span style="font-size:var(--text-2xl)">Heading</span><code>--text-2xl · 24</code></div>
+          <div><span class="mono" style="font-size:var(--text-xs);letter-spacing:.08em">LABEL · CODE</span><code>Geist Mono 400–600 · 11–13 (--text-2xs…--text-sm)</code></div>
         </div>
       </div>
       <div>
-        <span class="label">Spacing</span>
+        <span class="eyebrow">Spacing</span>
         <div class="spacing" id="pp-spacing"></div>
-        <span class="label">Radii</span>
+        <span class="eyebrow">Radii</span>
         <div class="radii">
-          <div><i style="border-radius:2px"></i><code>2 · blocks</code></div>
-          <div><i style="border-radius:8px"></i><code>8 · terminal</code></div>
-          <div><i style="border-radius:999px"></i><code>999 · pill</code></div>
-          <div><i style="width:40px;border-radius:50%"></i><code>50% · button</code></div>
+          <div><i style="border-radius:var(--radius-xs)"></i><code>2 · --radius-xs</code></div>
+          <div><i style="border-radius:var(--radius-sm)"></i><code>3 · --radius-sm</code></div>
+          <div><i style="border-radius:var(--radius-md)"></i><code>4 · --radius-md</code></div>
+          <div><i style="border-radius:var(--radius-full)"></i><code>999 · --radius-full</code></div>
         </div>
       </div>
     </div>

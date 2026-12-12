@@ -80,6 +80,43 @@ The containers start again after a reboot when Docker starts at login. Turn off 
 the machine: while it sleeps, the badge and the feeds are down for every site.
 `make down-cloudflare` stops the stack and keeps the data.
 
+## The app in the cloud, the sidecar at home
+
+Use this split when the app runs on a host you don't control (Railway and the
+like) and synthesis should run on your own machine. Only the sidecar and its
+tunnel run locally; the sidecar publishes no port, the tunnel reaches it on the
+Compose network.
+
+1. In the Cloudflare dashboard, open Zero Trust, then Networks, then Tunnels.
+   Create a second tunnel (separate from the one above, if you use it) and copy
+   its token.
+2. In that tunnel's "Public Hostname" tab, add a hostname, for example
+   `tts.example.com`, with the service `http://tts:8000`.
+3. Set this in `.env`:
+
+   ```
+   SIDECAR_TUNNEL_TOKEN=<the token from step 1>
+   ```
+
+4. Start it:
+
+   ```sh
+   make up-sidecar-cloudflare
+   ```
+
+5. In the cloud app's environment, set:
+
+   ```
+   TTS_ENDPOINTS=https://tts.example.com|kokoro|1
+   ```
+
+The hostname is public and the sidecar has no authentication: anyone who has it
+can synthesize on your machine, so make the hostname unguessable, a long random
+subdomain. Kokoro works through the tunnel; Chatterbox does not, because
+Cloudflare cuts a response that sends no bytes for about 100 s. The sidecar
+restarts after a reboot; while the machine sleeps, no audio is generated.
+`make down-sidecar-cloudflare` stops the sidecar and keeps the data.
+
 ## Behind your own reverse proxy
 
 Run the plain stack (`make up`) and point the proxy at port 8080. Set `PUBLIC_BASE_URL`

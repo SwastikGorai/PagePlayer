@@ -42,8 +42,11 @@ again.
 
 A stored article is checked against its page again after `REVALIDATE_TTL` (default 6
 hours). Until the new audio is ready, visitors get the old audio and the answer is marked
-`stale`. A site can also ask for a check at once with `POST /v1/sites/{id}/revalidate`,
-signed with the site secret, for example from a publish hook.
+`stale`. Changing a site's voice, engine, speed or selectors marks its posts dirty, and
+the next visit regenerates the changed rendering instead of serving the old one. A site
+can also ask for a check at once with `POST /v1/sites/{id}/revalidate`, signed with the
+site secret, for example from a publish hook: the pending check then fetches the page
+anew and re-synthesizes only the paragraphs that changed.
 
 ## Playback
 

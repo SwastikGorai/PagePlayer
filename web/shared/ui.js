@@ -69,6 +69,26 @@ export function card(label, value, ...extra) {
   return h('div', { class: 'card' }, h('div', { class: 'label', text: label }), h('div', { class: 'value', text: value }), extra);
 }
 
+// In-page section nav for the account shell. Buttons scroll instead of
+// linking: href="#section" would fight the hash router (#/billing etc.).
+export function sectionNav(items) {
+  const buttons = [];
+  const nav = h('nav', { class: 'account-nav', 'aria-label': 'Page sections' }, items.map(([id, label]) => {
+    const button = h('button', {
+      type: 'button', class: 'account-nav-btn', text: label,
+      onclick: () => {
+        for (const b of buttons) b.removeAttribute('aria-current');
+        button.setAttribute('aria-current', 'true');
+        document.getElementById?.(id)?.scrollIntoView?.();
+      },
+    });
+    buttons.push(button);
+    return button;
+  }));
+  buttons[0]?.setAttribute('aria-current', 'true');
+  return nav;
+}
+
 export function codeblock(text) {
   const copied = h('span', { role: 'status' });
   const copy = h('button', {
@@ -344,7 +364,7 @@ export function form(fields, { submit = 'Save', done = 'Saved', kind = '', save 
     return h('label', { class: 'field check' }, input, h('span', { text: f.label }));
   });
 
-  const el = h('form', { novalidate: true, onsubmit: async (event) => {
+  const el = h('form', { class: 'form', novalidate: true, onsubmit: async (event) => {
     event.preventDefault();
     // Enter on the focused, gated Save button still fires a submit: refuse it.
     if (el.getAttribute('aria-busy') || button.getAttribute('aria-disabled')) return;

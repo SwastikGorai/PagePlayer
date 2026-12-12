@@ -70,6 +70,22 @@ func (s *Service) audioURL(key string) string {
 	return strings.TrimRight(s.Cfg.AudioBaseURL, "/") + "/" + key
 }
 
+// voiceMatches reports whether a revision was rendered with the voice profile the
+// site would use now. Unknown (no pool, engine down, voice unserved) counts as
+// matching: serving ready audio beats failing resolve on a TTS probe, and the
+// worker re-checks the profile before synthesizing.
+func (s *Service) voiceMatches(site store.Site, profile string) bool {
+	if s.Pool == nil {
+		return true
+	}
+	info, voices, err := s.Pool.Describe(site.Engine)
+	if err != nil {
+		return true
+	}
+	want, err := audio.ProfileFor(info, voices, site.Voice, site.Speed)
+	return err != nil || want.String() == profile
+}
+
 func unverified(site store.Site, rawURL string) error {
 	u, err := url.Parse(rawURL)
 	if err == nil && slices.Contains(site.PendingDomains, strings.ToLower(u.Hostname())) {
@@ -144,14 +160,18 @@ func (s *Service) resolvePost(ctx context.Context, site store.Site, post store.P
 		if err != nil {
 			return Result{}, err
 		}
-		res := Result{Status: StatusReady, Mode: s.mode(site), AudioURL: s.audioURL(rev.AudioKey), DurationMS: rev.DurationMS, Title: post.Title, Engine: site.Engine, Voice: site.Voice}
-		if stale && enqueue {
-			if _, err := s.Submit.Enqueue(ctx, site, post.ID, queue.KindRevalidate, queue.PriorityRevalidate); err != nil {
-				return Result{}, err
+		if s.voiceMatches(site, rev.VoiceProfile) {
+			res := Result{Status: StatusReady, Mode: s.mode(site), AudioURL: s.audioURL(rev.AudioKey), DurationMS: rev.DurationMS, Title: post.Title, Engine: site.Engine, Voice: site.Voice}
+			if stale && enqueue {
+				if _, err := s.Submit.Enqueue(ctx, site, post.ID, queue.KindRevalidate, queue.PriorityRevalidate); err != nil {
+					return Result{}, err
+				}
+				res.Stale = true
 			}
-			res.Stale = true
+			return res, nil
 		}
-		return res, nil
+		// The site's voice, engine or speed changed since this revision was
+		// rendered: fall through and regenerate instead of serving the old voice.
 	}
 
 	latest, err := s.Queue.Latest(ctx, site.ID, post.ID)
@@ -276,6 +296,21 @@ func (s *Service) Revalidate(ctx context.Context, siteID, secret, rawURL string)
 	if err != nil {
 		return Queued{}, err
 	}
+	return s.revalidatePost(ctx, site, rawURL)
+}
+
+// RevalidateSite is Revalidate without the site secret, for callers already
+// authenticated as the site's owner (dashboard) or the operator (console);
+// the routes carrying it enforce that.
+func (s *Service) RevalidateSite(ctx context.Context, siteID, rawURL string) (Queued, error) {
+	site, err := s.Site(ctx, siteID)
+	if err != nil {
+		return Queued{}, err
+	}
+	return s.revalidatePost(ctx, site, rawURL)
+}
+
+func (s *Service) revalidatePost(ctx context.Context, site store.Site, rawURL string) (Queued, error) {
 	post, err := s.post(ctx, site, rawURL)
 	if errors.Is(err, store.ErrCapExceeded) {
 		return Queued{}, fail(TooMany, capReached)

@@ -34,6 +34,11 @@ x-app-env: &app-env
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
   GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
   GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+  CASHFREE_CLIENT_ID: ${CASHFREE_CLIENT_ID:-}
+  CASHFREE_CLIENT_SECRET: ${CASHFREE_CLIENT_SECRET:-}
+  CASHFREE_WEBHOOK_SECRET: ${CASHFREE_WEBHOOK_SECRET:-}
+  CASHFREE_ENV: ${CASHFREE_ENV:-}
+  CASHFREE_CURRENCY: ${CASHFREE_CURRENCY:-}
 
 x-garage-env: &garage-env
   GARAGE_CONFIG_FILE: /etc/garage/garage.toml
@@ -174,6 +179,16 @@ services:
     command: tunnel --no-autoupdate --url http://app:8081 --metrics 0.0.0.0:20242
     ports:
       - "127.0.0.1:20242:20242"
+
+  tunnel-tts:
+    image: cloudflare/cloudflared:latest
+    profiles: ["sidecar-tunnel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${SIDECAR_TUNNEL_TOKEN:?set SIDECAR_TUNNEL_TOKEN in .env}
+    depends_on:
+      - tts
+    restart: unless-stopped
 
   blobcheck:
     image: pageplayer-app:dev

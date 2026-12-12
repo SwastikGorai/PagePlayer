@@ -8,30 +8,32 @@
 <meta name="description" content="Edit a paragraph and watch which audio chunks PagePlayer would regenerate.">
 <link rel="preload" href="/ui/fonts/AlloVariableFriendly.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/ui/fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="/ui/foundation/tokens.css">
+<link rel="stylesheet" href="/ui/foundation/base.css">
+<link rel="stylesheet" href="/ui/foundation/components.css">
 <link rel="stylesheet" href="../assets/site.css">
 <script type="module" src="../assets/demo.js"></script>
 </head>
 <body>
-<nav class="nav ruled" aria-label="Main">
-  <div class="wrap wide nav-row">
+<nav class="top ruled" aria-label="Main">
+  <div class="wrap max top-row">
     <a class="wordmark" href="../"><span><span class="p">P</span>agePlayer</span><small>/ DEMO</small></a>
     <button type="button" class="theme" aria-label="Switch to night edition"><svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg><svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
   </div>
 </nav>
 
-<main class="wrap wide">
-  <section aria-labelledby="d1" style="padding:32px 0 96px">
+<main class="wrap max">
+  <section aria-labelledby="d1" style="padding:32px 0 var(--section-gap)">
     <div class="masthead"><span>Playground</span><span>Runs entirely in your browser · no TTS calls are made</span></div>
-    <h1 class="page-h1" id="d1">Edit a paragraph. Watch what regenerates.</h1>
-    <p class="lede" style="max-width:62ch;margin-bottom:36px">Each chunk is keyed by its text and the voice profile. Keys you have seen before stay in the cache for this session, so undoing an edit costs nothing. Switching voice changes every key.</p>
+    <h1 class="display-2" id="d1">Edit a paragraph. Watch what regenerates.</h1>
+    <p class="lede" style="max-width:62ch">Each chunk is keyed by its text and the voice profile. Keys you have seen before stay in the cache for this session, so undoing an edit costs nothing. Switching voice changes every key.</p>
     <div id="pp-playground"></div>
   </section>
 
   <section class="section" aria-labelledby="d2">
-    <div class="kicker"><span>The other half</span><span class="dashed-chip" style="padding:2px 8px">Mock app</span></div>
-    <h2 class="h2" id="d2" style="font-size:clamp(34px,5vw,54px)">The same audio, in a podcast app</h2>
-    <p class="lede" style="margin-bottom:40px">Every article becomes an episode in <code>/feed/{slug}.xml</code>. The app, the show and the episodes shown here are a mock.</p>
+    <div class="kicker"><span>The other half</span><span class="chip" style="padding:2px 8px">Mock app</span></div>
+    <h2 class="display-2" id="d2">The same audio, in a podcast app</h2>
+    <p class="lede">Every article becomes an episode in <code>/feed/{slug}.xml</code>. The app, the show and the episodes shown here are a mock.</p>
     <div class="pod-cols">
       <div class="phone-col">
         <div class="phone" role="img" aria-label="Mock podcast app showing the PagePlayer feed">
@@ -62,7 +64,7 @@
         </div>
       </div>
       <div class="pod-facts">
-        <h3 class="h3">What each episode carries</h3>
+        <h3>What each episode carries</h3>
         <ul class="facts">
           <li><code>&lt;enclosure length&gt;</code><span>The exact byte size of the MP3, not an estimate.</span></li>
           <li><code>&lt;itunes:duration&gt;</code><span>Computed from the stitched file, in seconds.</span></li>
@@ -70,7 +72,7 @@
           <li><code>AI-narrated</code><span>Every episode is labelled as AI-narrated.</span></li>
           <li><code>Pre-warm</code><span>New posts from your sitemap are synthesized before anyone visits.</span></li>
         </ul>
-        <pre class="codeblock" style="font-size:12.5px">&lt;item&gt;
+        <pre class="codeblock" style="font-size:var(--text-sm)">&lt;item&gt;
   &lt;title&gt;Every article you publish is already a podcast episode&lt;/title&gt;
   &lt;guid isPermaLink="false"&gt;<span class="t">post id</span>&lt;/guid&gt;
   &lt;enclosure url="https://your-host/audio/rev/…/….mp3"

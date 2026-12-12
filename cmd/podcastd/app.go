@@ -15,6 +15,7 @@ import (
 	"github.com/markbates/goth/providers/github"
 	"github.com/markbates/goth/providers/google"
 
+	"github.com/SwastikGorai/PagePlayer/internal/cashfree"
 	"github.com/SwastikGorai/PagePlayer/internal/config"
 	"github.com/SwastikGorai/PagePlayer/internal/extract"
 	"github.com/SwastikGorai/PagePlayer/internal/mailer"
@@ -25,12 +26,13 @@ import (
 )
 
 type app struct {
-	cfg    *config.Config
-	db     *store.DB
-	queue  *queue.Queue
-	blobs  *store.S3
-	submit *worker.Submitter
-	mail   mailer.Sender
+	cfg      *config.Config
+	db       *store.DB
+	queue    *queue.Queue
+	blobs    *store.S3
+	submit   *worker.Submitter
+	mail     mailer.Sender
+	cashfree cashfree.Client
 }
 
 func signalContext() (context.Context, context.CancelFunc) {
@@ -67,20 +69,27 @@ func openApp(ctx context.Context) (*app, error) {
 		return nil, err
 	}
 	q := queue.New(db.Pool)
-	return &app{cfg: cfg, db: db, queue: q, blobs: blobs, mail: mail,
-		submit: &worker.Submitter{DB: db, Queue: q, DefaultCap: cfg.MaxNewPostsPerSitePerDay}}, nil
+	var cf cashfree.Client
+	if cfg.BillingEnabled() {
+		cf = cashfree.New(cfg.CashfreeClientID, cfg.CashfreeClientSecret.Reveal(),
+			cfg.CashfreeWebhookSecret.Reveal(), cfg.CashfreeEnv, nil)
+	}
+	return &app{cfg: cfg, db: db, queue: q, blobs: blobs, mail: mail, cashfree: cf,
+		submit: &worker.Submitter{DB: db, Queue: q, DefaultCap: cfg.MaxNewPostsPerSitePerDay, BillingGrace: cfg.BillingGrace}}, nil
 }
 
 func (a *app) service(pool *worker.Pool) *service.Service {
 	svc := &service.Service{
-		DB:       a.db, Queue: a.queue, Blobs: a.blobs, Submit: a.submit, Pool: pool,
-		Fetcher:  &extract.Fetcher{AllowPrivate: a.cfg.AllowPrivateFetch}, Mail: a.mail,
-		MinWords: a.cfg.MinArticleWords, Logins: a.logins(),
+		DB: a.db, Queue: a.queue, Blobs: a.blobs, Submit: a.submit, Pool: pool,
+		Fetcher: &extract.Fetcher{AllowPrivate: a.cfg.AllowPrivateFetch}, Mail: a.mail,
+		MinWords: a.cfg.MinArticleWords, Logins: a.logins(), Cashfree: a.cashfree,
 		Cfg: service.Config{
 			PublicBaseURL: a.cfg.PublicBaseURL, AudioBaseURL: a.cfg.AudioBaseURL, PlaybackMode: a.cfg.PlaybackMode,
 			RevalidateTTL: a.cfg.RevalidateTTL, Version: version,
 			SignupMode: a.cfg.SignupMode, SessionTTL: a.cfg.SessionTTL,
 			TermsURL: a.cfg.TermsURL, PrivacyURL: a.cfg.PrivacyURL, BlockedEmailDomains: a.cfg.BlockedEmailDomains,
+			BillingOn: a.cfg.BillingEnabled(), BillingTrial: a.cfg.BillingTrial, BillingGrace: a.cfg.BillingGrace,
+			CashfreeEnv: a.cfg.CashfreeEnv, CashfreeCurrency: a.cfg.CashfreeCurrency,
 		},
 	}
 	return svc
@@ -126,6 +135,7 @@ func (a *app) worker(pool *worker.Pool, log *slog.Logger) *worker.Worker {
 		Cfg: worker.Config{
 			MinWords: a.cfg.MinArticleWords, Lease: 2 * time.Minute, PollInterval: a.cfg.QueuePollInterval,
 			MaxAttempts: 3, RetryBackoff: 30 * time.Second, Retention: a.retention(), SweepInterval: 6 * time.Hour,
+			BillingGrace: a.cfg.BillingGrace,
 		},
 		Log: log,
 	}

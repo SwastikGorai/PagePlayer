@@ -59,6 +59,38 @@ func TestCustomerSiteRoutesAreOwnerOnly(t *testing.T) {
 	}
 }
 
+func TestRevalidateFromDashboard(t *testing.T) {
+	e := setup(t)
+	a, b := e.signup("a@example.com"), e.signup("b@example.com")
+	_, site := e.as(a, "POST", "/v1/me/sites", `{"slug":"a-blog","name":"A","domains":["a.test"]}`)
+	id := site["id"].(string)
+	e.verifyAll(id)
+	e.call("POST", "/v1/resolve", "", `{"site_key":"`+site["site_key"].(string)+`","url":"https://a.test/post"}`)
+
+	body := `{"url":"https://a.test/post"}`
+	if status, _ := e.as(b, "POST", "/v1/me/sites/"+id+"/revalidate", body); status != 404 {
+		t.Fatalf("revalidate as another account = %d, want 404", status)
+	}
+	if status, _ := e.call("POST", "/v1/me/sites/"+id+"/revalidate", "", body); status != 401 {
+		t.Fatalf("revalidate signed out = %d, want 401", status)
+	}
+	status, queued := e.as(a, "POST", "/v1/me/sites/"+id+"/revalidate", body)
+	if status != 202 || queued["job_id"] == nil {
+		t.Fatalf("owner revalidate = %d %v, want 202 + job_id", status, queued)
+	}
+	post, err := e.s.DB.PostByURL(ctx, id, "https://a.test/post")
+	if err != nil || !post.Dirty {
+		t.Fatalf("post after dashboard revalidate = %+v, %v", post, err)
+	}
+	_, again := e.call("POST", "/admin/sites/"+id+"/revalidate", "admin-token", body)
+	if again["job_id"] != queued["job_id"] {
+		t.Fatalf("admin revalidate = %v, want the shared job %v", again, queued)
+	}
+	if status, _ := e.call("POST", "/admin/sites/"+id+"/revalidate", "wrong", body); status != 401 {
+		t.Fatalf("admin revalidate with a wrong token = %d, want 401", status)
+	}
+}
+
 func TestPasswordChangeEndsOtherSessions(t *testing.T) {
 	e := setup(t)
 	first := e.signup("a@example.com")
@@ -144,7 +176,9 @@ func TestPagesAreServedWithoutATokenButDataIsNot(t *testing.T) {
 		"/ui/docs.js":                          "export function docs",
 		"/ui/selector.js":                      "export function candidates",
 		"/ui/site.js":                          "export function siteView",
-		"/ui/ui.css":                           "--gutter",
+		"/ui/ui.css":                           ".setting-row",
+		"/ui/foundation/tokens.css":            "--paper",
+		"/ui/foundation/components.css":        ".btn",
 		"/ui/site.css":                         ".tab-indicator",
 		"/ui/content.css":                      ".preview-grid",
 		"/ui/views.css":                        ".verify",
@@ -156,7 +190,7 @@ func TestPagesAreServedWithoutATokenButDataIsNot(t *testing.T) {
 		"admin /console/console.js":            "sessionStorage",
 		"admin /ui/ui.js":                      "export function client",
 		"admin /ui/site.js":                    "export function siteView",
-		"admin /ui/ui.css":                     "--gutter",
+		"admin /ui/ui.css":                     ".setting-row",
 		"admin /tokens.css":                    "--paper",
 	}
 	for path, want := range pages {
